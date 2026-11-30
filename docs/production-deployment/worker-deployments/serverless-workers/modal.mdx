@@ -139,6 +139,9 @@ Authenticate the Modal CLI to the intended workspace if you have not already don
 uv run modal setup
 ```
 
+Before deploying to production, set `max_containers` on `@app.function` to cap concurrent containers and limit compute
+costs during bursts. See [Container capacity](/serverless-workers/modal#instance-model).
+
 From the project root, deploy to an existing Modal environment. Replace `temporal-workers` with its name.
 
 ```bash
@@ -165,11 +168,23 @@ Connect the Modal workspace that contains your App to your Temporal Cloud accoun
 or Global Admin can authorize the connection in the Temporal Cloud UI. The authorization covers one workspace.
 You select the App and function when you create the Worker Deployment Version in the next step.
 
+:::caution[Shared grants can interrupt Worker starts]
+
+When you connect the same Modal workspace to multiple Temporal Cloud accounts, authorize each connection with a
+different Modal user. Modal issues a grant for each combination of OAuth client, workspace, and Modal user. If two
+accounts share a grant, disconnecting the workspace from either account can revoke the grant and prevent the other
+account from starting Workers in that workspace.
+
+:::
+
 1. In Temporal Cloud, go to **Settings** > **Connections**.
 2. Under **Modal**, select **Connect Modal**. If the account already has a workspace connection, select **Connect Workspace**.
 3. In the Modal window that opens, select the workspace you deployed to and approve the authorization request.
 4. When the window confirms the connection, close it. On the **Connections** page, confirm that your workspace appears
    under **Modal**.
+
+The workspace can appear as **Connected, not verified**. After you create the Worker Deployment Version, use
+**Validate Connection** in [step 4](#configure-the-worker-deployment-version) to check access to the configured function.
 
 {/* Verify the OAuth flow and labels in the released Cloud UI before publication. */}
 
@@ -243,8 +258,9 @@ temporal worker deployment version compute-config modal-function create \
 </TabItem>
 </Tabs>
 
-To check the connection, go to **Workers** > **Deployments**, select your deployment, and choose **Validate Connection**
-from the version's **Actions** menu. This checks whether Temporal can access the configured Modal function.
+In Temporal Cloud, go to **Workers** > **Deployments** and select your deployment. On the version, select
+**Actions** > **Validate Connection**. Temporal uses the current workspace credentials to look up the configured
+Modal function. To test invocation and Worker execution, [verify the deployment](#verify-automatic-invocation).
 
 ## 5. Set version as current {/* #set-the-version-as-current */}
 
@@ -302,8 +318,6 @@ The sample Workflow should complete with `"Hello, World!"`. Verify the deploymen
 
 - **Temporal UI** — Check the Workflow's Event History for completed Tasks and confirm that the intended Worker
   Deployment Version processed them.
-- **Connection status** — Go to **Workers** > **Deployments** and use **Validate Connection** to check access to
-  the configured function.
 - **Modal** — Check the function's invocation history and logs for a new invocation after you started the Workflow.
   The Worker can keep polling until its invocation budget ends.
 

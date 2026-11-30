@@ -39,6 +39,11 @@ An app or secret in another environment does not satisfy the configuration for t
 In Temporal Cloud, go to **Settings** > **Connections** and check whether the workspace appears under **Modal**.
 If it is missing, follow the steps to [authorize Temporal to invoke the function](/production-deployment/worker-deployments/serverless-workers/modal#authorize-temporal-to-invoke-modal).
 
+If the workspace appears, [validate the Worker Deployment Version's connection](/production-deployment/worker-deployments/serverless-workers/modal#configure-the-worker-deployment-version)
+to check access with the current workspace credentials, including after you reconnect a workspace. During routine
+invocations, Temporal normally checks for credential updates on the first invocation after its cached credentials are
+an hour old.
+
 Check that the Workflow uses the Task Queue registered by the intended Worker Deployment Version and that new
 Workflows route to the Current Version:
 

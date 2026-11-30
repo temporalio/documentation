@@ -65,7 +65,7 @@ Set these options on `@app.function` to control when containers are available an
 | --- | --- | --- |
 | `min_containers` | Keeps a minimum number of containers warm, including between invocations. | Raise it when the first invocation after a quiet period needs a container ready. |
 | `buffer_containers` | Keeps spare containers ready while the function is active. | Raise it when bursts of invocations arrive while other Workers are already running. |
-| `max_containers` | Limits the total number of containers for the function. If all containers are busy at this limit, additional invocations wait for capacity. | Set a ceiling on simultaneous Workers, for example to bound GPU use. |
+| `max_containers` | Limits the total number of containers for the function. If all containers are busy at this limit, additional invocations wait for capacity. | Cap concurrent compute use and limit costs during bursts, especially for GPU Workers. |
 | `scaledown_window` | Sets the maximum time in seconds that Modal can keep a container idle during scale-down. Modal can remove a container sooner. | Increase it when invocations tend to arrive in short bursts separated by gaps and can benefit from reusing recently active containers. |
 
 For example, with `max_containers=4` and one active invocation per container, a fifth invocation waits if all four
