@@ -138,6 +138,23 @@ describe('parseSitemap and blogCandidates', () => {
       ['https://temporal.io/blog/new', 'https://temporal.io/blog/old', 'https://temporal.io/blog/undated']
     );
   });
+
+  // From 2026-11-27 the check picked the November newsletter, which the Kapa
+  // source excludes by URL, and failed every day.
+  it('drops posts the Kapa source excludes', () => {
+    const entries = parseSitemap(
+      sitemap([
+        ['https://temporal.io/blog/durable-digest-november-highlights', '2026-11-24'],
+        ['https://temporal.io/blog/november-2026-temporal-product-edition', '2026-11-23'],
+        ['https://temporal.io/blog/crystal-palace-part-4', '2026-11-22'],
+        ['https://temporal.io/blog/real-post', '2026-11-21'],
+      ])
+    );
+    assert.deepStrictEqual(
+      blogCandidates(entries).map((entry) => entry.loc),
+      ['https://temporal.io/blog/real-post']
+    );
+  });
 });
 
 describe('parseBlogPost', () => {
@@ -350,6 +367,7 @@ describe('evaluateFreshness', () => {
     assert.match(problems[0], /selectors no longer match/);
     assert.match(problems[0], /Needs review/);
     assert.match(problems[0], /temporal\.io\/blog web crawl/);
+    assert.match(problems[0], /BLOG_EXCLUDES/);
   });
 
   it('reports an endpoint failure the same way the other checks do', () => {
