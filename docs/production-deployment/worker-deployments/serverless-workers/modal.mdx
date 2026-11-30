@@ -139,8 +139,12 @@ Authenticate the Modal CLI to the intended workspace if you have not already don
 uv run modal setup
 ```
 
-Before deploying to production, set `max_containers` on `@app.function` to cap concurrent containers and limit compute
-costs during bursts. See [Container capacity](/serverless-workers/modal#instance-model).
+:::tip[Limit compute costs during bursts]
+
+You can set `max_containers` on `@app.function` to cap how many containers run at once. See
+[Container capacity](/serverless-workers/modal#instance-model).
+
+:::
 
 From the project root, deploy to an existing Modal environment. Replace `temporal-workers` with its name.
 
