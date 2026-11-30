@@ -2,7 +2,7 @@
 id: nexus-security
 title: Security in Temporal Nexus
 sidebar_label: Nexus Security
-description: Nexus Endpoint access controls, mTLS between Namespaces, and payload encryption with per-Endpoint keys selected from the Nexus serialization context.
+description: Temporal Nexus uses Endpoint access controls, mTLS between Namespaces, and payload encryption with per-Endpoint keys from the serialization context.
 toc_max_heading_level: 4
 slug: /nexus/security
 tags:
@@ -11,7 +11,7 @@ tags:
 
 ---
 
-import { CaptionedImage } from '@site/src/components';
+import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
 
 Temporal Cloud provides built-in Endpoint access controls and secure connectivity across Namespaces.
 Self-hosted deployments can implement [custom Authorizers](/self-hosted-guide/security#authorizer-plugin).
@@ -57,6 +57,10 @@ Payloads are encrypted by the sender (caller encrypts input, handler encrypts re
 
 ### Nexus serialization context {/* #nexus-serialization-context */}
 
+<ReleaseNoteHeader type="prerelease" languages={["Go", "Java", "Python", "TypeScript", ".NET"]}>
+  Nexus serialization context is in Pre-release. APIs may change in backwards-incompatible ways before the stable release.
+</ReleaseNoteHeader>
+
 When the [Data Converter](/dataconversion) encodes or decodes a Nexus payload, it receives a Nexus serialization context with the Nexus Endpoint name, Service name, and Operation name.
 A [Payload Codec](/payload-codec), [Payload Converter](/payload-converter), or [Failure Converter](/failure-converter) that supports serialization context can use these values, for example to select an encryption key for each Endpoint.
 
@@ -66,7 +70,8 @@ Nexus serialization context requires Temporal Server version 1.33.0 or later.
 
 :::
 
-The context covers the Operation's own payloads and the payloads that the handler's Workflows, Updates, and Standalone Activities return to the caller:
+The Operation's own payloads, and the payloads that the handler's Workflows, Updates, and Standalone Activities return to the caller, get the Nexus context.
+Inputs to those executions get the Workflow or Activity context:
 
 | Payload | Serialization context |
 | --- | --- |
@@ -79,30 +84,31 @@ The context covers the Operation's own payloads and the payloads that the handle
 | Input of a Standalone Activity started by the handler | Activity |
 
 The Temporal Service stores the context with the Workflow Execution, Update, Standalone Activity, or Standalone Nexus Operation, and returns it to Clients that read results later.
-A handle you get by ID decodes the result with the same context the caller uses.
+A handle you get by ID later decodes the result with the same context the caller used.
 
 To complete a Standalone Activity started by a Nexus handler [asynchronously](/activity-execution#asynchronous-activity-completion), read the Nexus serialization context from the Activity info and pass it to the Client that completes the Activity.
-The completing Client only has the Task Token, so it can't get the context any other way.
+The completing Client has only the Task Token, so it can't get the context any other way.
 
 :::warning Don't share IDs across Endpoints with `USE_EXISTING`
+
+Use Workflow IDs and Activity IDs that are unique to each Endpoint, and don't start executions with those IDs outside the Nexus handler.
 
 With `USE_EXISTING`, a Nexus handler reuses a running Workflow or Standalone Activity if one has the requested ID.
 The existing execution uses its original serialization context to encode the result, or no context if it didn't start from a Nexus handler.
 Calling through a different Endpoint doesn't change that context, so the caller's codec can pick the wrong key and fail to decode the result.
-
-To avoid this, use Workflow IDs and Activity IDs that are unique to each Endpoint, and don't start executions with those IDs outside the handler.
 Standalone Nexus Operations started with `USE_EXISTING` behave the same way.
 
 :::
 
 ### Choose a cross-Namespace encryption approach {/* #choose-encryption-approach */}
 
-Three common approaches for cross-Namespace payload encryption:
+Use one of the following approaches to encrypt payloads that cross Namespaces.
+Options 1 and 2 work with the standard Data Converter.
+Option 3 needs a Payload Codec that uses serialization context.
 
 #### Option 1: Same encryption key {/* #same-encryption-key */}
 
-Both Namespaces share the same encryption key.
-This approach needs no additional configuration.
+Both Namespaces share the same encryption key, so this approach needs no additional configuration.
 
 #### Option 2: Pass KMS key ID in payload metadata {/* #kms-key-id-metadata */}
 
@@ -116,18 +122,12 @@ See the [encryption sample](https://github.com/temporalio/samples-go/blob/main/e
 
 #### Option 3: Endpoint-specific encryption keys {/* #endpoint-specific-keys */}
 
-Use the [Nexus serialization context](#nexus-serialization-context) to select an encryption key for each Nexus Endpoint in your Payload Codec.
+In your Payload Codec, use the [Nexus serialization context](#nexus-serialization-context) to select an encryption key for each Nexus Endpoint.
 This encrypts Nexus traffic with a dedicated key, without sharing Namespace keys across teams.
-Because Workflows, Updates, and Standalone Activities started by the handler encode their results with the same context, the caller can decode them with the Endpoint's key.
 
-Record the key ID in payload metadata as well, so the codec can decode payloads that were encoded without context, such as payloads from executions that started before the Temporal Service supported it.
+Also record the key ID in payload metadata, as in [Option 2](#kms-key-id-metadata), so the Payload Codec can decode payloads encoded without context, such as payloads from executions that started before your Temporal Service supported serialization context.
 
-See the Nexus serialization context samples for [Go](https://github.com/temporalio/samples-go/tree/main/nexus-serialization-context), [Java](https://github.com/temporalio/samples-java/tree/main/core/src/main/java/io/temporal/samples/nexusserializationcontext), and [Python](https://github.com/temporalio/samples-python/tree/main/nexus_serialization_context).
-
-#### Compare the approaches {/* #compare-encryption-approaches */}
-
-Options 1 and 2 work with the standard Data Converter.
-Option 3 needs a Payload Codec that uses serialization context, and is intended for teams that don't want to share their Namespace encryption keys with other teams.
+See the Nexus serialization context samples for [Go](https://github.com/temporalio/samples-go/tree/main/nexus-serialization-context), [Java](https://github.com/temporalio/samples-java/tree/main/core/src/main/java/io/temporal/samples/nexusserializationcontext), [Python](https://github.com/temporalio/samples-python/tree/main/nexus_serialization_context), [TypeScript](https://github.com/temporalio/samples-typescript/tree/main/nexus-serialization-context), and [.NET](https://github.com/temporalio/samples-dotnet/tree/main/src/NexusSerializationContext).
 
 ## Nexus Registry security {/* #managing-nexus-endpoints */}
 
