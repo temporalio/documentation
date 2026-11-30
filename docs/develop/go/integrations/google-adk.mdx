@@ -60,14 +60,25 @@ The module is versioned separately from the Temporal Go SDK. Its source and rele
 [`temporalio/ai-integrations`](https://github.com/temporalio/ai-integrations/tree/main/go/googleadk). It requires Go
 1.26.10 or later and ADK v2.6.0 or later.
 
-ADK's agent loop runs in your Workflow, so ADK and `googleadk` releases can change how Event History replays. Treat
-upgrades to either as Workflow Definition changes: let open runs finish first, or keep them on their Workers with
-[Worker Versioning](/production-deployment/worker-deployments/worker-versioning).
+### Upgrade the integration
 
-Upgrading `googleadk` to v1.0.0 breaks replay of some open runs, including those that used `NewMCPToolset` directly in
-an agent's `Toolsets` or made a model call that the new A2A validation rejects. Follow the
-[README's upgrade steps](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#what-you-get)
-before deploying or rolling back.
+Before deploying a new ADK or `googleadk` version, let affected open runs finish or keep them on their existing Workers
+with [Worker Versioning](/production-deployment/worker-deployments/worker-versioning). ADK's agent loop runs in your
+Workflow, so treat upgrades to either package as Workflow Definition changes.
+
+Upgrading `googleadk` to v1.0.0 affects runs that used `NewMCPToolset` directly in an agent's `Toolsets` or made a model
+call that the new A2A validation rejects. If the Workflow returns the `r.Run` error, as the samples on this page do,
+the run closes as `Failed`. A rollback does not reopen it.
+
+Runs with pending or answered tool confirmations or long-running tool calls also get new identifiers across an upgrade
+or rollback. An approval or answer sent with an old identifier is dropped without an error. An answered confirmation
+that scheduled a Workflow command can fail replay.
+
+Do not let Workers on different plugin versions poll the same Task Queue while affected runs can exist, including runs
+started during rollout. This also applies to agents or runner plugins with tool-error callbacks, or after-tool callbacks
+that treat errors differently from results. Follow the
+[README's upgrade steps](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#L268-L311)
+for rollout and recovery.
 
 ## Run an agent with Durable Execution
 
@@ -80,6 +91,10 @@ Configure the Worker with the integration's plugin, which registers the model, M
 (and closes any cached MCP toolsets at Worker stop). The real Gemini model lives in the plugin's config, behind the Activity
 boundary; the API key is read worker-side. Disable the model SDK's own retries so Temporal's `RetryPolicy` is the
 single source of truth.
+
+Create one plugin per Worker and register it in `worker.Options.Plugins`. Do not put it in `client.Options.Plugins`,
+which passes it to every Worker created from that Client. If two Workers share a plugin, MCP calls on one fail after
+the other stops. A Worker that receives the plugin through both its Client and its own options panics at startup.
 
 <!--SNIPSTART googleadk-hello-worker-->
 [googleadk/worker/main.go](https://github.com/temporalio/samples-go/blob/main/googleadk/worker/main.go)
@@ -583,15 +598,21 @@ The plugin reports failures as Temporal `ApplicationError`s. Use these Go consta
 `ErrorTypeTool` covers attempts to write session state, search memory, or request a confirmation without a function
 call ID. An `ActivityAsTool` Activity fails with the error your Activity returned.
 
-An MCP tool's own error wraps no other error and isn't an `ApplicationError`. `CallMcpTool` succeeds without a retry,
-and ADK, its tool-error callbacks, and the model receive an error with only the tool's message. The original
-Go type and identity don't cross the Activity boundary: `errors.Is` and `errors.As` can't match the original error,
-and `googleadk.IsNonRetryable` can't classify it. A wrapped MCP request error instead fails the Activity with a
-retryable `ErrorTypeMCP` error.
+The plugin treats an MCP error as the tool's own error when it wraps no other error and isn't an `ApplicationError`.
+`CallMcpTool` succeeds without a retry, and ADK, its tool-error callbacks, and the model receive an error with only
+the tool's message. The original Go type and identity don't cross the Activity boundary: `errors.Is` and `errors.As`
+can't match the original error, and `googleadk.IsNonRetryable` can't classify it. A wrapped MCP request error instead fails the Activity with a
+retryable `ErrorTypeMCP` error. To request a retry, wrap the cause with `%w` or return a retryable
+`temporal.ApplicationError`.
 
 For plugin `ApplicationError`s, classify retryability with `googleadk.IsNonRetryable(err)` rather than matching error
-messages. For model and A2A calls, the upstream HTTP status drives retryability (`408`/`409`/`429`/`5xx` are retryable;
+messages. For model calls, the upstream HTTP status drives retryability (`408`/`409`/`429`/`5xx` are retryable;
 other `4xx` are not).
+
+A2A transport failures follow the same status rule with the plugin's default clients. To add credentials or other client
+options while keeping those clients, set `Config.A2AClientFactory` to `googleadk.NewA2AClientFactory(opts...)`.
+Other factories use their own HTTP clients, whose retryability depends on how a2a-go reports the error rather than on
+the status alone. An A2A error returned by the remote agent is not retried, regardless of its status.
 
 On ADK v2.6.0 to v2.7.1, a remote A2A call that fails for good becomes an event with an `ErrorMessage`, and `r.Run` returns no error.
 Inspect those events: `IsNonRetryable(err)` cannot see the failure. Sequential and loop agents continue after it.
@@ -610,7 +631,9 @@ Disable your model client's own retries in the `ModelFactory`. `InvokeModel` alr
 The integration's plugin only registers its Activities and closes cached MCP toolsets — it uses the default JSON data
 converter and ships no client/worker interceptor — so it composes with interceptor- or converter-based plugins (for example
 [`sdk-go/contrib/opentelemetry`](https://pkg.go.dev/go.temporal.io/sdk/contrib/opentelemetry)) without conflict. ADK
-emits its own OpenTelemetry spans; register your tracing interceptor on the worker as usual.
+emits its own OpenTelemetry telemetry from Workflow code. Without the plugin's replay-safe provider wrappers, ADK
+emits that telemetry again on every replay, even with a Temporal tracing interceptor. Install the wrappers before
+creating the Worker, as shown in the [README's telemetry setup](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#telemetry-and-replay).
 
 ## Testing without a live LLM
 
@@ -628,8 +651,35 @@ no real Worker and therefore run no plugins.
   Build remote A2A agents with `remoteagent.NewA2A` from `google.golang.org/adk/v2/agent/remoteagent/v2`, setting
   `AgentCardProvider` to `googleadk.NewA2AAgentCardProvider(cardURL, activityOptions)` and `ClientProvider` to
   `googleadk.NewA2AClientProvider(activityOptions)`. A static `AgentCard` can replace the card provider.
+  Both providers take `workflow.ActivityOptions`. `StartToCloseTimeout` defaults to one minute, a nil `RetryPolicy`
+  lets Temporal retry without limit, and `HeartbeatTimeout` defaults to 10 seconds (a negative value disables it).
   Set `StartToCloseTimeout` longer than the remote agent takes to answer: a timed-out send is retried and starts
-  another remote task.
+  another remote task. Cancellation uses a single five-second attempt.
+
+  Validate the agent tree when building the runner. `NewRunnerPlugin(root)` returns `(*plugin.Plugin, error)`:
+
+  ```go
+  runnerPlugin, err := googleadk.NewRunnerPlugin(root)
+  if err != nil {
+      return "", err
+  }
+  r, err := runner.New(runner.Config{
+      AppName:           "weather",
+      Agent:             root,
+      SessionService:    session.InMemoryService(),
+      AutoCreateSession: true,
+      PluginConfig: runner.PluginConfig{
+          Plugins: []*plugin.Plugin{runnerPlugin},
+      },
+  })
+  if err != nil {
+      return "", err
+  }
+  ```
+
+  Here `plugin` is `google.golang.org/adk/v2/plugin`. Use `r` to run the agent as in the earlier examples. See the
+  [README's remote A2A setup](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#L310-L356)
+  for the client and streaming limits.
 - **Not yet:** `RunLive` (bidirectional streaming), sub-agent-as-child-workflow, live memory/artifact tools that require
   in-workflow network I/O, and database/Vertex session services. These raise or are documented rather than silently
   degrading. Also not supported yet:
