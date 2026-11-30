@@ -358,6 +358,27 @@ expose the pending approval via a [Query](/develop/python/workflows/message-pass
 `Command(resume={"decisions": [...]})`. The `InMemorySaver` is replay-safe because its state lives in the Workflow's own
 memory, rehydrated by deterministic replay, and the stable Workflow ID is used as the `thread_id`.
 
+Define the guarded tool and wrap it at module level, so the Worker registers it before a Workflow runs:
+
+<!--SNIPSTART python-deepagents-human-in-the-loop-tool-->
+[deepagents_plugin/human_in_the_loop/tools.py](https://github.com/temporalio/samples-python/blob/main/deepagents_plugin/human_in_the_loop/tools.py)
+```py
+from datetime import timedelta
+
+from temporalio.deepagents import tool_as_activity
+
+
+def book_trip(city: str) -> str:
+    """Book a trip to a city (requires human approval)."""
+    return f"Booked a trip to {city}."
+
+
+trip_tool = tool_as_activity(book_trip, start_to_close_timeout=timedelta(seconds=30))
+```
+<!--SNIPEND-->
+
+Import `trip_tool` into the Workflow under `imports_passed_through()` and use its `book_trip` name in `interrupt_on`:
+
 <!--SNIPSTART python-deepagents-human-in-the-loop-workflow-->
 [deepagents_plugin/human_in_the_loop/workflow.py](https://github.com/temporalio/samples-python/blob/main/deepagents_plugin/human_in_the_loop/workflow.py)
 ```py
