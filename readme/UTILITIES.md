@@ -305,9 +305,11 @@ minimum. Compare also lists third parties that appeared on more or fewer pages, 
 Tag Manager change.
 
 Compare warns when the runs used different Lighthouse versions, because PageSpeed upgrades Lighthouse from time to time
-and that alone moves the numbers. `--fail-on-worse` exits 1 when any metric got worse. Don't start two runs of the same
-pages at once: PageSpeed returns its cached result for a URL it tested moments earlier, so the runs would share
-samples.
+and that alone moves the numbers. `--fail-on-worse` exits 1 when any metric got worse.
+
+PageSpeed answers a repeat request for a URL it's testing or just tested with the same cached result. Within a run,
+`perf:run` tests each page and form factor one run at a time and asks again when a result's `fetchTime` repeats. It
+can't see another run's requests, so don't start two runs of the same pages at once.
 
 ### Work
 

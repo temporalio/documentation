@@ -6,7 +6,9 @@ const {
   aggregateRuns,
   beforeAfter,
   classify,
+  commandRun,
   compareRuns,
+  fetchFresh,
   fetchPsi,
   fmt,
   fmtDelta,
@@ -307,6 +309,77 @@ describe('fetchPsi', () => {
       }
     );
     assert.strictEqual(calls, 1);
+  });
+});
+
+describe('cached PageSpeed results', () => {
+  const ok = (fetchTime) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ lighthouseResult: { fetchTime, audits: {} } }),
+  });
+
+  it('asks again when PageSpeed returns a fetchTime it already returned', async () => {
+    const times = ['t1', 't1', 't2'];
+    const seen = new Set(['t1']);
+    let calls = 0;
+    const body = await fetchFresh('https://docs.temporal.io/', 'mobile', 'K', seen, {
+      fetchImpl: async () => ok(times[calls++]),
+      sleep: async () => {},
+    });
+    assert.strictEqual(body.lighthouseResult.fetchTime, 't2');
+    assert.strictEqual(calls, 3);
+    assert.ok(seen.has('t2'));
+  });
+
+  it('gives up when every result is cached', async () => {
+    await assert.rejects(
+      fetchFresh('https://docs.temporal.io/', 'mobile', 'K', new Set(['t1']), {
+        fetchImpl: async () => ok('t1'),
+        sleep: async () => {},
+        attempts: 2,
+      }),
+      /cached result/
+    );
+  });
+
+  it('never has two runs of the same page and form factor in flight', async () => {
+    const os = require('node:os');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-test-'));
+    const previous = process.env.PSI_API_KEY;
+    process.env.PSI_API_KEY = 'K';
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let n = 0;
+    const fetchImpl = async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      return ok(`t${n++}`);
+    };
+    try {
+      const { output } = await commandRun(
+        {
+          label: 'test',
+          runs: 5,
+          concurrency: 5,
+          base: 'https://docs.temporal.io',
+          formFactors: ['mobile'],
+          pages: ['/workflows'],
+        },
+        { fetchImpl, log: () => {}, outDir }
+      );
+      assert.strictEqual(maxInFlight, 1);
+      assert.strictEqual(output.results[0].runs, 5);
+      assert.strictEqual(new Set(output.results[0].samples.map((s) => s.fetchTime)).size, 5);
+    } finally {
+      if (previous === undefined) delete process.env.PSI_API_KEY;
+      else process.env.PSI_API_KEY = previous;
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });
 

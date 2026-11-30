@@ -371,6 +371,21 @@ async function fetchPsi(pageUrl, strategy, key, { fetchImpl = fetch, attempts = 
   throw new Error(redact(lastError?.message || lastError, key));
 }
 
+// Fetches a PageSpeed result whose fetchTime hasn't been seen for this URL and
+// form factor yet, waiting and asking again when PageSpeed returns its cache.
+async function fetchFresh(pageUrl, strategy, key, seen, { fetchImpl = fetch, sleep = delay, attempts = 4 } = {}) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const body = await fetchPsi(pageUrl, strategy, key, { fetchImpl, sleep });
+    const fetchTime = body.lighthouseResult?.fetchTime;
+    if (!fetchTime || !seen.has(fetchTime)) {
+      if (fetchTime) seen.add(fetchTime);
+      return body;
+    }
+    if (attempt < attempts) await sleep(attempt * 30_000);
+  }
+  throw new Error(`PageSpeed kept returning a cached result after ${attempts} tries`);
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -390,7 +405,7 @@ async function pool(tasks, limit) {
 
 async function commandRun(
   opts,
-  { fetchImpl = fetch, log = (m) => process.stderr.write(`${m}\n`), now = new Date() } = {}
+  { fetchImpl = fetch, log = (m) => process.stderr.write(`${m}\n`), now = new Date(), outDir = RUNS_DIR } = {}
 ) {
   if (!opts.label) throw new Error('run needs --label, for example --label before-gtm');
   const key = apiKey();
@@ -405,11 +420,26 @@ async function commandRun(
     `Testing ${pages.length} pages × ${opts.formFactors.length} form factors × ${opts.runs} runs on ${opts.base} (${jobs.length} requests)`
   );
   let done = 0;
+  // Runs of the same page and form factor go one at a time, and each must have a
+  // new fetchTime. PageSpeed answers a repeat request for a URL it's testing or
+  // just tested with the same cached result, which would look like a real sample.
+  const chains = new Map();
+  const seen = new Map();
+  const serialized = (k, fn) => {
+    const next = (chains.get(k) || Promise.resolve()).then(fn);
+    chains.set(
+      k,
+      next.catch(() => {})
+    );
+    return next;
+  };
   const outcomes = await pool(
     jobs.map((job) => async () => {
       const url = opts.base + job.page.path;
+      const k = `${job.formFactor} ${url}`;
+      if (!seen.has(k)) seen.set(k, new Set());
       try {
-        const body = await fetchPsi(url, job.formFactor, key, { fetchImpl });
+        const body = await serialized(k, () => fetchFresh(url, job.formFactor, key, seen.get(k), { fetchImpl }));
         const summary = summarizeLhr(body.lighthouseResult);
         log(
           `[${++done}/${jobs.length}] ${job.formFactor} ${job.page.path} run ${job.run}: score ${summary.score}, LCP ${fmt(summary.lcp, 'ms')}, TBT ${fmt(summary.tbt, 'ms')}`
@@ -455,8 +485,8 @@ async function commandRun(
     lighthouseVersions: [...new Set(results.flatMap((r) => r.lighthouseVersions || []))],
     results,
   };
-  fs.mkdirSync(RUNS_DIR, { recursive: true });
-  const file = path.join(RUNS_DIR, `${output.createdAt.slice(0, 10)}-${slugify(opts.label)}.json`);
+  fs.mkdirSync(outDir, { recursive: true });
+  const file = path.join(outDir, `${output.createdAt.slice(0, 10)}-${slugify(opts.label)}.json`);
   fs.writeFileSync(file, `${JSON.stringify(output, null, 2)}\n`);
   return { file, output };
 }
@@ -913,6 +943,8 @@ module.exports = {
   beforeAfter,
   classify,
   compareRuns,
+  commandRun,
+  fetchFresh,
   fetchPsi,
   fmt,
   fmtDelta,
