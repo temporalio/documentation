@@ -168,9 +168,8 @@ Use the numeric app version when configuring Temporal. It identifies the deploye
 
 ## 3. Authorize Temporal to invoke the function {/* #authorize-temporal-to-invoke-modal */}
 
-Connect the Modal workspace that contains your App to your Temporal Cloud account. A Temporal Cloud Account Owner
-or Global Admin can authorize the connection in the Temporal Cloud UI. The authorization covers one workspace.
-You select the App and function when you create the Worker Deployment Version in the next step.
+Connect the Modal workspace that contains your App to your Temporal Cloud account. To authorize the connection,
+you need the **Account Owner** or **Global Admin** role on that Temporal Cloud account.
 
 :::caution[Shared grants can interrupt Worker starts]
 
@@ -182,10 +181,13 @@ account from starting Workers in that workspace.
 :::
 
 1. In Temporal Cloud, go to **Settings** > **Connections**.
-2. Under **Modal**, select **Connect Modal**. If the account already has a workspace connection, select **Connect Workspace**.
-3. In the Modal window that opens, select the workspace you deployed to and approve the authorization request.
-4. When the window confirms the connection, close it. On the **Connections** page, confirm that your workspace appears
-   under **Modal**.
+2. Under **Modal**, select **Connect Modal** for the first workspace. If the account already has a Modal connection,
+   select **Connect Workspace**.
+3. In the popup, sign in to Modal if prompted.
+4. Select the workspace where you deployed your App and approve the authorization request.
+5. Back on the Temporal Cloud **Connections** page, confirm that the workspace appears under **Modal**.
+
+Each authorization connects one workspace. Select **Connect Workspace** again to connect another workspace.
 
 The workspace can appear as **Connected, not verified**. This is the status of the workspace authorization.
 The initial Worker invocation happens when you configure the Worker Deployment Version in
