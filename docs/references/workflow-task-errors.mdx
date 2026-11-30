@@ -416,7 +416,7 @@ The Temporal Service returns this cause in three cases:
 - An Update arrived, and the Workflow Execution continued as new before accepting it.
 
 For lock contention, reduce the rate of requests, such as Signals and Updates, that you send to a single Workflow Execution.
-For the other two cases, retry the request with backoff. A retried Update goes to the new run.
+For the other two cases, retry the request with backoff. Retry an Update with the Workflow ID and no Run ID so that it goes to the new run.
 See [Workflow lock contention](/cloud/service-health#workflow-lock-contention-busyworkflow) for guidance by operation.
 
 ### Resource Exhausted Cause Circuit Breaker Open {/* #resource-exhausted-cause-circuit-breaker-open */}

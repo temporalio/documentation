@@ -107,8 +107,8 @@ An Update that arrives while the Workflow is closing doesn't delay the close. Wh
 the Workflow accepted the Update before the run closed:
 
 - If the run continues as new before accepting the Update, the client gets a retryable
-  [busy Workflow](/references/workflow-task-errors#resource-exhausted-cause-busy-workflow) error. Retry the Update and
-  it goes to the new run.
+  [busy Workflow](/references/workflow-task-errors#resource-exhausted-cause-busy-workflow) error. Retry the Update with
+  the Workflow ID and no Run ID, and it goes to the new run. A retry that names the old Run ID targets the closed run.
 - If the run closes any other way before accepting the Update, the client gets a `NOT_FOUND` error.
 - If the run closes after accepting the Update but before its handler finishes, the client gets an Update failure of
   type `AcceptedUpdateCompletedWorkflow`. This applies whatever the handler's Handler Unfinished Policy is.
