@@ -2,8 +2,8 @@
 #
 # A thread counts as "docs-engaged" when one of these people posted in it or reacted to it.
 # Slack user IDs are not stored in this public repo. The skill keeps them in the queue's private
-# database (meta/roster) and looks up anyone missing. Keep this list in sync with DOCS_TEAM_LOGINS
-# in .claude/contribution-dashboard/fetch_data.py.
+# database (meta/roster) and looks up anyone missing. List current team members only; remove
+# people who leave the team.
 #
 # notify: the person the triage queue is for. Draft PRs request no reviewers; the queue owner
 # picks them up.
