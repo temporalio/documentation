@@ -12,7 +12,7 @@ You take one guide and run it through all four review stages in order, delegatin
 | # | Stage | Owned by | What it does | Modifies the guide? |
 | --- | --- | --- | --- | --- |
 | 1 | Structure | `docs-guide-revision` | Applies the template: intro, prerequisites, `Step N` sections, Code Sandwich, transitions, Outcomes. | Yes — produces a revised draft |
-| 2 | Accuracy | `docs-guide-test` | Reconstructs the project from the code blocks and runs it against a local Temporal server; runs the static checks. | No — a check |
+| 2 | Accuracy | `docs-guide-test` | Reconstructs the project from the code blocks and runs it against a local Temporal server; runs the static checks; checks the prose's claims about what the code does against the code and the run output. | No — a check |
 | 3 | Developmental | `docs-guide-develop` | Judges whether it teaches well (verbs not nouns, verb choice, step completeness/order, lead with the action, Code Sandwich quality, audience fit including global-audience readability). | Prose only, on request |
 | 4 | Copyedit | `AGENTS.md` Tone pass + Vale | A no-context tone review of the final prose, then mechanical style and terminology. | Prose only, on request (Tone pass findings); Vale is a check |
 
@@ -31,7 +31,7 @@ Thread the artifact through: stage 1 produces a revised draft; stages 2–4 oper
 
 1. **Establish the working copy.** Take the guide as a file (a draft, or a published page fetched to a local `.mdx`/`.md`). Keep it as a file so the stages can revise and check it.
 2. **Stage 1 — structure.** Invoke `docs-guide-revision`, and tell it to skip its Tone pass step; stage 4 runs it. Keep its revised draft (saved to a file) and its editor's notes.
-3. **Stage 2 — accuracy.** Invoke `docs-guide-test` against the revised draft. If no manifest exists for this guide, follow that skill's "Adding a new guide" steps to write one (or point it at the revised file). If the skill classifies the guide as external-dependency or cloud-bound, record its skip reason in place of a run result, and still run and keep the static checks: they read the extracted source and don't need a server. Keep the run result (or skip reason) and the static-check findings.
+3. **Stage 2 — accuracy.** Invoke `docs-guide-test` against the revised draft. If no manifest exists for this guide, follow that skill's "Adding a new guide" steps to write one (or point it at the revised file). If the skill classifies the guide as external-dependency or cloud-bound, record its skip reason in place of a run result, and still run and keep the static checks: they read the extracted source and don't need a server. Keep the run result (or skip reason), the static-check findings, and the claims check: each claim the prose makes about what the code does (counts, timeouts, ordering, output, failure behavior), marked true, false, or can't verify. If the `docs-guide-test` version in use has no claims check, report it as not run; don't do it here.
 4. **Stage 3 — developmental.** Invoke `docs-guide-develop` on the revised draft. Keep its developmental review; apply its edits into the draft only if the author asked for an applied revision.
 5. **Stage 4 — copyedit.** Run the [Tone pass](../../../AGENTS.md#tone-pass) from `AGENTS.md` on the final draft, giving the reviewing agent the draft's file path. Keep its findings as suggestions. This differs from the Tone pass's own step 2, which applies them. Apply them only if the author asked for an applied revision, and never change code or a technical claim to fix tone. Then run the CI-scoped Vale over the draft:
    ```bash
@@ -47,10 +47,11 @@ Thread the artifact through: stage 1 produces a revised draft; stages 2–4 oper
   - If stage 2 can't stand up a server or reconstruct the project (a harness problem, not a guide problem), report it as a harness problem, not a guide failure, and mark the guide's code as untested. Continue with stages 3 and 4; they read the draft, not the reconstructed project.
 - **Severity, carried into the report:**
   - Code that doesn't assemble or run (stage 2) is **blocking for publish**.
+  - A prose claim the code contradicts (stage 2) is **blocking for publish**. It misleads the reader as much as broken code does. A claim stage 2 couldn't verify is **advisory**.
   - Vale findings under `.vale-ci.ini` (stage 4) are **blocking for merge** — they gate PRs.
   - Static-check findings (stage 2, including those from a skipped run), developmental findings (stage 3), and Tone pass findings (stage 4) are **advisory** — real notes for the author, but they don't block.
   - Structural choices the guidance was silent on (stage 1) are **author decisions**.
-- **Respect each stage's own deferrals.** If a stage skips or defers (test skip for cloud/external, develop deferring a structural point back to stage 1), record the reason rather than redoing it here.
+- **Respect each stage's own deferrals.** If a stage skips or defers (test skip for cloud/external, develop deferring a structural point back to stage 1, or a claim that doesn't match the code back to stage 2), record the reason rather than redoing it here.
 
 ## Boundaries
 
@@ -64,7 +65,7 @@ This skill owns sequencing, gating, and the consolidated report — nothing else
 
 A single consolidated report:
 
-1. **Readiness line** up top: `Ready to publish`, `Needs author decisions`, or `Blocked` — with the one-line reason (for `Blocked`, the broken code or the Vale gate).
-2. **One section per stage**, each summarizing that stage's result and pointing to its detail: stage 1 → revised draft path + count of editor's notes; stage 2 → PASS/FAIL/SKIP (with the skip reason, or "untested" for a harness problem) and the static-check count; stage 3 → the developmental findings; stage 4 → the Tone pass findings and the Vale results.
-3. **Consolidated action list**, prioritized across all stages: blocking items first (broken code, Vale gate), then author decisions, then advisory findings. Each item keeps its stage label.
+1. **Readiness line** up top: `Ready to publish`, `Needs author decisions`, or `Blocked` — with the one-line reason (for `Blocked`, the broken code, the false claim, or the Vale gate).
+2. **One section per stage**, each summarizing that stage's result and pointing to its detail: stage 1 → revised draft path + count of editor's notes; stage 2 → PASS/FAIL/SKIP (with the skip reason, or "untested" for a harness problem) the static-check count, and the claims check counts (true, false, can't verify, or not run); stage 3 → the developmental findings; stage 4 → the Tone pass findings and the Vale results.
+3. **Consolidated action list**, prioritized across all stages: blocking items first (broken code, false claims, Vale gate), then author decisions, then advisory findings. Each item keeps its stage label.
 4. **The revised guide** (file path), plus a note of whether stage 3's developmental edits and stage 4's Tone pass findings were applied or left as suggestions.
