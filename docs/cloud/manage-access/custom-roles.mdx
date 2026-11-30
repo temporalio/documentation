@@ -25,8 +25,8 @@ perform specific actions within your account.
 Custom Roles are user-defined collections of permissions that grant access to specific Temporal Cloud resources
 ([Account](/cloud/manage-access#temporal-cloud-accounts), [Namespace](/namespaces), [Nexus Endpoint](/nexus/endpoints),
 [Connectivity Rule](/cloud/connectivity#connectivity-rules), or [Service Account](/cloud/manage-access/service-accounts)).
-They allow you to define custom permission sets that
-are more granular than the predefined roles, and assign them to any principal (user, group, service account).
+They allow you to define custom permission sets that are more granular than the predefined roles, and assign them to any
+principal (user, group, Service Account).
 
 ## Why use Custom Roles?
 
@@ -170,21 +170,25 @@ Each permission has two parts: actions and resources.
 
 | **Resource Type**  | **Scoping Behavior**                                                                      |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
+| Account            | Account-level; no specific resource ID needed                                             |
 | Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
-| service accounts   | `allow_all: true` only, for all service accounts                                          |
+| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
+| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
+| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
 Either `allow_all: true` or `resource_ids` must be set, not both.
 
 For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules") - Service account-scoped actions (resource_type: "service-accounts")
+[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
+`resource_type` to the value for the resource the action applies to:
+
+- Account-scoped actions use `"accounts"`.
+- Namespace-scoped actions use `"namespaces"`.
+- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
+- Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Service Account-scoped actions use `"service-accounts"`.
 
 The following example allows read access to specific Namespaces. The action is `cloud.namespace.get`, the resource type
 is `namespaces`, and the list of resource IDs is specified.
@@ -277,21 +281,25 @@ Each permission has two parts: actions and resources.
 
 | **Resource Type**  | **Scoping Behavior**                                                                      |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
+| Account            | Account-level; no specific resource ID needed                                             |
 | Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
-| service accounts   | `allow_all: true` only, for all service accounts                                          |
+| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
+| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
+| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
 Either `allow_all: true` or `resource_ids` must be set, not both.
 
 For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules") - Service account-scoped actions (resource_type: "service-accounts")
+[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
+`resource_type` to the value for the resource the action applies to:
+
+- Account-scoped actions use `"accounts"`.
+- Namespace-scoped actions use `"namespaces"`.
+- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
+- Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Service Account-scoped actions use `"service-accounts"`.
 
 To create a custom role:
 
@@ -419,14 +427,14 @@ To read which users have access to each Namespace, grant `cloud.namespace.getUse
 groups and service accounts, use `cloud.namespace.getUserGroupNamespaceAssignments` and
 `cloud.namespace.getServiceAccountNamespaceAssignments`.
 
-## Control which service accounts appear in the list
+## Control which Service Accounts appear in the list
 
-To list service accounts, a principal needs two permissions:
+To list Service Accounts, a principal needs two permissions:
 
-- `cloud.serviceaccount.list` on the account, Project, or Namespace whose service accounts you want to list
-- `cloud.serviceaccount.get` on all service accounts
+- `cloud.serviceaccount.list` on the Account, Project, or Namespace whose Service Accounts you want to list
+- `cloud.serviceaccount.get` on all Service Accounts
 
 With `cloud.serviceaccount.list` alone, the list comes back empty.
 
-Granting `cloud.serviceaccount.list` on a Project doesn't let the principal list the service accounts in that
+Granting `cloud.serviceaccount.list` on a Project doesn't let the principal list the Service Accounts in that
 Project's Namespaces. To list those, grant it on each Namespace as well.
