@@ -187,8 +187,9 @@ account from starting Workers in that workspace.
 4. When the window confirms the connection, close it. On the **Connections** page, confirm that your workspace appears
    under **Modal**.
 
-The workspace can appear as **Connected, not verified**. After you create the Worker Deployment Version, use
-**Validate Connection** in [step 4](#configure-the-worker-deployment-version) to check access to the configured function.
+The workspace can appear as **Connected, not verified**. This is the status of the workspace authorization.
+The initial Worker invocation happens when you configure the Worker Deployment Version in
+[step 4](#configure-the-worker-deployment-version).
 
 {/* Verify the OAuth flow and labels in the released Cloud UI before publication. */}
 
@@ -197,6 +198,9 @@ The workspace can appear as **Connected, not verified**. After you create the Wo
 Create a Worker Deployment Version that points to your Modal function. The deployment name and Build ID must match
 the values in `modal_worker/worker.py`. Use the numeric app version you recorded in [step 2.3](#record-app-version)
 to keep this Worker Deployment Version tied to the same code.
+
+When the version needs to register its Task Queues, Temporal invokes the configured Modal function. The Worker
+registers its Task Queues when it polls them under that version.
 
 <Tabs groupId="create-version-approach">
 <TabItem value="ui" label="Temporal UI">
@@ -264,7 +268,8 @@ temporal worker deployment version compute-config modal-function create \
 
 In Temporal Cloud, go to **Workers** > **Deployments** and select your deployment. On the version, select
 **Actions** > **Validate Connection**. Temporal uses the current workspace credentials to look up the configured
-Modal function. To test invocation and Worker execution, [verify the deployment](#verify-automatic-invocation).
+Modal function. To check that Task Queue demand triggers an invocation and the Worker processes Tasks,
+[verify the deployment](#verify-automatic-invocation).
 
 ## 5. Set version as current {/* #set-the-version-as-current */}
 
