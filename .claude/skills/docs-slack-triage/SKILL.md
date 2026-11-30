@@ -95,6 +95,19 @@ has reactions.
 
 Don't verify docs-engaged threads further. Go to step 7.
 
+The exception is a thread where the docs team asked for the information a fix needs and someone answered. Continue
+to step 4 instead of stopping when all of the following hold:
+
+- The row exists and its `slack_reply` asked a question. That's usually a `clarify` row, or a `proposed` row that
+  needed confirmation.
+- The docs team's only involvement is that question, posted by someone on the roster. Any other roster message,
+  such as a fix in progress or a PR link, means a person has the thread, so stop as usual.
+- Someone outside the roster replied after it.
+
+In step 4, the roster's question isn't a claim. In step 5, weigh the answer as evidence: an answer from someone who
+owns the code, feature, or process counts as an SME reply. If the answer still leaves the fix unclear, write the
+row as `docs-engaged` with what's still missing in `summary`.
+
 ## 4. Claim check
 
 Map every docs URL in the thread to a file:
