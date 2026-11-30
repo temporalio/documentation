@@ -89,9 +89,9 @@ Once a `MarkerRecorded` event has been written to the Event history, replay uses
 
 ## How Local Activities retry {/* #local-activity-retries */}
 
-A Local Activity follows its Retry Policy inside the Worker process. When an attempt fails, the Worker waits for the backoff and runs the next attempt while the Workflow Task stays open, with no call to the Temporal Service.
+A Local Activity follows its Retry Policy inside the Worker process. When an attempt fails, the Worker waits for the backoff and runs the next attempt without a retry Timer. If the attempts and backoffs together run past 80% of the Workflow Task Timeout, [Workflow Task heartbeating](#workflow-task-heartbeating) keeps the Local Activity running across more than one Workflow Task.
 
-If the next backoff is longer than the local retry threshold, the Worker completes the Workflow Task instead, and the Workflow starts a Timer for the backoff. When the Timer fires, a new Workflow Task runs the next attempt. Each of these retries adds a Timer and a Workflow Task to the Event History and brings back the round trips to the Temporal Service that a Local Activity otherwise avoids.
+If the next backoff is longer than the local retry threshold, the Worker completes the Workflow Task instead, and the Workflow starts a Timer for the backoff. When the Timer fires, a new Workflow Task runs the next attempt. Each of these retries adds a Timer and a Workflow Task to the Event History.
 
 The default threshold depends on the SDK:
 
