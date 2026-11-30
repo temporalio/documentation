@@ -178,7 +178,12 @@ Steps:
    ```
    The body says what was wrong, what changed, and the public sources that show it, plus "Reported internally." No
    Slack content (see the rules above).
-7. Status `pr-opened`, `pr_url` set, `slack_reply` drafted: a short note for the thread that a draft PR is up, with
+7. Label the PR `slack-triage`:
+   ```bash
+   gh api repos/temporalio/documentation/issues/<n>/labels -X POST -f 'labels[]=slack-triage'
+   ```
+   If labeling fails, note it in the run log's `errors` and continue.
+8. Status `pr-opened`, `pr_url` set, `slack_reply` drafted: a short note for the thread that a draft PR is up, with
    its link, and what to check.
 
 ### Otherwise, propose the fix
