@@ -62,6 +62,9 @@ to threads as it describes. Then:
 
 - Drop a thread that's already in the queue unless it has replies newer than the row's `last_checked`.
 - Add every unlocked row with status `new` (relevant but not yet verified last run) back to the list.
+- Unless this is a `--dry-run`, also add every unlocked `proposed` row whose `proposal` starts with "Dry run:". An
+  earlier dry run held these back from becoming draft PRs. Re-run steps 2 to 6 on them: recheck engagement, the claim,
+  and validity before opening a PR. Drop the "Dry run:" line when you rewrite the row.
 
 ## 2. Relevance
 
