@@ -85,8 +85,13 @@ comes from Snipsync. Code that Snipsync pulls from a sample repository is built 
 into a page by hand isn't compiled anywhere, so the percentage is the share of SDK code we know builds.
 
 The headline counts non-blank lines inside fenced code blocks tagged with an SDK language: Python, TypeScript or
-JavaScript, Go, Java, C#, Ruby, PHP, and Rust. A second line counts every fenced block except mermaid diagrams. A block
+JavaScript, Go, Java, C#, Ruby, PHP, and Rust. A second line counts every block except mermaid diagrams. A block
 counts as synced when it sits between `SNIPSTART` and `SNIPEND` markers, in either the `<!-- -->` or the `{/* */}` form.
+
+Quickstart pages show code with the `<CodeSnippet>` component. When its children are a Snipsync block, the fenced block
+inside counts as synced. When the code is written into the element, as a template literal (`` {`...`} ``) or plain text,
+it counts as hand-written code in the element's `language`. Without this, moving a quickstart off Snipsync and back
+into a template literal wouldn't change the numbers.
 The source link Snipsync writes above a block isn't counted as code, but its URL is how the report attributes synced
 lines to a source repository.
 
@@ -110,6 +115,36 @@ rebuilds the trend whenever you need it.
 
 The code block parser lives in `bin/code-blocks.js`, so other scripts that need to tell synced code from hand-written
 code can share it.
+
+## callouts
+
+`bin/report-callouts.js` (run via `yarn report:callouts`) reports how `docs/` uses callouts: admonitions such as
+`:::note` and `:::caution[Title]`, and the `<ReleaseNoteHeader>` component. It counts admonitions by keyword and by
+keyword and title, and counts which `ReleaseNoteHeader` props pages set and which release stage each one renders. Use
+it to find every instance of a callout before changing how it renders, and to confirm a migration moved all of them.
+
+Counts are source-level: an admonition in a partial counts once, however many pages import it. Callouts inside fenced
+code blocks and comments aren't counted. Pages under `docs/internal/` aren't counted either, because they exist to
+show how callouts render. Update them by hand when a migration changes callout syntax.
+
+The report reads only `docs/`. Two components in `src/` render admonitions through `<Admonition>` and need checking by
+hand when admonition styles change:
+`src/components/elements/Tables/JsonTable.js` and `src/components/Demos/ServerlessWorker/ServerlessWorkerDemo.js`.
+
+```bash
+yarn report:callouts                                         # the working tree
+yarn report:callouts --ref <ref>                             # docs/ at a commit, without a checkout
+yarn report:callouts --base origin/main                      # what this branch changes
+yarn report:callouts --where 'caution[Currently in: Pre-release]'   # file:line of every match
+```
+
+Add `--json` to any of them. `--where` takes a keyword (`note`), a keyword and title (`info[TLDR]`, matched without
+regard to case), or `ReleaseNoteHeader`. It's a report, not a check: it always exits 0 unless it can't run, and nothing
+is stored.
+
+The unlisted page at `/internal/callouts` (`docs/internal/callouts.mdx`) renders each callout type and syntax form, and
+`tests/playwright/callouts.spec.ts` screenshots it in both color modes at desktop and phone widths. See
+[visual-comparison](#visual-comparison).
 
 ## validate-redirects
 
@@ -212,5 +247,75 @@ The `visual-comparison` label triggers the visual comparison workflow on the PR.
 3. Compares the screenshots against a baseline, which is taken by the `screenshot-capture` workflow weekly on Sunday.
 4. Flags any significant deviation from the expected visual result using `playwright` snapshot testing.
 
+Pages left out of the sitemap, such as unlisted pages, aren't in step 2. `tests/playwright/callouts.spec.ts` covers the
+unlisted callout fixture at `/internal/callouts` separately, in light and dark mode at desktop and phone widths, so a
+change to callout styles shows up as four focused screenshots. A new spec has no baseline until Screenshot Capture runs
+on `main` after it merges. Run that workflow by hand when you need the baseline sooner.
+
 This is useful when you make a change to the docs site that touches the `yarn.lock` file, since changes in the
 dependencies may alter the CSS load order and cause unexpected changes even if you didn't make any specific CSS changes.
+
+## perf
+
+`bin/perf.js` runs before-and-after performance tests on a fixed sample of docs pages and keeps the results in the
+repository, so a change can be checked against an earlier run and later regressions show up against the same baseline.
+It has three commands:
+
+- `yarn perf:run` runs Lighthouse through the
+  [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started) on every page in
+  `bin/perf-pages.json`, mobile and desktop, five times each. It writes the medians, every run's key numbers, and the
+  main-thread time of each third party to `perf/runs/<date>-<label>.json`.
+- `yarn perf:compare` compares two saved runs and prints the changes that are bigger than run-to-run noise as Markdown.
+- `yarn perf:field` reads up to 25 weeks of Chrome real-user data from the
+  [CrUX History API](https://developer.chrome.com/docs/crux/history-api) for the whole site and each sample page, and
+  writes it to `perf/field/<date>.json`.
+
+Lab runs show what a change does to page weight, blocking time, and third-party cost right away. Real-user data shows
+whether readers noticed. It's the only source for interaction delay (INP), but each value covers the previous 28 days,
+so a change takes about four weeks to show in full.
+
+### Set up
+
+Both APIs use one Google Cloud API key with the **PageSpeed Insights API** and the **Chrome UX Report API** enabled.
+Neither needs billing. Create the key under **APIs & Services → Credentials**, restrict it to those two APIs, and export
+it as `PSI_API_KEY`. Don't commit it.
+
+### Usage
+
+```bash
+yarn perf:run --label before-gtm                       # all sample pages on production (about 20 minutes)
+yarn perf:run --label after-gtm
+yarn perf:compare                                      # the two most recent runs
+yarn perf:compare perf/runs/A.json perf/runs/B.json    # two specific runs; --all shows every metric
+yarn perf:field                                        # latest real-user values and a whole-site trend
+yarn perf:field --change 2026-12-01                    # averages before and after a change shipped
+```
+
+`perf:run` also takes `--base <url>` to test a preview deployment, `--pages /a,/b` to test some of the sample,
+`--runs N`, and `--form-factors mobile`. PageSpeed loads pages from Google's servers in the US, so the URL must be
+public: a preview behind Vercel deployment protection can't be tested. Because the test runs as a US visitor, the
+consent banner applies its opt-out default and the marketing tags load, as they do for most readers.
+
+`perf:compare` counts a change only when it clears a size threshold for that metric (for example, blocking time must
+move by at least 100 ms and 20%) and the two sets of runs don't overlap. Lab timings swing widely between loads of the
+same page, mostly because third-party tags do different amounts of work each time: the Reddit pixel took anywhere from
+70 ms to 1.9 s. So paint times, blocking time, and main-thread work also need at least five runs on each side. With
+fewer, compare lists them as possible changes and doesn't count them. Byte and request counts are steadier and need no
+minimum. Compare also lists third parties that appeared on more or fewer pages, which is the clearest signal after a
+Tag Manager change.
+
+Compare warns when the runs used different Lighthouse versions, because PageSpeed upgrades Lighthouse from time to time
+and that alone moves the numbers. `--fail-on-worse` exits 1 when any metric got worse.
+
+PageSpeed answers a repeat request for a URL it's testing or just tested with the same cached result. Within a run,
+`perf:run` tests each page and form factor one run at a time and asks again when a result's `fetchTime` repeats. It
+can't see another run's requests, so don't start two runs of the same pages at once.
+
+### Work
+
+- Take a run with a descriptive label before a change that could affect performance, and another after it ships. Commit
+  both run files with the change, or in a follow-up pull request.
+- Run `yarn perf:field --change <date>` about four weeks after a change ships to see its effect on real readers.
+- Keep the page list stable. Add pages rather than swapping them, because a run only compares with runs of the same
+  pages. Most sample pages don't get enough traffic for page-level real-user data, so `perf:field` reports the whole
+  site and the busiest pages only.
