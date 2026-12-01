@@ -13,9 +13,16 @@ tags:
 
 import { CaptionedImage } from '@site/src/components';
 
-Modal runs Python functions in containers with configurable resources, including GPUs. A Serverless Worker on Modal
-runs inside a deployed function. Each Worker Deployment Version points to the function for its build, and Temporal
-manages when to invoke it.
+This page covers how Serverless Workers work on Modal, including the invocation lifecycle, autoscaling behavior, and
+how Worker Versioning maps each Build ID to a deployed Modal function.
+
+Modal runs Python functions in containers. You can configure the container image, GPU type, and GPU count on the
+function that runs your Temporal Worker. This lets Activities use GPUs to generate model responses or evaluate a
+batch of prompts.
+
+Reinforcement learning rollouts and model evaluations can need many GPUs during a batch and little capacity between
+batches. Temporal can request more Worker invocations when the Task Queue needs capacity. After the invocations
+finish, Modal can scale down idle containers. See [Run GPU workloads](#gpu-workloads) for examples.
 
 For a step-by-step deployment guide, see [Deploy a Serverless Worker on Modal](/production-deployment/worker-deployments/serverless-workers/modal).
 For Python configuration and defaults, see [Serverless Workers on Modal with Python](/develop/python/workers/serverless-workers/modal).
@@ -78,9 +85,8 @@ and [Modal cold start performance](https://modal.com/docs/guide/cold-start).
 
 ## Run GPU workloads {/* #gpu-workloads */}
 
-When a Task Queue needs more GPU Worker capacity, Temporal invokes the configured Modal function. Modal runs each
-invocation in a container with the GPU type and count you request with `gpu` on `@app.function`. Once invocations
-finish, Modal can scale down idle containers between batches. See [Modal GPU configuration](https://modal.com/docs/guide/gpu).
+Set `gpu` on `@app.function` to request the GPU type and count for each Worker container. See
+[Modal GPU configuration](https://modal.com/docs/guide/gpu).
 
 This fits workloads that can split a burst of GPU work across Activities. For example:
 
