@@ -170,7 +170,7 @@ Refer to this blog post on [Mastering Workflow retry logic for resilient applica
 A [Local Activity](/local-activity#local-activity) is an Activity Execution that executes in the same process as the Workflow Execution that spawns it.
 Therefore, multiple Local Activities that run back-to-back only [count as a single billable action](/evaluate/cloud/actions#activity), whereas each regular Activity counts as a billable action.
 However, there are tradeoffs to converting regular Activities to Local Activities.
-For example, if a specific Local Activity fails, *all* of them will be retried together.
+For example, if the Worker crashes before the Workflow Task completes, every Local Activity in that Workflow Task runs again, including the ones that already succeeded.
 Review [the docs](/local-activity) or reach out to your account team to learn more.
 
 #### When to stick with Regular Activities
@@ -178,8 +178,8 @@ Review [the docs](/local-activity) or reach out to your account team to learn mo
 Use Regular Activities instead of Local Activities if you require any of the following:
 
 - Activities may take more than 10 seconds to complete
-- Independent retry control for each Activity
-- Need to avoid re-running expensive Activities when unrelated Activities fail
+- Durable retries that can span minutes or hours
+- Need to avoid re-running expensive Activities after a Worker crash
 - Immediate Signal/Update handling during execution
 - Separate resource management (like rate limits) for each Activity
 
