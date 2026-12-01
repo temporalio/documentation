@@ -183,7 +183,8 @@ Call `tool_as_activity` at module level. Options set on a plugin created later d
 An unwrapped, non-builtin tool runs in-Workflow, and the plugin emits a best-effort warning at agent construction
 (the warning fires through the plugin's `create_deep_agent` seam, so code paths that bypass that seam construct
 without it).
-Deep Agents' pure built-ins (`write_todos`, the state-backed file tools) stay in-Workflow by design.
+State-backed file tools and `write_todos` from `TodoListMiddleware` stay in-Workflow by design. In Deep Agents 0.7,
+`create_deep_agent` does not add that middleware; add it explicitly to get `write_todos`.
 
 This sample wraps an existing activity and an I/O tool, and builds the agent with `create_temporal_deep_agent`,
 which wraps the model name in a durable `TemporalModel` and scopes `activity_options` to this agent's model calls:
@@ -592,8 +593,9 @@ For agents built directly as LangGraph graphs rather than a compiled Deep Agent,
   resolved *inside a Workflow*, so importing `deepagents` on a plain client or Activity Worker is unaffected, and the
   patched seam is restored when the Worker stops. Pass `TemporalModel("provider:name")` yourself if you would rather be
   explicit.
-- **Built-ins stay in-Workflow.** Deep Agents' pure built-in tools (`write_todos`, state-backed file tools) run
-  in-Workflow by design and do not need wrapping. Only tools and backends that do real I/O should be moved to Activities.
+- **Pure tools stay in-Workflow.** State-backed file tools and `write_todos` from `TodoListMiddleware` run in-Workflow
+  and do not need wrapping. In Deep Agents 0.7, `create_deep_agent` does not add that middleware; add it explicitly to
+  get `write_todos`. Only tools and backends that do real I/O should be moved to Activities.
 - **Durable checkpointers are not replay-safe.** The default in-Workflow `InMemorySaver` is rehydrated for free by
   deterministic replay. A durable checkpointer that does its own I/O is not replay-safe from inside a Workflow, and the
   plugin warns if you pass one — prefer the snapshot plus continue-as-new path above.
