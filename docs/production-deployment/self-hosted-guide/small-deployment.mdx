@@ -97,8 +97,9 @@ flowchart LR
   recovery. The server process holds no state that needs a backup.
 - **Database growth.** Closed Workflow Executions stay in the database until the Namespace
   [Retention Period](/temporal-service/temporal-server#retention-period) passes. Choose a Retention Period that matches
-  how long you need to inspect closed Workflows. To keep Event Histories longer, set up
-  [Archival](/self-hosted-guide/archival). On busy deployments, also plan for
+  how long you need to inspect closed Workflows. [Archival](/self-hosted-guide/archival) can keep Event Histories
+  longer, but it's experimental and isn't supported when you run Temporal through Docker. On busy deployments, also
+  plan for
   [Visibility index maintenance](/self-hosted-guide/visibility/postgresql#postgresql-index-maintenance).
 - **Monitoring.** Set `PROMETHEUS_ENDPOINT` on the server container (for example, `0.0.0.0:8000`) and scrape it. At a
   minimum, alert when the server process restarts or stops, when `persistence_latency` or `service_errors` rise, and
@@ -113,14 +114,15 @@ Upgrade one minor version at a time, and update the schemas before the server:
 3. Update the `temporal` and `temporal_visibility` schemas with `temporal-sql-tool update-schema`, using the
    `temporalio/admin-tools` image for the target version.
 4. Change the server image tag to the target version and restart the server.
-5. Wait about 10 minutes for the History Service to load all History Shards and update their metadata.
+5. [Verify the upgrade](/self-hosted-guide/upgrade-server#verify-the-upgrade). Don't start the next version until
+   `numshards_gauge` is back to the full Shard count and the error and latency metrics have settled.
 6. Repeat for each minor version until you reach the version you want.
 
 **Don't skip minor versions, and don't deploy the `latest` tag.** Temporal Server guarantees data compatibility only
 between consecutive minor versions.
 
 With one server instance, the restart in step 4 is a short outage. Workflows pause and continue when the server is back.
-See [Upgrade the Temporal Server](/self-hosted-guide/upgrade-server#upgrade-server) for timing and the full procedure.
+See [Upgrade the Temporal Server](/self-hosted-guide/upgrade-server#upgrade-server) for the full procedure.
 
 ## What this setup doesn't provide {/* #limits */}
 
