@@ -102,6 +102,9 @@ async def temporal_worker() -> None:
 
 Keep the function timeout in `@app.function` equal to the timeout passed to `run_worker`.
 
+For GPU Activities, set `gpu` on `@app.function` to request the GPU resources for the Worker container. See
+[Modal GPU configuration](https://modal.com/docs/guide/gpu).
+
 ## 2. Deploy the function {/* #deploy-modal-function */}
 
 Deploy the function to the Modal environment where you want the Worker to run. During deployment, Modal builds the

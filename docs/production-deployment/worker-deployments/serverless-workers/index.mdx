@@ -72,9 +72,13 @@ cloud provider prevents Temporal from starting new Workers on the original provi
 
 ### Compare hardware and SDK support
 
-Choose **Modal** for Python workloads that benefit from its GPU selection or Python-defined images, such as batch
-inference or GPU-backed media processing. If your data and deployment tooling are already in GCP, compare Modal's GPU
-options with the [GPUs available for Cloud Run Worker Pools](https://docs.cloud.google.com/run/docs/configuring/workerpools/gpu).
+Choose **Modal** if you already run Python GPU workloads there or need a specific GPU type or multiple GPUs in one
+Worker container. It fits workloads such as reinforcement learning (RL) rollout batches and model evaluations that
+need many GPUs during a run and little capacity between runs. See [GPU workloads on Modal](/serverless-workers/modal#gpu-workloads).
+
+If your data and deployment tooling are already in GCP, start with Cloud Run if its Worker Pools support the GPU type
+you need in your region. A Worker Pool can keep Workers polling between batches. See
+[GPU options for Cloud Run Worker Pools](https://docs.cloud.google.com/run/docs/configuring/workerpools/gpu).
 
 Your existing Worker code can narrow the choice. Cloud Run runs standard Temporal Workers. The Lambda deployment guide
 covers Go, Python, TypeScript, Java, and .NET. The Modal integration uses Python, and the AgentCore guide shows a Python
