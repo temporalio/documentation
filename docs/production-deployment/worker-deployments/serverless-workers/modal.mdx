@@ -167,10 +167,12 @@ Keep the `temporal-worker` App deployed with its original code while `build-1` c
 ## 3. Authorize Temporal to invoke the function {/* #authorize-temporal-to-invoke-modal */}
 
 In Temporal Cloud, go to **Settings** > **Connections** and look for the workspace that contains your App under
-**Modal**. If you can't open **Connections**, ask an **Account Owner** or **Global Admin** to check for you.
+**Modal**. If you can't open **Connections**, go to **Workers** > **Create Worker Deployment** in your Namespace.
+Select **Modal** under **Compute**, then look for your workspace in **Access** > **Modal Workspace**.
 
-If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). An **Account
-Owner** or **Global Admin** can connect a missing workspace by following the steps below.
+If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). The steps
+below require the **Account Owner** or **Global Admin** role. If you can't confirm the connection, ask someone with
+one of those roles to check or connect the workspace.
 
 :::caution[Shared grants can interrupt Worker starts]
 
@@ -218,7 +220,8 @@ registers its Task Queues when it polls them under that version.
    | **Function Name** | `temporal_worker`. |
    | **Environment** | The Modal environment you deployed to in [step 2.2](#deploy-the-app). |
 
-5. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
+5. Under **Access** > **Modal Workspace**, select the connected workspace that contains your App.
+6. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
    current. Continue to [Verify deployment](#verify-automatic-invocation).
 
 </TabItem>
