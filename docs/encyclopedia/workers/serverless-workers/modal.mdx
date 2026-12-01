@@ -13,10 +13,11 @@ tags:
 
 import { CaptionedImage } from '@site/src/components';
 
-When a Task Queue needs more Worker capacity, Temporal invokes a deployed Modal function. Each invocation starts a
-Worker that polls for Tasks and shuts down before the function times out.
+Modal runs Python functions in containers with configurable resources, including GPUs. A Serverless Worker on Modal
+runs inside a deployed function. Each Worker Deployment Version points to the function for its build, and Temporal
+manages when to invoke it.
 
-For setup, see [Deploy a Serverless Worker on Modal](/production-deployment/worker-deployments/serverless-workers/modal).
+For a step-by-step deployment guide, see [Deploy a Serverless Worker on Modal](/production-deployment/worker-deployments/serverless-workers/modal).
 For Python configuration and defaults, see [Serverless Workers on Modal with Python](/develop/python/workers/serverless-workers/modal).
 
 ## Autoscaling {/* #autoscaling */}
