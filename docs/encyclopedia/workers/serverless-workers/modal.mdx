@@ -20,7 +20,7 @@ Modal runs Python functions in containers. You can configure the container image
 function that runs your Temporal Worker. This lets Activities use GPUs to generate model responses or evaluate a
 batch of prompts.
 
-Reinforcement learning rollouts and model evaluations can need many GPUs during a batch and little capacity between
+Reinforcement learning rollouts and model evaluations may need many GPUs during a batch and little capacity between
 batches. Temporal can request more Worker invocations when the Task Queue needs capacity. After the invocations
 finish, Modal can scale down idle containers. See [Run GPU workloads](#gpu-workloads) for examples.
 
