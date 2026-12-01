@@ -25,9 +25,8 @@ unchanged. Keep the PR as a draft and do not merge it until the publication bloc
   [UI PR #4079](https://github.com/temporalio/ui/pull/4079).
 - Confirm supported Namespace locations, region selection, high availability, and self-hosted setup before adding
   those claims. Lambda's AWS-specific restrictions and IAM setup were not copied to Modal.
-- Run the deployment and automatic-registration flow in an authorized environment. The previous smoke test validated
-  a local integration build only. The staging Workflow start was rejected with HTTP 403; it did not validate Modal execution.
-- Confirm numeric app-version pinning in a live deployment, including behavior after app redeployment.
+- Verify that Task Queue demand starts a Worker after the initial registration invocation exits. The staging greeting
+  Workflow completed after the initial Worker registered its Task Queue.
 
 The old local `/Users/lenny/workspace/modal-worker-smoke` example predates the release. Its package name, import,
 development wheel, and source-build instructions are obsolete. The drafts use the released package instead and do not
@@ -45,7 +44,7 @@ change that separate project. Its one-container limit was a smoke-test choice, n
 | CLI configuration | [CLI PR1240](https://github.com/temporalio/cli/pull/1240), merged October 28, plus `docs/cli/command-reference/worker.mdx` on this branch. Use the tree commands; do not modify generated reference content. |
 | Container scaling | [Modal autoscaling](https://modal.com/docs/guide/scale), including pool limits, warm containers, and idle scale-down. |
 | Container reuse and function deadlines | [Modal lifecycle](https://modal.com/docs/guide/lifecycle-functions) and [timeouts](https://modal.com/docs/guide/timeouts). Do not copy Lambda's 15-minute ceiling or imply queue-empty invocation shutdown. |
-| Deployments and numeric versions | [Modal deployments](https://modal.com/docs/guide/managing-deployments). Numeric Deployment History versions are distinct from deployment tags. |
+| Keeping a deployed function for each Build ID | [Modal deployments](https://modal.com/docs/guide/managing-deployments#updating-deployments) update the entire App. A [Modal client test](https://github.com/modal-labs/modal-client/blob/65b1e1ddb345e90c154f9ecd2bd155b6cbb6ddd3/py/test/app_test.py#L474) shows that redeploying an App removes functions omitted from the new deployment. |
 | Secrets and environments | [Modal secrets](https://modal.com/docs/guide/secrets) and [environments](https://modal.com/docs/guide/environments). |
 
 ## Navigation and related pages before publication

@@ -135,8 +135,9 @@ Call `run_worker` once from a top-level async Modal function. Unlike the Lambda 
 directly rather than returning a handler. Do not enable concurrent Modal inputs for this function. One invocation
 owns one Client and Worker, but that Worker can process multiple Temporal Tasks concurrently.
 
-Keep the deployment name and Build ID consistent with the compute configuration in Temporal. The Modal app name
-and function name identify the code that Temporal invokes; they do not need to match the Worker Deployment name.
+Set the deployment name and Build ID in `VERSION` to match the Worker Deployment Version in Temporal. The compute
+configuration uses the Modal App and function names to find the function to invoke.
+When you add a Build ID, [deploy a new Modal function for that build](/production-deployment/worker-deployments/serverless-workers/modal#deploy-a-function-for-each-build).
 
 ## Configure the Temporal connection
 

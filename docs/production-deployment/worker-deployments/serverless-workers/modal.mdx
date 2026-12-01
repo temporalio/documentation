@@ -155,16 +155,14 @@ uv run modal deploy --env "$MODAL_ENVIRONMENT" -m modal_worker.worker
 
 Confirm that `temporal-worker` contains a function named `temporal_worker` in the intended environment.
 
-### 2.3 Record the app version {/* #record-app-version */}
+### 2.3 Deploy a function for each Build ID {/* #deploy-a-function-for-each-build */}
 
-In the app's **Deployment History**, record the numeric version for this deployment. Set it for the commands below,
-replacing `1` with that version:
+Deploy a new Modal function for each Build ID. The sample uses `temporal_worker` in the `temporal-worker` App for
+`build-1`. To deploy `build-2` in a separate App, set `build_id="build-2"` in `WorkerDeploymentVersion`, name the
+function `temporal_worker_build_2`, and set the `modal.App` name to `temporal-worker-build-2`. Deploy the new App as
+in [step 2.2](#deploy-the-app) and use its App and function names in [step 4](#configure-the-worker-deployment-version).
 
-```bash
-export MODAL_APP_VERSION=1
-```
-
-Use the numeric app version when configuring Temporal. It identifies the deployed code for this Build ID.
+Keep the `temporal-worker` App deployed with its original code while `build-1` can still receive Tasks.
 
 ## 3. Authorize Temporal to invoke the function {/* #authorize-temporal-to-invoke-modal */}
 
@@ -200,9 +198,8 @@ The initial Worker invocation happens when you configure the Worker Deployment V
 
 ## 4. Create Worker Deployment Version {/* #configure-the-worker-deployment-version */}
 
-Create a Worker Deployment Version that points to your Modal function. The deployment name and Build ID must match
-the values in `modal_worker/worker.py`. Use the numeric app version you recorded in [step 2.3](#record-app-version)
-to keep this Worker Deployment Version tied to the same code.
+Create a Worker Deployment Version that points to the Modal function for this build. The deployment name and Build ID
+must match the values in `modal_worker/worker.py`.
 
 When the version needs to register its Task Queues, Temporal invokes the configured Modal function. The Worker
 registers its Task Queues when it polls them under that version.
@@ -220,7 +217,6 @@ registers its Task Queues when it polls them under that version.
    | **App Name** | `temporal-worker`. |
    | **Function Name** | `temporal_worker`. |
    | **Environment** | The Modal environment you deployed to in [step 2.2](#deploy-the-app). |
-   | **App Version** | The numeric version you recorded in [step 2.3](#record-app-version). |
 
 5. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
    current. Continue to [Verify deployment](#verify-automatic-invocation).
@@ -253,8 +249,7 @@ temporal worker deployment version compute-config modal-function create \
   --app-name temporal-worker \
   --function-name temporal_worker \
   --environment "$MODAL_ENVIRONMENT" \
-  --workspace-id "$MODAL_WORKSPACE_ID" \
-  --app-version "$MODAL_APP_VERSION"
+  --workspace-id "$MODAL_WORKSPACE_ID"
 ```
 
 | Flag | Description |
@@ -265,7 +260,6 @@ temporal worker deployment version compute-config modal-function create \
 | `--function-name` | The Modal function that starts the Worker. |
 | `--environment` | The Modal environment where you deployed the app. |
 | `--workspace-id` | The identifier of the connected Modal workspace. |
-| `--app-version` | The numeric Modal app version for this Worker build. |
 
 </TabItem>
 </Tabs>

@@ -77,28 +77,25 @@ and [Modal cold start performance](https://modal.com/docs/guide/cold-start).
 
 ## Worker Versioning {/* #worker-versioning */}
 
-[Worker Versioning](/worker-versioning) uses two identifiers on Modal:
+With [Worker Versioning](/worker-versioning), deploy a new Modal function for each Build ID. Temporal routes Tasks
+to a Worker Deployment Version, which identifies the Modal App, function, and environment to invoke. The function
+starts a Worker that reports the matching deployment name and Build ID.
 
-- **Temporal Worker Deployment Version.** The deployment name and Build ID identify the Worker build and determine
-  Workflow routing.
-- **Modal App version.** The numeric version identifies the deployed code that Modal runs when Temporal invokes
-  the function.
-
-For production, associate each Worker Deployment Version with a specific Modal App version. Set `--app-version` to that
-number when configuring the provider. Omitting the value or using `0` targets the current deployed App version. A
-redeploy can then change the function code invoked for an existing Worker Deployment Version.
+Keep the previous function and its Worker code available while its Worker Deployment Version can receive Tasks.
+For example, deploy a new function in a separate Modal App for `build-2`, and keep the App and function for `build-1`
+deployed for Workflows that still use `build-1`. If you keep both functions in the same App, preserve the previous
+function, its Worker code, and its dependencies when you redeploy the App.
 
 ### How the versioning behavior changes rollout {/* #rollout-by-behavior */}
 
-Pinned and Auto-Upgrade control how Workflow Executions move between Temporal Worker Deployment Versions. The Modal
-App version in the compute configuration determines what code each Worker Deployment Version runs.
+Pinned and Auto-Upgrade determine which Worker Deployment Version processes Tasks when you change the Current Version.
 
-| Versioning behavior | With a specific Modal App version | With the current Modal App version |
-| --- | --- | --- |
-| **Pinned** | Existing Workflows stay on their assigned Worker Deployment Version and its Modal App version. | Existing Workflows stay on their assigned Worker Deployment Version, but a Modal redeploy can change the code they run. |
-| **Auto-Upgrade** | Existing Workflows can move to the Current Version and its Modal App version on their next Workflow Task. | A Modal redeploy can change the code that an existing Worker Deployment Version invokes before you change the Current Version. |
+| Versioning behavior | Effect after changing the Current Version |
+| --- | --- |
+| **Pinned** | Existing Workflows stay on their assigned Worker Deployment Version. Temporal continues to invoke that version's Modal function when it needs Worker capacity. |
+| **Auto-Upgrade** | Existing Workflows can move to the new Current Version on their next Workflow Task. Temporal uses the Modal function configured for the new version. |
 
-For setup, see [Record the app version](/production-deployment/worker-deployments/serverless-workers/modal#record-app-version).
+For setup, see [Deploy a function for each Build ID](/production-deployment/worker-deployments/serverless-workers/modal#deploy-a-function-for-each-build).
 
 ## Lifecycle {/* #lifecycle */}
 

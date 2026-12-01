@@ -31,7 +31,7 @@ temporal worker deployment version compute-config describe \
   --build-id build-1
 ```
 
-Compare the app name, function name, environment, workspace identifier, and numeric app version with Modal.
+Compare the app name, function name, environment, and workspace identifier with Modal.
 An app or secret in another environment does not satisfy the configuration for this environment.
 
 ## Check invocation permission and routing
@@ -99,11 +99,10 @@ An empty Temporal Task Queue does not make an active Worker invocation idle from
 can keep polling until its execution budget ends. `scaledown_window` controls idle containers after invocations
 finish; it does not force a polling Worker to exit.
 
-## Check app versions after a redeployment
+## Check the Worker build after redeployment
 
-Compare the numeric Modal app version in the compute configuration with Deployment History. A deployment tag is not
-the same value as the numeric app version. Omitting `--app-version`, or setting it to `0`, selects the current deployed
-app version and can change which code an existing Worker Deployment Version invokes.
+If Tasks stop progressing after a redeployment, confirm that the function configured for the Worker Deployment Version
+is still deployed and runs the Worker code for that Build ID. If a redeploy changed or removed the function, restore
+the original function and Worker code for any Workflows that still use that version.
 
-Keep each Temporal Build ID associated with a stable Worker build. For replay-incompatible changes, deploy a new
-Build ID and configure its Modal app version rather than changing the target of an existing pinned version.
+For a rollout, [deploy a new Modal function for each Build ID](/production-deployment/worker-deployments/serverless-workers/modal#deploy-a-function-for-each-build).
