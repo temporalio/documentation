@@ -168,16 +168,11 @@ Use the numeric app version when configuring Temporal. It identifies the deploye
 
 ## 3. Authorize Temporal to invoke the function {/* #authorize-temporal-to-invoke-modal */}
 
-Check whether the Modal workspace that contains your App is already connected to your Temporal Cloud account.
+In Temporal Cloud, go to **Settings** > **Connections** and look for the workspace that contains your App under
+**Modal**. If you can't open **Connections**, ask an **Account Owner** or **Global Admin** to check for you.
 
-- In **Settings** > **Connections**, look for your workspace under **Modal**.
-- If you can't open **Connections**, go to **Workers** > **Create Worker Deployment** in your Namespace and select
-  **Modal** under **Compute**. If the form has an **Access** section, check the **Modal Workspace** field there,
-  between **Resource** and **Scaling and Lifecycle**. The form preselects the workspace when it's the only one available.
-
-If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). If you're an
-**Account Owner** or **Global Admin**, follow the steps below to connect a missing workspace. Otherwise, ask someone
-with one of those roles to check or connect it.
+If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). An **Account
+Owner** or **Global Admin** can connect a missing workspace by following the steps below.
 
 :::caution[Shared grants can interrupt Worker starts]
 
@@ -227,8 +222,7 @@ registers its Task Queues when it polls them under that version.
    | **Environment** | The Modal environment you deployed to in [step 2.2](#deploy-the-app). |
    | **App Version** | The numeric version you recorded in [step 2.3](#record-app-version). |
 
-5. Under **Access**, select the connected workspace that contains your App in the **Modal Workspace** field.
-6. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
+5. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
    current. Continue to [Verify deployment](#verify-automatic-invocation).
 
 </TabItem>
