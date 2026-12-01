@@ -268,7 +268,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	weather, err := llmagent.New(llmagent.Config{
 		Name:        "weather",
 		Description: "answers questions about the current weather in a city",
-		Model:       googleadk.NewModel(WeatherModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a weather specialist. Use the get_weather tool to answer weather questions.",
 		Tools:       []tool.Tool{weatherTool},
 	})
@@ -280,7 +280,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	jokes, err := llmagent.New(llmagent.Config{
 		Name:        "jokes",
 		Description: "tells a light-hearted joke",
-		Model:       googleadk.NewModel(JokesModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a comedian. Respond with a short, friendly joke.",
 	})
 	if err != nil {
@@ -293,7 +293,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	coordinator, err := llmagent.New(llmagent.Config{
 		Name:        "coordinator",
 		Description: "routes the user's request to the right specialist",
-		Model:       googleadk.NewModel(CoordinatorModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a router. Delegate weather questions to the weather agent " +
 			"and requests for a joke to the jokes agent. Do not answer directly.",
 		SubAgents: []agent.Agent{weather, jokes},
@@ -348,8 +348,8 @@ In this sample, `PendingConfirmationsQuery` is `"pending-confirmations"`. Query 
 `FunctionCallID`, tool arguments, and hint. Send each `googleadk.ConfirmationDecision` through the
 `googleadk.ConfirmationSignalName` Signal with that ID and `Confirmed: true` or `false`. Every decision requires an
 ID, even when only one request remains. The Workflow drops malformed decisions and decisions with missing, unknown,
-or already answered IDs with a warning. `Result.Approved` is true only if at least one decision was received and none
-were denials.
+or already answered IDs with a warning. `Result.Approved` is true only if at least one decision was accepted and all
+accepted decisions were approvals.
 
 The [full sample](https://github.com/temporalio/samples-go/tree/main/googleadk/humanintheloop) includes the imports,
 constants, tool, result type, and a starter that queries the pending requests and sends decisions by ID.
