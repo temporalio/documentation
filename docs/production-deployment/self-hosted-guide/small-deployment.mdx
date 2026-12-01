@@ -37,7 +37,7 @@ PostgreSQL or MySQL for any Temporal Service that holds Workflows you need to ke
 | Component       | What to use                                                                                                                          | Notes                                                                                                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Temporal Server | One `temporalio/server` container, or the `temporal-server` binary                                                                   | Runs all four services in one process by default.                                                             |
-| Database        | PostgreSQL 12 or later. A managed service such as Amazon RDS, Google Cloud SQL, or Azure Database for PostgreSQL keeps backups and patching off your plate. | Holds two databases: `temporal` for Workflow state and `temporal_visibility` for Visibility. MySQL 8.0.17 or later also works. |
+| Database        | PostgreSQL 12 or later. A managed service such as Amazon RDS, Google Cloud SQL, or Azure Database for PostgreSQL keeps backups and patching off your plate. | Holds two databases: `temporal` for Workflow state and `temporal_visibility` for Visibility. MySQL 8.0.19 or later also works. |
 | Web UI          | One `temporalio/ui` container                                                                                                        | Lets you browse and act on Workflow Executions.                                                               |
 | Schema tool     | The `temporalio/admin-tools` image, run as a one-off job                                                                             | Creates and upgrades the database schemas. It doesn't run continuously.                                       |
 
@@ -71,9 +71,15 @@ flowchart LR
 4. **Start the server and the Web UI.** Start from
    [`docker-compose-postgres.yml`](https://github.com/temporalio/samples-server/blob/main/compose/docker-compose-postgres.yml)
    in the samples-server repository. It runs one `temporal` container with all four services, PostgreSQL for both
-   persistence and Visibility, and the Web UI. To use your own database, remove the bundled `postgresql` service, point
-   `POSTGRES_SEEDS`, `POSTGRES_USER`, and `POSTGRES_PWD` at your database, and add `NUM_HISTORY_SHARDS=512` to the
-   `temporal` service. Pin the image tags to a specific version.
+   persistence and Visibility, and the Web UI. To use your own database:
+   - Remove the bundled `postgresql` service.
+   - Remove the `temporal-admin-tools` service, which sets up the bundled database. Step 3 already created your
+     schemas.
+   - Remove the `temporal` service's `depends_on` entry for `temporal-admin-tools`.
+   - In the `temporal` service, point `POSTGRES_SEEDS`, `POSTGRES_USER`, and `POSTGRES_PWD` at your database and add
+     `NUM_HISTORY_SHARDS=512`.
+
+   Pin the image tags to a specific version.
 
 5. **Create a Namespace with a Retention Period.** The Retention Period controls how long closed Workflow Executions
    stay in the database.
@@ -107,7 +113,8 @@ Upgrade one minor version at a time, and update the schemas before the server:
 3. Update the `temporal` and `temporal_visibility` schemas with `temporal-sql-tool update-schema`, using the
    `temporalio/admin-tools` image for the target version.
 4. Change the server image tag to the target version and restart the server.
-5. Repeat for each minor version until you reach the version you want.
+5. Wait about 10 minutes for the History Service to load all History Shards and update their metadata.
+6. Repeat for each minor version until you reach the version you want.
 
 **Don't skip minor versions, and don't deploy the `latest` tag.** Temporal Server guarantees data compatibility only
 between consecutive minor versions.
