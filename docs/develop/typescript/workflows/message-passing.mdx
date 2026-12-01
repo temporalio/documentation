@@ -704,7 +704,7 @@ When working with Updates, you may encounter these problems:
     Once the Workflow is healthy again after a code deploy, use an [`WorkflowUpdateHandle`](https://typescript.temporal.io/api/interfaces/client.WorkflowUpdateHandle) to fetch the Update result.
 
 - **The Workflow finished while the Update handler execution was in progress**:
-  You'll receive a [`client.ServiceError`](https://typescript.temporal.io/api/classes/client.ServiceError) on which the `cause.code` attribute is [gRPC status code](https://grpc.io/docs/guides/status-codes/) 5 `NOT_FOUND`.
+  You'll receive a [`client.WorkflowUpdateFailedError`](https://typescript.temporal.io/api/classes/client.WorkflowUpdateFailedError) whose `cause` is an `ApplicationFailure` of type `AcceptedUpdateCompletedWorkflow`.
   This happens if the Workflow finished while the Update handler execution was in progress, for example because
 
   - The Workflow was canceled or failed.
