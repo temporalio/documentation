@@ -205,7 +205,7 @@ You can also register interceptors through a [Plugin](/develop/plugins-guide#int
 Each tracing interceptor uses its library's native propagation mechanism to serialize trace spans into Temporal headers. For example, OpenTelemetry uses its `TextMapPropagator` with the W3C TraceContext format. The SDK carries these headers across Workflow, Activity, and Child Workflow boundaries, so the tracing library can reconstruct the call graph.
 For more information, see the documentation for [OpenTelemetry](https://opentelemetry.io/), [OpenTracing](https://opentracing.io), and [Datadog](https://docs.datadoghq.com/tracing/).
 
-To build custom context propagation (for example, tenant IDs, auth tokens), see [Context Propagation](/develop/go/best-practices/context-propagation).
+To build custom context propagation (for example, tenant IDs, auth tokens), see [Context propagation](/develop/go/best-practices/context-propagation).
 
 ## Log from a Workflow {/* #logging */}
 
@@ -468,6 +468,11 @@ map[string]interface{}{
   "CustomKeywordField": "seattle",
 }
 ```
+
+Adding an upsert to a Workflow Definition that has open Workflow Executions is a [non-deterministic change](/workflow-definition#non-deterministic-change).
+The upsert produces an [UpsertWorkflowSearchAttributes](/references/commands#upsertworkflowsearchattributes) Command that the existing Event Histories don't contain.
+To roll out the change, use [Worker Versioning](/production-deployment/worker-deployments/worker-versioning) with the [Pinned Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#choosing-behavior), which keeps each open Execution on the code it started on.
+For Auto-Upgrade Workflows, and for Executions that started before you adopted Worker Versioning, guard the new call with the [patching API](/develop/go/workflows/versioning#patching).
 
 ### Remove a Search Attribute from a Workflow {/* #remove-search-attribute */}
 
