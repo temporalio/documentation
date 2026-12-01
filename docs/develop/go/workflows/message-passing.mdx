@@ -751,8 +751,7 @@ If an issue occurs during the handler execution by the Worker, the Client may re
     Once the Workflow is healthy again after a code deploy, use a [`WorkflowUpdateHandle`](https://pkg.go.dev/go.temporal.io/sdk/client#WorkflowUpdateHandle) to fetch the Update result.
 
 - **The Workflow finished while the Update handler execution was in progress**:
-  You'll receive a [`ServiceError`](https://pkg.go.dev/go.temporal.io/api/serviceerror#ServiceError) "workflow execution already completed"`.
-
+  The Update returns a [`temporal.ApplicationError`](https://pkg.go.dev/go.temporal.io/sdk/temporal#ApplicationError) whose type is `AcceptedUpdateCompletedWorkflow`.
   This will happen if the Workflow finished while the Update handler execution was in progress, for example because
 
   - The Workflow was canceled or failed.
