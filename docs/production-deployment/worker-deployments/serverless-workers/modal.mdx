@@ -144,8 +144,8 @@ uv run modal setup
 
 :::tip[Limit compute costs during bursts]
 
-You can set `max_containers` on `@app.function` to cap how many containers run at once. See
-[Container capacity](/serverless-workers/modal#instance-model).
+To reduce the risk of an unexpectedly high Modal bill during a burst of Tasks, you can set `max_containers` on
+`@app.function` to cap how many containers run at once. See [Container capacity](/serverless-workers/modal#instance-model).
 
 :::
 
