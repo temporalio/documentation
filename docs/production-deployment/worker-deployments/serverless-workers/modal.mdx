@@ -172,8 +172,8 @@ Check whether the Modal workspace that contains your App is already connected to
 
 - In **Settings** > **Connections**, look for your workspace under **Modal**.
 - If you can't open **Connections**, go to **Workers** > **Create Worker Deployment** in your Namespace and select
-  **Modal** under **Compute**. Look for your workspace in the **Modal Workspace** field. The form preselects the
-  workspace when it's the only one available.
+  **Modal** under **Compute**. If the form has an **Access** section, check the **Modal Workspace** field there,
+  between **Resource** and **Scaling and Lifecycle**. The form preselects the workspace when it's the only one available.
 
 If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). If you're an
 **Account Owner** or **Global Admin**, follow the steps below to connect a missing workspace. Otherwise, ask someone
@@ -218,17 +218,17 @@ registers its Task Queues when it polls them under that version.
 1. In Temporal Cloud, open your Namespace and select **Workers**.
 2. Select **Create Worker Deployment**.
 3. Enter `my-app` for the deployment name and `build-1` for the Build ID.
-4. Under **Compute**, select **Modal** and enter the following values.
+4. Under **Compute**, select **Modal**. Enter the following values under **Resource**.
 
    | Field | Value |
    | --- | --- |
-   | **Modal Workspace** | The connected workspace that contains your App. |
    | **App Name** | `temporal-worker`. |
    | **Function Name** | `temporal_worker`. |
    | **Environment** | The Modal environment you deployed to in [step 2.2](#deploy-the-app). |
    | **App Version** | The numeric version you recorded in [step 2.3](#record-app-version). |
 
-5. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
+5. Under **Access**, select the connected workspace that contains your App in the **Modal Workspace** field.
+6. Save the Worker Deployment. The creation form validates the compute configuration and sets the initial version as
    current. Continue to [Verify deployment](#verify-automatic-invocation).
 
 </TabItem>
