@@ -339,10 +339,20 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 ## Human-in-the-loop tool confirmation
 
 A sensitive tool calls ADK's `ctx.RequestConfirmation(hint, payload)`, which ends the turn with an
-`adk_request_confirmation` function call. The Workflow detects pending confirmations with
-`googleadk.PendingConfirmations`, durably waits for the human's decision (delivered as a Temporal signal), and resumes
-the agent with `googleadk.ConfirmationResponse`. Because the wait is durable, the Workflow can sit idle for days and
-survive worker restarts — when the approval signal arrives, the agent resumes exactly where it paused.
+`adk_request_confirmation` function call. The Workflow detects requests with `googleadk.PendingConfirmations` and
+waits for a decision on every pending request before resuming the agent once with
+`googleadk.ConfirmationResponse(decisions...)`. ADK emits each request only once, so the Workflow keeps pending
+requests until every one has a decision. The wait survives Worker restarts and ends if the Workflow is canceled.
+
+In this sample, `PendingConfirmationsQuery` is `"pending-confirmations"`. Query it to get each pending request's
+`FunctionCallID`, tool arguments, and hint. Send each `googleadk.ConfirmationDecision` through the
+`googleadk.ConfirmationSignalName` Signal with that ID and `Confirmed: true` or `false`. Every decision requires an
+ID, even when only one request remains. The Workflow drops malformed decisions and decisions with missing, unknown,
+or already answered IDs with a warning. `Result.Approved` is true only if at least one decision was received and none
+were denials.
+
+The [full sample](https://github.com/temporalio/samples-go/tree/main/googleadk/humanintheloop) includes the imports,
+constants, tool, result type, and a starter that queries the pending requests and sends decisions by ID.
 
 <!--SNIPSTART googleadk-hitl-workflow-->
 [googleadk/humanintheloop/workflow.go](https://github.com/temporalio/samples-go/blob/main/googleadk/humanintheloop/workflow.go)
@@ -384,8 +394,16 @@ func ApprovalWorkflow(ctx workflow.Context, request string) (Result, error) {
 	msg := genai.NewContentFromText(request, genai.RoleUser)
 
 	var res Result
-	// Drive the run in passes: each Run call is one pass over the same session. A
-	// pass either completes (no pending confirmation) or pauses awaiting a human.
+	var waiting []googleadk.PendingConfirmation
+	if err := workflow.SetQueryHandler(ctx, PendingConfirmationsQuery, func() ([]googleadk.PendingConfirmation, error) {
+		return waiting, nil
+	}); err != nil {
+		return Result{}, err
+	}
+	var denied bool
+	decisions := workflow.GetSignalChannel(ctx, googleadk.ConfirmationSignalName)
+	// Run each pass over the same session, then answer all its confirmations
+	// before letting the model take another step.
 	for {
 		var events []*session.Event
 		for ev, err := range r.Run(adkCtx, "user-1", "session-1", msg, agent.RunConfig{}) {
@@ -405,32 +423,53 @@ func ApprovalWorkflow(ctx workflow.Context, request string) (Result, error) {
 			}
 		}
 
-		pending := googleadk.PendingConfirmations(events)
-		if len(pending) == 0 {
+		waiting = googleadk.PendingConfirmations(events)
+		if len(waiting) == 0 {
 			// The agent finished without (further) confirmations needed.
 			return res, nil
 		}
 
-		// The agent paused. Durably wait for the human's decision to arrive as a
-		// Temporal signal. This is the whole point: the workflow can sit here for
-		// as long as it takes — across worker restarts — without losing state.
+		// Durably wait for a decision on every pending confirmation. The workflow
+		// can wait across worker restarts without losing requests or decisions.
 		//
-		// This handles one pending confirmation per pass — the recommended
-		// pattern (see the googleadk.ConfirmationResponse docs): resuming
-		// several decisions at once can re-dispatch the approved tool calls in
-		// an order that is not replay-stable. Any other pending confirmations
-		// simply surface again on the next pass.
-		var decision googleadk.ConfirmationDecision
-		workflow.GetSignalChannel(ctx, googleadk.ConfirmationSignalName).Receive(ctx, &decision)
-		res.Approved = decision.Confirmed
-
-		// Match the decision to the pending confirmation and resume the run with
-		// it as the next message. ADK re-dispatches (or blocks) the original tool
-		// call based on Confirmed.
-		if decision.FunctionCallID == "" {
-			decision.FunctionCallID = pending[0].FunctionCallID
+		// Every decision must include its FunctionCallID. Query
+		// PendingConfirmationsQuery for the IDs, tool arguments, and hints.
+		var batch []googleadk.ConfirmationDecision
+		for len(waiting) > 0 {
+			// Receive raw JSON so a failed decode cannot leave fields behind
+			// when the SDK reads the next signal into the same destination.
+			var raw json.RawMessage
+			if err := workflow.Await(ctx, func() bool { return decisions.Len() > 0 }); err != nil {
+				return Result{}, err
+			}
+			decisions.ReceiveAsync(&raw)
+			var decision googleadk.ConfirmationDecision
+			// Decoding into this string/bool struct is deterministic.
+			err := json.Unmarshal(raw, &decision) //workflowcheck:ignore
+			if err != nil {
+				workflow.GetLogger(ctx).Warn("Ignoring malformed confirmation", "Error", err)
+				continue
+			}
+			if decision.FunctionCallID == "" {
+				workflow.GetLogger(ctx).Warn("Ignoring confirmation without an ID")
+				continue
+			}
+			i := slices.IndexFunc(waiting, func(p googleadk.PendingConfirmation) bool {
+				return p.FunctionCallID == decision.FunctionCallID
+			})
+			if i < 0 {
+				workflow.GetLogger(ctx).Warn("Ignoring confirmation for an unknown or already decided request", "FunctionCallID", decision.FunctionCallID)
+				continue
+			}
+			waiting = slices.Delete(waiting, i, i+1)
+			batch = append(batch, decision)
+			denied = denied || !decision.Confirmed
+			res.Approved = !denied
 		}
-		msg = googleadk.ConfirmationResponse(decision)
+
+		// Resume once with all decisions. ADK executes or blocks each original
+		// tool call before the model takes another step.
+		msg = googleadk.ConfirmationResponse(batch...)
 	}
 }
 ```
