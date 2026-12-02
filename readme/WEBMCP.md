@@ -49,7 +49,8 @@ Playwright's `page.addInitScript`, then call a tool:
 ```js
 await page.addInitScript(() => {
   window.__tools = {};
-  document.modelContext = { registerTool: (tool) => { window.__tools[tool.name] = tool; } };
+  // Return a Promise like the real API: the Kapa widget calls .catch() on the result.
+  document.modelContext = { registerTool: async (tool) => { window.__tools[tool.name] = tool; } };
 });
 await page.goto('http://localhost:3001/design-patterns/delayed-start');
 await page.evaluate(() => window.__tools.set_sdk_language.execute({ sdk: 'go' }));
