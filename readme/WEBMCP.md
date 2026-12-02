@@ -1,18 +1,29 @@
 # WebMCP tools
 
 [WebMCP](https://webmachinelearning.github.io/webmcp/) is a proposed web standard that lets a page register tools for an
-AI agent running in the reader's browser. In a browser that supports it, every docs page registers four tools. Browsers
+AI agent running in the reader's browser. In a browser that supports it, every docs page registers five tools. Browsers
 without WebMCP support skip registration, and readers see no difference.
 
 | Tool | Registered by | What it does |
 | --- | --- | --- |
 | `search_temporal_knowledge_sources` | Kapa widget | Searches the Kapa knowledge sources and returns passages, like the [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai) tool of the same name |
 | `get_page_markdown` | `src/client/webmcp` | Returns a page's clean Markdown, the current page by default |
+| `get_section_pages` | `src/client/webmcp` | Lists the other pages in a page's sidebar section, with descriptions and the previous and next pages |
 | `report_docs_problem` | `src/client/webmcp` | Sends a report to [`/api/feedback`](./FEEDBACK.md) |
 | `set_sdk_language` | `src/client/webmcp` | Switches the page's SDK language tabs |
 
 The Kapa tool is turned on with `data-webmcp-enabled` on the widget script in `docusaurus.config.js`. See
 [Kapa's WebMCP docs](https://docs.kapa.ai/integrations/website-widget/features/webmcp).
+
+## Writing tool metadata
+
+A tool's name, description, and schema field descriptions describe what the tool does and what it returns. They
+don't address the agent: no advice on when to call the tool, which tool to prefer, or what to do with the result.
+Security scanners flag metadata that instructs the agent, because it's how a malicious page would steer one. Write
+"Returns the page open in the browser," not "Use this to read the current page." Error messages returned by a tool
+follow the same rule.
+
+The Kapa tool's description comes from Kapa and does address the agent. Changing it means asking Kapa.
 
 ## How the site's tools work
 
@@ -24,6 +35,11 @@ that doesn't touch the DOM is in `src/client/webmcp/lib.js`, tested by `lib.test
 - `get_page_markdown` takes an optional `path`: a docs path, or a `docs.temporal.io` URL. It fetches the page's
   `.md` file from the [Markdown pipeline](./MARKDOWN_PIPELINE.md), which has every SDK tab's content, not only the one
   shown. A missing page returns the `.md` 404 body with its suggested pages, marked as an error.
+- `get_section_pages` takes the same optional `path`. It fetches `/sidebar-index.json` once and finds the page in it.
+  For a page, it lists the pages in the sidebar category the page belongs to. For a category's overview page, it lists
+  that category's pages. Each entry has its title, URL, and `description` frontmatter, and subsections show how many
+  pages they hold. The result ends with the previous and next pages in sidebar order. A page that isn't in the sidebar
+  gets a one-line answer saying so.
 - `report_docs_problem` takes the same fields as an agent report to `/api/feedback`, fills in `page_url` with the
   current page when the agent doesn't pass one, and sets `src` to `webmcp`. The endpoint validates the fields, and the
   tool passes back its error message on a 400.
@@ -32,15 +48,22 @@ that doesn't touch the DOM is in `src/client/webmcp/lib.js`, tested by `lib.test
   `python`, `typescript`). Clicking stores the choice the way a reader's click does. If the page has no tab for that
   SDK, the tool returns the SDKs it does have.
 
+### Sidebar index
+
+`plugins/sidebar-index` writes `/sidebar-index.json` at build time. It reads the main docs plugin's loaded content
+in `allContentLoaded`, converts the sidebars with Docusaurus's own `toSidebarsProp` (the same data the rendered
+sidebar uses), and keeps each page's title, path, and description. Unlisted pages and HTML items are left out. The
+file is 190 KB, 37 KB compressed, and is fetched only when the tool runs, so it adds nothing to page loads.
+
 ## Measuring use
 
 Feedback reports from these tools have `src: webmcp`. Count them the same way as the other surfaces in
-[FEEDBACK.md](./FEEDBACK.md#where-agents-find-it). `get_page_markdown` and `set_sdk_language` aren't logged.
+[FEEDBACK.md](./FEEDBACK.md#where-agents-find-it). The other tools aren't logged.
 
 ## Testing
 
 ```bash
-node --test src/client/webmcp/lib.test.js
+node --test src/client/webmcp/lib.test.js plugins/sidebar-index/index.test.js
 ```
 
 To try the tools in a browser without WebMCP support, define a stub before the page's scripts run, for example with
@@ -56,6 +79,6 @@ await page.goto('http://localhost:3001/design-patterns/delayed-start');
 await page.evaluate(() => window.__tools.set_sdk_language.execute({ sdk: 'go' }));
 ```
 
-Run it against `yarn build` and `yarn serve`, not `yarn start`: the `.md` files that `get_page_markdown` fetches are
-written only by a build. `yarn serve` has no `/api/feedback`, so intercept that request with `page.route` to see the
+Run it against `yarn build` and `yarn serve`, not `yarn start`: the `.md` files and `/sidebar-index.json` that the tools
+fetch are written only by a build. `yarn serve` has no `/api/feedback`, so intercept that request with `page.route` to see the
 body `report_docs_problem` sends.

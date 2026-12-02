@@ -408,6 +408,7 @@ module.exports = async function createConfigAsync() {
           routeBasePath: 'ai/cookbook', // change if you use a different base
         },
       ],
+      require.resolve('./plugins/sidebar-index'),
       [
         require.resolve('./plugins/markdown-pages'),
         {
