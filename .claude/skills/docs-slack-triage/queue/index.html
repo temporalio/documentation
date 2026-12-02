@@ -1,0 +1,288 @@
+<title>Docs Slack Triage</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column of thread cards, a sticky filter bar, actionable rows first. */
+:root {
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --fg: #1b2226;
+  --muted: #5d6a72;
+  --line: #dde2e5;
+  --accent: #0f6b73;
+  --accent-soft: #e2f0f1;
+  --act: #a4570c;
+  --act-soft: #fbeedd;
+  --ok: #2c6e3f;
+  --ok-soft: #e3f1e6;
+  --watch: #4a5a9a;
+  --watch-soft: #e8ebf7;
+  --closed: #6b747a;
+  --closed-soft: #eceff1;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171a; --surface: #1a2125; --fg: #e3e8eb; --muted: #94a2aa; --line: #2b353b;
+    --accent: #5fc2cb; --accent-soft: #163236; --act: #f0a75a; --act-soft: #3a2a17;
+    --ok: #7fcf93; --ok-soft: #1b3122; --watch: #a6b3ef; --watch-soft: #232a45;
+    --closed: #9aa4aa; --closed-soft: #252d32; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171a; --surface: #1a2125; --fg: #e3e8eb; --muted: #94a2aa; --line: #2b353b;
+  --accent: #5fc2cb; --accent-soft: #163236; --act: #f0a75a; --act-soft: #3a2a17;
+  --ok: #7fcf93; --ok-soft: #1b3122; --watch: #a6b3ef; --watch-soft: #232a45;
+  --closed: #9aa4aa; --closed-soft: #252d32; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: 0.9rem; }
+.mono { font-family: var(--font-mono); font-size: 0.82rem; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 10px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--line);
+}
+.tab {
+  font: inherit; font-size: 0.88rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+}
+.tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.tab .n { font-family: var(--font-mono); font-size: 0.78rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.tab:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#list { display: grid; gap: 14px; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
+  display: grid; gap: 10px; min-width: 0;
+}
+.card.g-act { border-left: 4px solid var(--act); }
+.card.g-mine { border-left: 4px solid var(--accent); }
+.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.pill {
+  font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+}
+.p-act { background: var(--act-soft); color: var(--act); }
+.p-watch { background: var(--watch-soft); color: var(--watch); }
+.p-closed { background: var(--closed-soft); color: var(--closed); }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-mine { background: var(--accent-soft); color: var(--accent); }
+.conf { color: var(--muted); }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0; flex: 1 1 18rem; min-width: 0; text-wrap: balance; }
+.meta { color: var(--muted); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.summary { margin: 0; max-width: 68ch; overflow-wrap: anywhere; }
+details { border-top: 1px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+.sect { display: grid; gap: 4px; margin-top: 8px; min-width: 0; }
+.label { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+ul { margin: 0; padding-left: 1.2em; }
+li { overflow-wrap: anywhere; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 0.9rem; }
+a { color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 0.85rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 6px; padding: 5px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.88rem; margin-left: auto; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 28px 20px; color: var(--muted); display: grid; gap: 6px; }
+.empty strong { color: var(--fg); font-weight: 600; }
+.note { font-size: 0.85rem; color: var(--act); margin: 0; }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 0.85rem; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color 0.15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Docs Slack Triage</h1>
+    <p class="sub">Slack threads about docs.temporal.io that no one on the docs team has picked up, checked against the docs, GitHub, and source code.</p>
+    <p class="sub mono" id="lastrun">Waiting for the queue to load.</p>
+    <p class="note" id="note" hidden></p>
+  </header>
+  <nav class="bar" id="tabs" aria-label="Filter threads"></nav>
+  <main id="list">
+    <div class="empty">
+      <strong>No threads yet</strong>
+      <span>Each triage run adds one row per Slack thread it checks. Threads that need you appear here first, with the evidence, the proposed fix, and a reply you can post.</span>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  const GROUPS = {
+    act: { label: "Needs you", statuses: ["new", "pr-opened", "proposed", "clarify", "stalled"] },
+    mine: { label: "Mine", statuses: ["mine"] },
+    watch: { label: "Watching", statuses: ["claimed", "docs-engaged"] },
+    closed: { label: "Closed", statuses: ["resolved", "invalid", "out-of-scope", "dismissed"] },
+  };
+  const STATUS_LABEL = {
+    "new": "New", "pr-opened": "Draft PR opened", "proposed": "Fix proposed", "clarify": "Needs clarification",
+    "stalled": "Stalled", "mine": "Mine", "claimed": "Claimed", "docs-engaged": "Docs engaged",
+    "resolved": "Resolved", "invalid": "Not a docs issue", "out-of-scope": "Out of scope", "dismissed": "Dismissed",
+  };
+  const PILL = { act: "p-act", mine: "p-mine", watch: "p-watch", closed: "p-closed" };
+  const groupOf = (s) => Object.keys(GROUPS).find((g) => GROUPS[g].statuses.includes(s)) || "act";
+
+  let db = null, rows = [], active = "act", canWrite = true, loaded = false;
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
+  const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+  const link = (href, text) => { const u = safeUrl(href); if (!u) return el("span", null, text); const a = el("a", null, text); a.href = u; a.target = "_blank"; a.rel = "noopener"; return a; };
+  const fmtDate = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+  const fmtTime = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 1800); }
+
+  function renderTabs() {
+    const bar = $("tabs"); bar.replaceChildren();
+    for (const [key, g] of Object.entries(GROUPS)) {
+      const n = rows.filter((r) => groupOf(r.status) === key).length;
+      const b = el("button", "tab"); b.type = "button"; b.id = "tab-" + key;
+      b.setAttribute("aria-pressed", String(active === key));
+      b.append(el("span", null, g.label), el("span", "n", n));
+      b.addEventListener("click", () => { active = key; try { localStorage.setItem("tab", key); } catch (e) {} render(); });
+      bar.append(b);
+    }
+  }
+
+  function section(label, content) {
+    const s = el("div", "sect"); s.append(el("span", "label", label), content); return s;
+  }
+
+  async function setStatus(r, status) {
+    if (!db) return;
+    const patch = status === "reopen"
+      ? { status: r.prev_status || "new", locked: false, prev_status: null }
+      : { status, locked: true, prev_status: r.locked ? (r.prev_status || null) : r.status };
+    patch.user_updated = new Date().toISOString();
+    try {
+      await db.collection("threads").doc(r.id).update(patch);
+      toast(status === "dismissed" ? "Dismissed" : status === "mine" ? "Marked as yours" : "Reopened");
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; render(); toast("You can view this queue but not change it"); }
+      else toast("Couldn't save. Try again in a moment.");
+    }
+  }
+
+  function card(r) {
+    const g = groupOf(r.status);
+    const c = el("article", "card" + (g === "act" ? " g-act" : g === "mine" ? " g-mine" : ""));
+    const top = el("div", "top");
+    top.append(el("span", "pill " + PILL[g], STATUS_LABEL[r.status] || r.status || "New"));
+    top.append(el("h2", null, r.title || "Untitled thread"));
+    if (r.confidence) top.append(el("span", "pill conf", r.confidence + " confidence"));
+    c.append(top);
+
+    const meta = el("div", "meta");
+    meta.append(el("span", null, (r.private ? "Private: " : "#") + (r.channel || "unknown channel")));
+    if (r.reporter) meta.append(el("span", null, "Reported by " + r.reporter));
+    if (r.thread_started) meta.append(el("span", null, "Started " + fmtDate(r.thread_started)));
+    if (r.last_checked) meta.append(el("span", null, "Checked " + fmtTime(r.last_checked)));
+    c.append(meta);
+
+    if (r.summary) c.append(el("p", "summary", r.summary));
+    if (r.claimed_by) c.append(section("Already claimed by", el("p", "summary", r.claimed_by)));
+
+    const hasDetail = (r.pages && r.pages.length) || (r.evidence && r.evidence.length) || r.proposal || r.slack_reply;
+    if (hasDetail) {
+      const d = el("details"); if (g === "act") d.open = true;
+      d.append(el("summary", null, "Evidence and proposed action"));
+      if (Array.isArray(r.pages) && r.pages.length) {
+        const ul = el("ul");
+        for (const p of r.pages) { const li = el("li"); li.append(link(p.url, p.url || p.file || "page")); if (p.file) li.append(el("span", "mono", "  " + p.file)); ul.append(li); }
+        d.append(section("Affected pages", ul));
+      }
+      if (Array.isArray(r.evidence) && r.evidence.length) {
+        const ul = el("ul");
+        for (const ev of r.evidence) { const li = el("li"); li.append(el("span", null, (ev.claim || "") + " ")); if (ev.url) li.append(link(ev.url, ev.source || "source")); else if (ev.source) li.append(el("span", "conf", "(" + ev.source + ")")); ul.append(li); }
+        d.append(section("Evidence", ul));
+      }
+      if (r.proposal) d.append(section("Proposed action", el("p", "pre", r.proposal)));
+      if (r.slack_reply) d.append(section("Reply to post in the thread", el("p", "pre", r.slack_reply)));
+      c.append(d);
+    }
+
+    const actions = el("div", "actions");
+    if (r.slack_reply) {
+      const b = el("button", "btn primary", "Copy reply"); b.type = "button";
+      b.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(r.slack_reply); toast("Reply copied"); }
+        catch (e) { const pre = c.querySelectorAll(".pre"); const last = pre[pre.length - 1]; if (last) { const s = window.getSelection(); const rg = document.createRange(); rg.selectNodeContents(last); s.removeAllRanges(); s.addRange(rg); } toast("Press Cmd+C to copy the selected reply"); }
+      });
+      actions.append(b);
+    }
+    if (canWrite && db) {
+      if (r.locked) {
+        const b = el("button", "btn", "Reopen"); b.type = "button"; b.addEventListener("click", () => setStatus(r, "reopen")); actions.append(b);
+      } else {
+        const m = el("button", "btn", "I'll take it"); m.type = "button"; m.addEventListener("click", () => setStatus(r, "mine"));
+        const x = el("button", "btn", "Dismiss"); x.type = "button"; x.addEventListener("click", () => setStatus(r, "dismissed"));
+        actions.append(m, x);
+      }
+    }
+    const links = el("div", "links");
+    if (r.pr_url) links.append(link(r.pr_url, "Draft PR"));
+    if (r.url) links.append(link(r.url, "Open thread in Slack"));
+    actions.append(links);
+    c.append(actions);
+    return c;
+  }
+
+  function render() {
+    renderTabs();
+    const list = $("list");
+    if (!loaded) return;
+    const shown = rows.filter((r) => groupOf(r.status) === active)
+      .sort((a, b) => String(b.last_checked || "").localeCompare(String(a.last_checked || "")));
+    if (!shown.length) {
+      const e = el("div", "empty");
+      e.append(el("strong", null, rows.length ? "Nothing in " + GROUPS[active].label : "No threads yet"));
+      e.append(el("span", null, rows.length ? "Threads move here as their status changes." : "Each triage run adds one row per Slack thread it checks. Threads that need you appear here first."));
+      list.replaceChildren(e); return;
+    }
+    list.replaceChildren(...shown.map(card));
+  }
+
+  function renderMeta(m) {
+    const lr = $("lastrun");
+    if (!m) { lr.textContent = "No triage run has finished yet."; return; }
+    const parts = ["Last run " + fmtTime(m.last_run_at || m.last_run_ts)];
+    const last = Array.isArray(m.runs) && m.runs.length ? m.runs[m.runs.length - 1] : null;
+    if (last && last.counts) parts.push(Object.entries(last.counts).map(([k, v]) => v + " " + k).join(", "));
+    if (last && last.errors && last.errors.length) parts.push(last.errors.length + " error(s)");
+    lr.textContent = parts.join(" · ");
+  }
+
+  try { const t = localStorage.getItem("tab"); if (t && GROUPS[t]) active = t; } catch (e) {}
+  renderTabs();
+
+  (async () => {
+    db = await claude.use("db");
+    const user = await claude.use("user");
+    if (!db) { $("lastrun").textContent = "This view can't reach the queue's data."; return; }
+    try { const w = user ? await user.can("data.write") : null; if (w === false) canWrite = false; } catch (e) {}
+    const timer = setTimeout(() => { const n = $("note"); n.textContent = "The queue's data hasn't loaded yet. It may be out of date."; n.hidden = false; }, 10000);
+    db.collection("threads").onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); $("note").hidden = true; }
+      rows = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+      loaded = true; render();
+    }, () => { clearTimeout(timer); const n = $("note"); n.textContent = "The queue's data couldn't be loaded. Reopen the page to try again."; n.hidden = false; });
+    db.doc("meta/state").onSnapshot((s) => renderMeta(s.exists ? s.data() : null), () => {});
+  })();
+})();
+</script>

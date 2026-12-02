@@ -162,7 +162,7 @@
 - **Cloud API Code**: `aws-us-east-2`
 - **Regional Endpoint**: `us-east-2.aws.api.temporal.io:7233`
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.us-east-2.vpce-svc-01b8dccfc6660d9d4`
-- **Same Region Replication**:  Not Available
+- **Same Region Replication**:  Available
 - **Multi-Region Replication**:
   - `aws-ca-central-1`
   - `aws-us-east-1`
