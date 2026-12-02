@@ -35,6 +35,17 @@ module.exports = async function createConfigAsync() {
         attributes: {},
         innerHTML: googleTagBootstrap,
       },
+      // Agentic Resource Discovery (ARD): points agents at the manifest of
+      // Temporal's MCP servers and skills, which temporal.io publishes for
+      // the whole domain. Vercel sends the same link as an HTTP Link header.
+      {
+        tagName: 'link',
+        attributes: {
+          rel: 'ard',
+          href: 'https://temporal.io/.well-known/ard.json',
+          type: 'application/json',
+        },
+      },
       {
         tagName: 'link',
         attributes: {
@@ -342,6 +353,7 @@ module.exports = async function createConfigAsync() {
         'data-project-color': '#000000',
         'data-mcp-enabled': 'true',
         'data-mcp-server-url': 'https://temporal.mcp.kapa.ai',
+        'data-webmcp-enabled': 'true',
         'data-project-logo': 'https://avatars.githubusercontent.com/u/56493103?s=280&v=4',
         'data-modal-title': "Temporal's AI developer assistant",
         'data-user-analytics-fingerprint-enabled': true,
