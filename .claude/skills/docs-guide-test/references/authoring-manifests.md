@@ -28,14 +28,19 @@ A `skip` manifest records the decision so the guide isn't silently untested:
 | Field | Required | Meaning |
 |-------|----------|---------|
 | `guide` | yes | Repo-relative path to the `.mdx`. |
-| `language` | yes | Fenced-block language to extract and run. Only `python` is supported today. |
+| `language` | yes | `python` or `typescript`. Also the fenced-block tag to extract, unless `extract.lang` says otherwise. |
 | `python` | python | Python version `uv` provisions for the run (e.g. `"3.12"`). Keep it within the guide's stated minimum and a version the SDK ships wheels for. |
 | `pip` | python | Dependencies to install, as pip requirement strings. Mirror the guide's prerequisites (e.g. `["temporalio>=1.7.0"]`). |
+| `npm` | typescript | Runtime dependencies for the scaffolded `package.json`, as `{"name": "range"}`. Mirror the guide's prerequisites, and list every package the guide imports even when another package pulls it in. |
+| `npm_dev` | typescript | Dev dependencies, as `{"name": "range"}`. Include `typescript` (the type check needs it) and `ts-node` (to run `.ts` files). |
+| `tsconfig` | no | `compilerOptions` overrides merged into the harness's default `tsconfig.json`. A `package.json` or `tsconfig.json` the guide itself shows, with a filename header, is used as is. See [TypeScript guides](#typescript-guides). |
+| `extract.lang` | no | Fenced-block tag to extract when it differs from `language` (for example `ts`). |
 | `extract.mode` | no | `"concat-header"` (default): a `# name.ext` header starts a file and following header-less blocks append to it (Code Sandwich guides). `"comment-header"`: a block whose first line is `# name.ext` is one complete file, header-less blocks ignored (guides not yet converted). `"prose-filename"`: the filename comes from the prose just above the block. See [Extraction notes](#extraction-notes). |
 | `extract.exclude` | no | Filenames to leave out of the run even though they carry a header (e.g. a determinism-replay helper that needs a saved history). |
 | `setup` | no | Shell-style commands run once after the server is ready and before the worker, for state the guide expects to exist but a fresh `temporal server start-dev` does not create: custom Search Attributes, extra Namespaces. A failing step fails the run (see [Setup steps](#setup-steps)). |
-| `worker` | yes | Command that starts the worker, relative to the reconstructed source dir. `python <file>` runs under the provisioned venv. |
-| `driver` | yes | Command that drives the scenario (the guide's "starter"). Its captured output is what assertions check. |
+| `worker` | yes | Command that starts the worker, relative to the reconstructed source dir. `python <file>` runs under the provisioned venv; for TypeScript, CLIs in `node_modules/.bin` (such as `ts-node`) are on PATH. |
+| `driver` | yes | Command that drives the scenario (the guide's "starter"), or a list of commands run in order. Output is concatenated, and the first non-zero exit stops the list. Its captured output is what assertions check. |
+| `driver_files` | no | Harness-owned files to add to the project, as `{"dest/in/project": "path/under/manifests/"}`. Use for a checker script when the guide's own program doesn't exercise the behavior it claims. Keep them in `manifests/drivers/<guide-id>/`. |
 | `startup_wait_seconds` | no | Seconds to let the worker register before the driver runs (default 4). |
 | `driver_timeout_seconds` | no | Hard cap on the driver (default 120). |
 | `assert.stdout_contains` | yes | Exact substrings the driver's output must contain. Pick lines that prove the behavior ran. |
@@ -44,6 +49,7 @@ A `skip` manifest records the decision so the guide isn't silently untested:
 | `checks.unhandled_failures` | no | Static check: unhandled failure paths. Default on; set `false` to skip. |
 | `checks.undefined_names` | no | Static check: names defined nowhere in the reconstructed project. Default on; set `false` to skip. |
 | `checks.nondeterminism` | no | Static check: wall-clock/randomness/I/O in Workflow code. Default on; set `false` to skip. |
+| `checks.typecheck` | no | TypeScript only: run `tsc --noEmit --noUnusedLocals` as the static check. Default on. Unused-declaration diagnostics are reported as `unused_imports`, everything else as `typecheck`. The four Python checks above don't apply to TypeScript. |
 | `checks.fail_on_findings` | no | Make static findings fail the run (default false — findings are advisory). |
 | `checks.exclude` | no | Filenames the static checks skip (e.g. a deliberately-minimal snippet). |
 | `_notes` | no | Free text: where the expected numbers come from, caveats, why anything is excluded. |
@@ -135,6 +141,20 @@ code depends on the step. Keep steps to real setup the guide documents — don't
 
 `concat-header` is the default (described last, below); the other two modes are opt-in, set with `extract.mode`.
 
+In every mode, a block whose fence carries the `excerpt` marker is never extracted:
+
+````mdx
+```typescript excerpt
+const compensations: Compensation[] = [];
+```
+````
+
+Use it for code shown to explain a change, a variant, or a fragment of a larger version that the reader doesn't paste
+into a file. Without it, `concat-header` appends a header-less excerpt to whichever file came before it, which breaks
+that file. The marker goes in the guide, not the manifest, so it survives edits to the surrounding text; Docusaurus
+ignores it when rendering. Fence tags match by language (`py` and `python`, `ts` and `typescript`), and other fence
+metadata, such as a `{12}` line highlight, doesn't stop a block from being extracted.
+
 `comment-header` mode keys on the `# filename.py` header and takes the **first** block per filename, ignoring any
 header-less blocks. Use it for a guide not yet rewritten in Code Sandwich form: such a guide often shows a complete file
 once, then later a header-less variant ("add `versioning_behavior=...`"), and first-block-wins runs the real file while
@@ -193,3 +213,21 @@ make it pass. Record the root cause in `_notes`. Two self-contained guides are i
 `durable-gaming-sessions` and `reliable-document-approvals`, both from a `class X(str, enum.Enum)` field that does not
 round-trip through Temporal's default JSON converter (it deserializes as a list of the string's characters);
 `reliable-document-approvals` also loses the approval Signal in a `_wait_for_decision` reset.
+
+## TypeScript guides
+
+TypeScript guides usually show `src/*.ts` files and run them with npm scripts (`npm start`, `npm run workflow`) without
+showing the `package.json` or `tsconfig.json` those scripts need. The harness supplies them:
+
+- `package.json` with the manifest's `npm` and `npm_dev` dependencies, then `npm install`.
+- `tsconfig.json` with a conventional Node/CommonJS setup (`strict`, `esModuleInterop`, `include: ["src/**/*.ts"]`),
+  plus any `tsconfig` overrides.
+
+Write `worker` and `driver` as the commands the npm scripts would run, such as `ts-node src/worker.ts`, rather than
+`npm start`, because the scaffolded `package.json` has no scripts. ts-node type-checks as it runs, the same as a reader's
+`npm start`, so a type error in the guide fails the run.
+
+When the guide's own client only starts Workflows and exits, add a checker with `driver_files` and list it after the
+client in `driver`. The checker imports the guide's Signal and Query definitions and prints one line per claim the guide
+makes, which the manifest asserts. See `manifests/drivers/recover-without-restart/check.ts`.
+

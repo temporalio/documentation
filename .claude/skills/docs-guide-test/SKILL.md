@@ -16,7 +16,7 @@ a snippet that no longer assembles — before a reader hits it.
 
 It runs **self-contained guides**: guides whose code needs only a Temporal server and the SDK, with no live
 third-party APIs. The pilot is `entity-pattern-loyalty-points` (Python); `celery-to-standalone-activity` is another
-green one. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
+green one. Python and TypeScript guides are supported; `recover-without-restart` is the TypeScript pilot. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
 without credentials or a mock layer, and guides that require Temporal Cloud or a specific cloud environment are out of
 scope. A manifest marks those explicitly rather than letting them fail noisily — see
 [references/authoring-manifests.md](references/authoring-manifests.md). Every candidate guide under `docs/guides/` has a
@@ -48,12 +48,24 @@ Use the orchestrator script. Point it at a manifest (or a guide id, which resolv
 python .claude/skills/docs-guide-test/scripts/run_guide_test.py entity-pattern-loyalty-points
 ```
 
+To test a different copy of a guide, such as the revised draft from the structural pass, keep the manifest and pass
+the file with `--guide`. The manifest still supplies dependencies, setup, driver, and assertions. If the copy is laid
+out differently from the published guide, override the extraction mode with `--mode`:
+
+```bash
+python .claude/skills/docs-guide-test/scripts/run_guide_test.py recover-without-restart \
+  --guide path/to/recover-without-restart.revised.mdx --mode concat-header
+```
+
 The script, in order:
 
-1. **Checks prerequisites.** It needs the Temporal CLI (`temporal`) and `uv`. Missing ones are installed with
+1. **Checks prerequisites.** It needs the Temporal CLI (`temporal`), plus `uv` for Python guides or Node.js and npm
+   for TypeScript guides. Missing ones are installed with
    Homebrew when the machine allows it, because the user opted into auto-install. `uv` runs the guide's code on a
    pinned Python version from the manifest, which keeps the test off whatever Python happens to be the system default
-   and avoids missing-wheel surprises on brand-new Python releases.
+   and avoids missing-wheel surprises on brand-new Python releases. For TypeScript, the harness writes the
+   `package.json` and `tsconfig.json` that guides rarely show, from the manifest's `npm` and `npm_dev` dependencies,
+   and runs `npm install`.
 2. **Reconstructs the project.** It extracts the guide's code blocks into a scratch directory. The default rule is
    Code Sandwich: a fenced `python` block whose first line is a `# filename.py` comment starts a file, and the
    header-less blocks that follow are appended to it — the structure the guides are being rewritten into. A guide not
@@ -64,8 +76,9 @@ The script, in order:
    `wait_condition` timeout or an exhausted Activity retry that would fail the Workflow uncaught); names used but defined
    nowhere in the project (a block the guide forgot to show, or a rename); and non-determinism in Workflow code
    (wall-clock, randomness, or I/O that breaks replay). These are heuristics, printed as advisory findings by default —
-   they don't turn a working guide red unless a manifest sets `checks.fail_on_findings`. See
-   [references/authoring-manifests.md](references/authoring-manifests.md).
+   they don't turn a working guide red unless a manifest sets `checks.fail_on_findings`. For a TypeScript guide, the
+   static check is the compiler instead: `tsc --noEmit --noUnusedLocals` after `npm install`, which covers unused
+   imports, undefined names, and type errors. See [references/authoring-manifests.md](references/authoring-manifests.md).
 4. **Starts a fresh local server.** It runs `temporal server start-dev`, which keeps state in memory, so every run
    starts clean and Workflow Ids never collide across runs. If port 7233 is already in use, the script stops and asks
    you to shut down the other server rather than silently reusing an unknown one.

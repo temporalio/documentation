@@ -57,7 +57,7 @@ python .claude/skills/docs-guide-test/scripts/run_guide_test.py <guide-id>
 | `reliable-document-approvals` | **RUN — fails (confirmed guide bug, see below)** |
 | `durable-agent-on-agentcore` | SKIP — Cloud + AWS (AgentCore) |
 | `rate-limit-downstream-apis` | SKIP — live third-party APIs |
-| `recover-without-restart` | SKIP — TypeScript (harness is Python-only) |
+| `recover-without-restart` | **RUN — green** (TypeScript pilot, 2026-12-01) |
 | `temporary-rate-limit-increases` | SKIP — Go + Temporal Cloud |
 | `route-specialized-workloads` | SKIP — GPU/infra-bound, not internally consistent |
 | `lock-shared-resources` | SKIP — no runnable inline starter (builds a library; code lives in an external repo) |

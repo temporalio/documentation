@@ -23,6 +23,9 @@ skipped together. A header for a file already opened earlier is treated as a res
 (an "Assemble the complete file" block) and skipped along with its continuation blocks,
 so it doesn't duplicate the file the incremental snippets already assembled.
 
+In every mode, a block whose fence carries the `excerpt` marker (```typescript excerpt)
+is left out: it shows a change or a variant, not part of a file the reader builds.
+
 Alternate mode ("comment-header"): a fenced block in the target language whose first
 non-empty line is a `# name.ext` (or `// name.ext`) comment is treated as a complete
 file. The first block for a given filename wins; later blocks with the same name are
@@ -63,6 +66,39 @@ _PROSE_NAME_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")
 # for a filename hint. Guides that use this convention put the name on the line
 # right above the block, so a small window avoids picking up an unrelated mention.
 _PROSE_LOOKBACK = 8
+
+
+# Fence tags that name the same language, so a manifest's `python` also matches a
+# guide's ```py block and `typescript` matches ```ts.
+LANG_ALIASES = {
+    "python": {"python", "py"},
+    "py": {"python", "py"},
+    "typescript": {"typescript", "ts"},
+    "ts": {"typescript", "ts"},
+}
+
+# Fence metadata word marking a block as an excerpt: code shown to explain a
+# change or a variant, not part of any file the reader builds. Excerpt blocks are
+# never extracted, in any mode, so they can't be appended to the file before them.
+# Docusaurus ignores the word when rendering: ```typescript excerpt
+EXCERPT_MARKER = "excerpt"
+
+
+def _parse_info(info: str) -> tuple[str, list[str]]:
+    """Split a fence info string into (language tag, metadata words).
+
+    "py {12}" -> ("py", ["{12}"]); "typescript excerpt" -> ("typescript", ["excerpt"]).
+    """
+    parts = info.split()
+    return (parts[0] if parts else ""), parts[1:]
+
+
+def _block_kind(info: str, lang: str) -> str:
+    """'code' for a block to extract, 'excerpt' for a marked excerpt, '' otherwise."""
+    tag, meta = _parse_info(info)
+    if tag not in LANG_ALIASES.get(lang, {lang}):
+        return ""
+    return "excerpt" if EXCERPT_MARKER in meta else "code"
 
 
 def _iter_code_blocks(text: str):
@@ -200,13 +236,18 @@ def extract(guide: Path, out_dir: Path, lang: str, exclude: set[str], mode: str 
     files: dict[str, list[str]] = {}
     skipped_duplicate: list[str] = []
     excluded: list[str] = []
+    excerpts = 0  # blocks marked `excerpt` and left out
 
     if mode == "concat-header":
         current: str | None = None  # file the current run of blocks belongs to
         current_excluded = False
         current_restated = False  # current run restates a file already built; skip it
         for info, block, _ in _iter_code_blocks(text):
-            if info != lang:
+            kind = _block_kind(info, lang)
+            if kind == "excerpt":
+                excerpts += 1
+                continue
+            if kind != "code":
                 continue
             header = _name_from_comment_header(block)
             if header:
@@ -238,7 +279,11 @@ def extract(guide: Path, out_dir: Path, lang: str, exclude: set[str], mode: str 
                 _append_block(files[current], block)
     else:
         for info, block, open_index in _iter_code_blocks(text):
-            if info != lang:
+            kind = _block_kind(info, lang)
+            if kind == "excerpt":
+                excerpts += 1
+                continue
+            if kind != "code":
                 continue
             if mode == "prose-filename":
                 name = _name_from_prose(all_lines, open_index)
@@ -276,6 +321,7 @@ def extract(guide: Path, out_dir: Path, lang: str, exclude: set[str], mode: str 
         "packages": packages,
         "skipped_duplicate": skipped_duplicate,
         "excluded": excluded,
+        "excerpts": excerpts,
     }
 
 
