@@ -79,6 +79,7 @@ module.exports = async function createConfigAsync() {
       './src/client/scrollSidebarToActivePage.ts',
       './src/client/detectOs.js',
       './src/client/botid.ts',
+      './src/client/webmcp/index.js',
     ],
     themeConfig: {
       colorMode: {
