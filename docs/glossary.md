@@ -217,6 +217,8 @@ An append-only log of Events that represents the full state a Workflow Execution
 
 #### [Export](/cloud/export)
 
+<a id="workflow-history-export"></a>
+
 Export allows Temporal Cloud users to export closed Workflow Executions and closed Standalone Activity Executions to a
 cloud storage sink.
 
