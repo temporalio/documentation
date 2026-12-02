@@ -86,6 +86,7 @@
   - `aws-ap-south-2`
   - `aws-ap-southeast-1`
 - **Multi-Cloud Replication**:
+  - `azure-australiaeast`
   - `gcp-asia-south1`
 
 ### Europe - Frankfurt (`eu-central-1`)
@@ -135,6 +136,7 @@
   - `aws-us-east-2`
   - `aws-us-west-2`
 - **Multi-Cloud Replication**:
+  - `azure-centralus`
   - `gcp-us-central1`
   - `gcp-us-west1`
   - `gcp-us-east4`
@@ -150,6 +152,7 @@
   - `aws-us-east-2`
   - `aws-us-west-2`
 - **Multi-Cloud Replication**:
+  - `azure-centralus`
   - `gcp-us-central1`
   - `gcp-us-west1`
   - `gcp-us-east4`
@@ -159,12 +162,13 @@
 - **Cloud API Code**: `aws-us-east-2`
 - **Regional Endpoint**: `us-east-2.aws.api.temporal.io:7233`
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.us-east-2.vpce-svc-01b8dccfc6660d9d4`
-- **Same Region Replication**:  Not Available
+- **Same Region Replication**:  Available
 - **Multi-Region Replication**:
   - `aws-ca-central-1`
   - `aws-us-east-1`
   - `aws-us-west-2`
 - **Multi-Cloud Replication**:
+  - `azure-centralus`
   - `gcp-us-central1`
   - `gcp-us-west1`
   - `gcp-us-east4`
@@ -180,6 +184,7 @@
   - `aws-us-east-1`
   - `aws-us-east-2`
 - **Multi-Cloud Replication**:
+  - `azure-centralus`
   - `gcp-us-central1`
   - `gcp-us-west1`
   - `gcp-us-east4`
