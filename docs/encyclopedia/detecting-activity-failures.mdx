@@ -335,8 +335,9 @@ The usual causes are:
   Each Heartbeat updates the Workflow Execution, and the Temporal Service applies updates to one Workflow Execution one at a time, so the Heartbeats wait for each other.
   Run fewer of these Activities at once, or spread them over [Child Workflows](/child-workflows).
 - **The Temporal Service rejects Heartbeats** with `RESOURCE_EXHAUSTED` because a rate limit was reached.
-  To check, query the SDK's [`temporal_request_failure`](/references/sdk-metrics#request_failure) metric for `RESOURCE_EXHAUSTED` on `RecordActivityTaskHeartbeat`.
+  To check, see [Check whether the Temporal Service rejected Heartbeats](/troubleshooting/activity-heartbeat-timeouts#rejected).
 
+To find which of these is delaying your Heartbeats, see [Troubleshoot Activity Heartbeat Timeouts](/troubleshooting/activity-heartbeat-timeouts).
 If Heartbeats regularly arrive near the deadline, lengthen the Heartbeat Timeout.
 
 Don't set a Heartbeat Timeout under one second.
