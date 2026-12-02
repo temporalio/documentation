@@ -12,8 +12,10 @@ without WebMCP support skip registration, and readers see no difference.
 | `report_docs_problem` | `src/client/webmcp` | Sends a report to [`/api/feedback`](./FEEDBACK.md) |
 | `set_sdk_language` | `src/client/webmcp` | Switches the page's SDK language tabs |
 
-The Kapa tool is turned on with `data-webmcp-enabled` on the widget script in `docusaurus.config.js`. See
-[Kapa's WebMCP docs](https://docs.kapa.ai/integrations/website-widget/features/webmcp).
+The Kapa tool is turned on with `data-webmcp-enabled` in the widget's script attributes in `src/utils/kapa.js`. See
+[Kapa's WebMCP docs](https://docs.kapa.ai/integrations/website-widget/features/webmcp). The widget registers the tool
+when its script loads, and the script normally loads on the reader's first Ask AI click. So in a browser that supports
+WebMCP, `src/client/kapa.js` loads it as soon as the page is idle.
 
 ## Writing tool metadata
 
