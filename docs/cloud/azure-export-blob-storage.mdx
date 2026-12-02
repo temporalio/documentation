@@ -1,8 +1,8 @@
 ---
 id: azure-export-blob-storage
-title: Export Workflow Event History to Azure Blob Storage
+title: Export to Azure Blob Storage
 sidebar_label: Azure export to Blob Storage
-description: Configure Azure Blob Storage access for Temporal Cloud Workflow History Export using admin consent, Azure CLI, or Terraform, then verify your sink.
+description: Export closed Workflow and Standalone Activity Executions from an Azure-hosted Temporal Cloud Namespace to Azure Blob Storage using admin consent, Azure CLI, or Terraform.
 slug: /cloud/export/azure-export-blob-storage
 toc_max_heading_level: 4
 tags:
@@ -24,7 +24,7 @@ To export Workflow Executions only, see [Choose which executions to export](/clo
 <ReleaseNoteHeader type="prerelease">
   Export for Standalone Activities is in Pre-release.
   It's on by default for every export sink and isn't billed during Pre-release.
-  Billing starts February 1, 2027 at 1/4 action per exported Standalone Activity.
+  Billing starts February 1, 2027 at 0.25 Action per exported Standalone Activity.
   To export Workflow Executions only, see [Choose which executions to export](/cloud/export#execution-types).
 </ReleaseNoteHeader>
 
