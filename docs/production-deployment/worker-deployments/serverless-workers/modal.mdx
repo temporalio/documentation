@@ -145,8 +145,10 @@ uv run modal setup
 
 :::tip[Limit compute costs during bursts]
 
-To reduce the risk of an unexpectedly high Modal bill during a burst of Tasks, you can set `max_containers` on
-`@app.function` to cap how many containers run at once. See [Container capacity](/serverless-workers/modal#instance-model).
+Before running `modal deploy`, you can set `max_containers` in the `@app.function` decorator in `modal_worker/worker.py`.
+For example, `max_containers=4` limits the function to four containers at a time, reducing the risk of an unexpectedly
+high Modal bill during a burst of Tasks. See [Container capacity](/serverless-workers/modal#instance-model) for the
+other settings that control the container pool.
 
 :::
 
@@ -267,6 +269,8 @@ temporal worker deployment version compute-config modal-function create \
 | `--function-name` | The Modal function that starts the Worker. |
 | `--environment` | The Modal environment where you deployed the app. |
 | `--workspace-id` | The identifier of the connected Modal workspace. |
+
+To set `max_containers`, [configure the Modal function before deploying the App](#deploy-the-app).
 
 </TabItem>
 </Tabs>
