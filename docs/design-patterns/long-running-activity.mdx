@@ -565,7 +565,7 @@ You gain visibility into Activity progress in real-time.
 Activities can handle cancellation gracefully and clean up resources.
 Completed work is not reprocessed, and Activities can move between Workers.
 
-Each heartbeat that reaches the Temporal Service adds a request and a write to the Workflow Execution.
+The trade-offs: each heartbeat that reaches the Temporal Service is a request to the Service and a write to the Workflow Execution.
 You must implement checkpointing logic and state management.
 You must handle partial reprocessing of the last checkpoint (idempotency).
 A shorter heartbeat timeout detects a failed Worker sooner but gives each heartbeat less time to arrive.

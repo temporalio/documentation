@@ -57,13 +57,12 @@ handle
 
 ### Cancel an Activity from a Workflow {/* #cancel-activity */}
 
-Canceling an Activity from within a Workflow requires that the Activity Execution sends Heartbeats. The Activity
-receives the cancellation request in the response to a Heartbeat, so an Activity that doesn't Heartbeat can't receive
-it. For any non-immediate Activity, also set a
+To cancel an Activity from a Workflow, the Activity must Heartbeat, because it receives the cancellation request in a
+Heartbeat response. For any non-immediate Activity, also set a
 [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) so the Temporal Service can detect a
 failed Worker. The Heartbeat Timeout also sets the
-[throttle interval](/encyclopedia/detecting-activity-failures#throttling), which affects how soon the Activity receives
-the cancellation.
+[throttle interval](/encyclopedia/detecting-activity-failures#throttling), so the cancellation can reach the Activity up
+to one throttle interval after it's requested.
 
 When an Activity is canceled, an error is returned in the Activity at the next available opportunity. If cleanup logic
 needs to be performed, it can be done when handling the cancellation error. However, for the Activity to appear canceled
