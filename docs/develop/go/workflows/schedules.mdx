@@ -69,7 +69,8 @@ func CreateSchedule(ctx context.Context, temporalClient client.Client) (client.S
 
 :::tip Schedule Auto-Deletion
 
-See [Automatic deletion](/schedule#automatic-deletion) for when the Temporal Service deletes a Schedule and how deletion timing works.
+The Temporal Service deletes a Schedule some time after it can no longer take scheduled Actions.
+See [Automatic deletion](/schedule#automatic-deletion) for the conditions and timing.
 
 :::
 

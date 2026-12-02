@@ -244,24 +244,29 @@ You might use this to fill in runs from a time period when the Schedule was paus
 
 ### Limit number of Actions
 
-A Schedule can be limited to a certain number of scheduled Actions (that is, not trigger immediately).
-After that it will act as if it were paused.
+A Schedule can be limited to a certain number of scheduled Actions.
+Manual triggers and Backfills don't count toward the limit, and they still work after the Schedule reaches it.
+When the Schedule reaches the limit, it stops taking scheduled Actions.
+Unlike a Paused Schedule, it then becomes eligible for [automatic deletion](#automatic-deletion).
 
 ### Automatic deletion
 
-The Temporal Service automatically deletes a Schedule when it can no longer take scheduled Actions.
-This can happen when:
+The Temporal Service automatically deletes a Schedule that can no longer take scheduled Actions.
+A Schedule can no longer take scheduled Actions when any of the following is true:
 
 - Its Spec has no future matching times, such as a calendar Spec restricted to a year that has passed.
+- Its Spec defines no times at all, such as a Schedule that you only trigger manually.
 - Its end time has passed.
 - Limited Actions are enabled and the remaining Action count reaches zero.
 
-A Paused Schedule is kept so that you can resume it, and pending Backfills delay automatic deletion.
+A Paused Schedule isn't deleted, so you can resume it.
+Pending Backfills also delay automatic deletion.
 
-The Temporal Service applies a default retention period before deleting an eligible Schedule.
-This period is managed by the Service and can't be configured in the Schedule.
-The Temporal Service doesn't guarantee the exact time of deletion.
-You can still describe or update the Schedule before it is deleted.
+After a Schedule becomes eligible, the Temporal Service waits for a set period, separate from the Namespace [Retention Period](/temporal-service/temporal-server#retention-period), and then deletes it.
+The Schedule has no setting for this period, and the exact deletion time isn't guaranteed.
+The wait starts from the Schedule's most recent creation, update, or Action, so updating or triggering the Schedule starts the wait over.
+An update that gives the Schedule future Actions, such as adding remaining Actions or moving its end time later, makes it active again.
+You can describe the Schedule until it's deleted.
 To remove it sooner, [delete the Schedule explicitly](/cli/command-reference/schedule#delete).
 
 Deleting a Schedule, automatically or explicitly, doesn't cancel or terminate Workflow Executions that it started.
@@ -319,6 +324,7 @@ A Workflow started by a Schedule can obtain the details of the failure of the mo
 Internally, a Schedule is implemented as a Workflow.
 This backing Workflow Execution stays open for as long as the Schedule exists, so each running Schedule contributes to [Active Storage](/cloud/pricing#storage).
 Deleting a Schedule you no longer need reduces this Active Storage footprint, but its closed history still counts toward [Retained Storage](/cloud/pricing#storage) for your Namespace's retention period afterward.
+This includes a Schedule that can no longer take scheduled Actions, until [automatic deletion](#automatic-deletion) removes it.
 See [Cost optimization: Storage](/best-practices/cost-optimization#active-storage) for more.
 
 If you're using Elasticsearch, these Workflow Executions are hidden from normal views.
