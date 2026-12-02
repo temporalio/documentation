@@ -89,7 +89,29 @@ This option is advanced, but it lets you control exactly when each message is pr
 
 You should generally finish running all handlers before the Workflow run completes or continues as new. For some Workflows, this means you should explicitly check to make sure that all the handlers have completed before finishing. You can await a condition called All Handlers Finished at the end of your Workflow.
 
-If you don’t need to ensure that your handlers complete, you may specify your handler’s Handler Unfinished Policy as Abandon to turn off the warnings. However, note that clients waiting for Updates will get Not Found errors if they're waiting for Updates that never complete before the Workflow run completes.
+If you don’t need to ensure that your handlers complete, you may specify your handler’s Handler Unfinished Policy as Abandon to turn off the warnings.
+
+The Temporal Service doesn't drop a Signal that arrives while the Workflow is closing. If it receives a Signal while
+the Worker is completing the Workflow Task that would complete, fail, or Continue-As-New the Workflow, it rejects that
+Workflow Task's completion with an [Unhandled Command](/references/workflow-task-errors#unhandled-command) error and
+discards the Task's Commands. The Worker then gets a
+new Workflow Task that includes the Signal, which gives the Workflow a chance to process it before closing. In SDKs that
+register a Signal handler, the handler runs in that Workflow Task. In the Go SDK, the Signal goes to the Signal Channel,
+and the Workflow must drain the channel before it returns or the Signal is lost.
+
+If the main Workflow processes Signals from a queue or channel, check that it's empty in the same Workflow Task that
+closes the Workflow. Don't wait on anything, such as a Timer or an Activity, between that check and the return. A Signal
+that arrives during the wait is delivered, but the Workflow has already decided to close and doesn't process it.
+
+An Update that arrives while the Workflow is closing doesn't delay the close. What the client gets depends on whether
+the Workflow accepted the Update before the run closed:
+
+- If the run continues as new before accepting the Update, the client gets a retryable
+  [busy Workflow](/references/workflow-task-errors#resource-exhausted-cause-busy-workflow) error. Retry the Update with
+  the Workflow ID and no Run ID, and it goes to the new run. A retry that names the old Run ID targets the closed run.
+- If the run closes any other way before accepting the Update, the client gets a `NOT_FOUND` error.
+- If the run closes after accepting the Update but before its handler finishes, the client gets an Update failure of
+  type `AcceptedUpdateCompletedWorkflow`. This applies whatever the handler's Handler Unfinished Policy is.
 
 See the links below for how to ensure handlers are finished in your SDK.
 
