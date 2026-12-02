@@ -16,13 +16,12 @@ import { CaptionedImage } from '@site/src/components';
 This page covers how Serverless Workers work on Modal, including the invocation lifecycle, autoscaling behavior, and
 how Worker Versioning maps each Build ID to a deployed Modal function.
 
-Modal runs Python functions in containers. You can configure the container image, GPU type, and GPU count on the
-function that runs your Temporal Worker. This lets Activities use GPUs to generate model responses or evaluate a
-batch of prompts.
+Modal suits Python workloads with bursts of GPU demand. Reinforcement learning rollouts and model evaluations may
+need many GPUs during a batch and little capacity between batches. Temporal can request more invocations of the Worker
+function as demand grows. Modal can scale down idle GPU containers after those invocations finish.
 
-Reinforcement learning rollouts and model evaluations may need many GPUs during a batch and little capacity between
-batches. Temporal can request more Worker invocations when the Task Queue needs capacity. After the invocations
-finish, Modal can scale down idle containers. See [Run GPU workloads](#gpu-workloads) for examples.
+If a Worker is interrupted, Temporal can retry affected Activities. The Workflow can continue using results already
+recorded in [Event History](/workflow-execution/event).
 
 For a step-by-step deployment guide, see [Deploy a Serverless Worker on Modal](/production-deployment/worker-deployments/serverless-workers/modal).
 For Python configuration and defaults, see [Serverless Workers on Modal with Python](/develop/python/workers/serverless-workers/modal).
@@ -82,28 +81,6 @@ begins, and the Worker controls how many Temporal Tasks it processes concurrentl
 
 Keeping containers warm can increase the cost of idle capacity. See [Modal autoscaling](https://modal.com/docs/guide/scale)
 and [Modal cold start performance](https://modal.com/docs/guide/cold-start).
-
-## Run GPU workloads {/* #gpu-workloads */}
-
-Set `gpu` on `@app.function` to request the GPU type and count for each Worker container. See
-[Modal GPU configuration](https://modal.com/docs/guide/gpu).
-
-This fits workloads that can split a burst of GPU work across Activities. For example:
-
-- **Reinforcement learning rollouts.** Use GPU Activities to generate groups of rollout attempts in parallel. The
-  Workflow waits for those attempts to be scored before starting the next training step.
-- **Model evaluations.** Split a test set into groups, evaluate each group in an Activity, and compare model scores
-  once the required results are available.
-
-If a GPU Worker is preempted, Temporal can retry interrupted Activities according to their Retry Policy. The Workflow
-can use Activity results already recorded in [Event History](/workflow-execution/event). To resume within an individual
-Activity, save checkpoints in storage a replacement Worker can access. Record the latest checkpoint location in an
-[Activity Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat) and load it on retry.
-
-Size the work in each Activity attempt to fit the Worker's [invocation lifetime](#lifecycle). Allow time for Worker
-startup, model loading, and shutdown. If your pipeline mixes CPU and GPU work,
-[route GPU Activities to a dedicated Task Queue](/guides/route-specialized-workloads) so GPU Workers process the
-Activities that need that hardware.
 
 ## Worker Versioning {/* #worker-versioning */}
 

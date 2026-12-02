@@ -132,7 +132,7 @@ Modal builds the image from this definition when you deploy the app. You do not 
 a separate registry. Include both Workflow and Activity modules in the image.
 
 For GPU Activities, include the libraries they need in the image and set `gpu` on `@app.function`. See
-[GPU workloads on Modal](/serverless-workers/modal#gpu-workloads).
+[Modal GPU configuration](https://modal.com/docs/guide/gpu).
 
 Call `run_worker` once from a top-level async Modal function. Unlike the Lambda integration, it runs the Worker
 directly rather than returning a handler. Do not enable concurrent Modal inputs for this function. One invocation

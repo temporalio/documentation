@@ -74,7 +74,7 @@ cloud provider prevents Temporal from starting new Workers on the original provi
 
 Choose **Modal** if you already run Python GPU workloads there or need a specific GPU type or multiple GPUs in one
 Worker container. It fits workloads such as reinforcement learning (RL) rollout batches and model evaluations that
-need many GPUs during a run and little capacity between runs. See [GPU workloads on Modal](/serverless-workers/modal#gpu-workloads).
+need many GPUs during a run and little capacity between runs. See [Serverless Workers on Modal](/serverless-workers/modal).
 
 If your data and deployment tooling are already in GCP, start with Cloud Run if its Worker Pools support the GPU type
 you need in your region. A Worker Pool can keep Workers polling between batches. See
