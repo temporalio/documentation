@@ -13,13 +13,12 @@ description: Cancel a PHP Activity from a Workflow using Heartbeats and a Heartb
 
 ## Cancel an Activity from a Workflow {/* #cancel-an-activity */}
 
-Canceling an Activity from within a Workflow requires that the Activity Execution sends Heartbeats. The Activity
-receives the cancellation request in the response to a Heartbeat, so an Activity that doesn't Heartbeat can't receive
-it. For any non-immediate Activity, also set a
+To cancel an Activity from a Workflow, the Activity must Heartbeat, because it receives the cancellation request in a
+Heartbeat response. For any non-immediate Activity, also set a
 [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) so the Temporal Service can detect a
 failed Worker. The Heartbeat Timeout also sets the
-[throttle interval](/encyclopedia/detecting-activity-failures#throttling), which affects how soon the Activity receives
-the cancellation.
+[throttle interval](/encyclopedia/detecting-activity-failures#throttling), so the cancellation can reach the Activity up
+to one throttle interval after it's requested.
 
 To cancel an Activity from a Workflow, start the Activity inside `Workflow::async()` and call `cancel()` on the
 returned cancellation scope. Set the cancellation type to `ActivityCancellationType::WaitCancellationCompleted` and
