@@ -7,6 +7,9 @@
     "api/retrieve.js": {
       "maxDuration": 15
     },
+    "api/mcp.js": {
+      "maxDuration": 15
+    },
     "api/recommend.js": {
       "maxDuration": 15,
       "includeFiles": "api/_{content-manifest,external-content}.json"
@@ -31,6 +34,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/.well-known/ai-catalog.json",
+      "destination": "/api/ai-catalog"
+    },
     {
       "source": "/img/og/:path*",
       "destination": "/img/assets/open-graph-shiny.jpg"
@@ -2746,7 +2753,7 @@
     },
     {
       "source": "/mcp",
-      "destination": "/with-ai#temporal-docs-mcp-server",
+      "destination": "/api/mcp",
       "permanent": true
     },
     {

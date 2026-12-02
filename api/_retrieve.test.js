@@ -9,6 +9,7 @@ const Module = require('node:module');
 const HANDLER_PATH = require.resolve('./retrieve');
 // The shared log module loads @vercel/blob, so it's reloaded with the handler.
 const LOG_PATH = require.resolve('./_log');
+const CORE_PATH = require.resolve('./_retrieve-core');
 const DOCS = 'https://docs.temporal.io';
 
 const BASE_ENV = {
@@ -76,11 +77,13 @@ afterEach(() => {
   }
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
 });
 
 function load() {
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
   return require('./retrieve');
 }
 
