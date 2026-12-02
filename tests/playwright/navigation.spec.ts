@@ -86,30 +86,39 @@ for (const theme of ['light', 'dark'] as const) {
   test(`navigation fits at intermediate desktop widths in ${theme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/workflows');
-    for (const width of [1920, 1600, 1440, 1439, 1280, 1024, 997]) {
+    for (const width of [1920, 1600, 1440, 1439, 1366, 1280, 1100, 1024, 1000, 997]) {
       await page.setViewportSize({ width, height: 900 });
       const nav = page.getByRole('navigation', { name: 'Main', exact: true });
       await expect(nav.locator('.universal-nav-links > :last-child')).toBeVisible();
-      await expect.poll(() => nav.evaluate((element) => {
-        const height = parseFloat(getComputedStyle(document.documentElement)
-          .getPropertyValue('--ifm-navbar-height')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
-        return Math.abs(element.getBoundingClientRect().height - height);
-      })).toBeLessThan(1);
+      await expect(nav).toHaveCSS('height', '64px');
       await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
       await expect(nav).toHaveCSS('background-color', theme === 'dark' ? 'rgb(20, 20, 20)' : 'rgb(255, 255, 255)');
       const lastLink = await nav.locator('.universal-nav-links > :last-child').boundingBox();
       const firstAction = await nav.getByRole('button', { name: /Search/ }).first().boundingBox();
-      expect(lastLink!.x + lastLink!.width <= firstAction!.x || lastLink!.y + lastLink!.height <= firstAction!.y)
-        .toBeTruthy();
-      if (width >= 1440) {
-        const logo = await nav.locator('.navbar__inner .navbar__logo').boundingBox();
-        const firstLink = await nav.locator('.universal-nav-links > :first-child').boundingBox();
-        const controls = await nav.locator('.navbar__items--right').boundingBox();
-        const menuCenter = (firstLink!.x + lastLink!.x + lastLink!.width) / 2;
-        const availableCenter = (logo!.x + logo!.width + controls!.x) / 2;
-        expect(Math.abs(menuCenter - availableCenter)).toBeLessThan(1);
-      }
+      expect(lastLink!.x + lastLink!.width).toBeLessThanOrEqual(firstAction!.x);
+      expect(Math.abs(lastLink!.y + lastLink!.height / 2 - firstAction!.y - firstAction!.height / 2))
+        .toBeLessThan(1);
+      const logo = await nav.locator('.navbar__inner .navbar__logo').boundingBox();
+      const firstLink = await nav.locator('.universal-nav-links > :first-child').boundingBox();
+      const controls = await nav.locator('.navbar__items--right').boundingBox();
+      const menuCenter = (firstLink!.x + lastLink!.x + lastLink!.width) / 2;
+      const availableCenter = (logo!.x + logo!.width + controls!.x) / 2;
+      expect(Math.abs(menuCenter - availableCenter)).toBeLessThan(1);
     }
+  });
+
+  test(`header scrolls away without leaving a sticky sidebar offset in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/workflows');
+    const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect.poll(() => nav.evaluate((element) => element.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(0);
+    const sidebar = page.getByRole('navigation', { name: 'Docs sidebar', exact: true });
+    await expect(sidebar).toBeVisible();
+    await expect.poll(() => sidebar.evaluate((element) => element.getBoundingClientRect().top))
+      .toBeLessThan(64);
   });
 
   test(`mobile controls fit without exposing desktop CTAs in ${theme} mode`, async ({ page }) => {
