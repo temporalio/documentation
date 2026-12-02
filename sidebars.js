@@ -905,6 +905,7 @@ const developRubyCategory = {
             items: [
               'develop/ruby/best-practices/data-handling/data-conversion',
               'develop/ruby/best-practices/data-handling/data-encryption',
+              'develop/ruby/best-practices/data-handling/external-storage',
             ],
           },
         ],
