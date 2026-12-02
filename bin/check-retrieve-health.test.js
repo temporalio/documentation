@@ -415,4 +415,12 @@ describe('MCP and discovery checks', () => {
     assert.strictEqual(health.searchProblems(reply(text(2))).length, 1);
     assert.strictEqual(health.searchProblems(reply('Search is unavailable.', true)).length, 1);
   });
+
+  it('skips the MCP checks only on a pull request run while production returns 404', () => {
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 404 }), true);
+    assert.strictEqual(health.mcpNotDeployed(false, { status: 404 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 200 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 502 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { error: 'timeout' }), false);
+  });
 });

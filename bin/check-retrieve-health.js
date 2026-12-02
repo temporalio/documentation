@@ -201,9 +201,24 @@ const mcpCall = (id, method, params) =>
     body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
   });
 
-// Runs the MCP checks and returns [{ label, problems }]. Only the last one asks
-// Kapa a question.
-async function mcpChecks() {
+// Whether to skip the MCP checks: only on a pull request run
+// (MCP_CHECKS_OPTIONAL=true), and only while production answers tools/list with
+// a 404, which means the endpoint isn't deployed there yet. This lets the pull
+// request that adds the endpoint pass, since the workflow checks production. A
+// scheduled or manual run always enforces the checks, so a 404 after launch
+// still fails.
+function mcpNotDeployed(optional, toolsResponse) {
+  return optional && toolsResponse.status === 404;
+}
+
+// Runs the MCP checks and returns [{ label, problems, skipped? }]. Only the last
+// one asks Kapa a question.
+async function mcpChecks(optional = false) {
+  const tools = await mcpCall(1, 'tools/list');
+  if (mcpNotDeployed(optional, tools)) {
+    return [{ label: 'MCP endpoint and discovery documents', problems: [], skipped: "/api/mcp isn't deployed to production yet" }];
+  }
+
   const results = [];
   const catalog = await fetchJson(`${BASE_URL}/.well-known/ai-catalog.json`);
   results.push({ label: 'AI Catalog lists the server card', problems: catalogProblems(catalog) });
@@ -214,7 +229,6 @@ async function mcpChecks() {
   const card = cardUrl ? await fetchJson(cardUrl, { headers: { Accept: CARD_TYPE } }) : { error: 'no card URL in the catalog' };
   results.push({ label: 'Server card points at the MCP endpoint', problems: cardProblems(card) });
 
-  const tools = await mcpCall(1, 'tools/list');
   results.push({ label: 'MCP tools/list has both tools', problems: toolsProblems(tools) });
 
   await sleep(PAUSE_MS);
@@ -551,8 +565,10 @@ async function main() {
   }
 
   lines.push('', 'MCP endpoint and discovery documents:', '');
-  for (const { label, problems } of await mcpChecks()) {
-    if (problems.length === 0) {
+  for (const { label, problems, skipped } of await mcpChecks(process.env.MCP_CHECKS_OPTIONAL === 'true')) {
+    if (skipped) {
+      lines.push(`- SKIP ${label}: ${skipped}`);
+    } else if (problems.length === 0) {
       lines.push(`- PASS ${label}`);
     } else {
       failed = true;
@@ -605,6 +621,8 @@ module.exports = {
   catalogProblems,
   evaluate,
   evaluateFreshness,
+  mcpChecks,
+  mcpNotDeployed,
   normalizeUrl,
   parseSitemap,
   blogCandidates,

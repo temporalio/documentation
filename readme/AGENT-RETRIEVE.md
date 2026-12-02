@@ -183,6 +183,10 @@ discovery documents, so each run spends five Kapa queries:
 | AI Catalog, server card, `tools/list` | The catalog isn't `application/ai-catalog+json` with a card entry, the card's remote isn't the `streamable-http` endpoint, or `tools/list` lacks either tool. These spend no Kapa query |
 | MCP search for retrying an Activity in Go | `tools/call` returns an error or fewer than 3 passages with a page URL |
 
+The check runs against production, so a pull request run skips the MCP rows while production returns 404 for `/api/mcp`
+(`MCP_CHECKS_OPTIONAL`, set by the workflow for `pull_request` events). That lets the pull request that adds the
+endpoint pass. Scheduled and manual runs always enforce them.
+
 Changes on the Kapa side have broken the endpoint with no deploy here, which no pull request check sees. On
 2026-10-30 every request returned 502, and once that was fixed, results came only from web crawl sources. The check
 catches both.
