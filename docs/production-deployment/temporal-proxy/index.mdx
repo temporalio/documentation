@@ -22,8 +22,9 @@ import { ReleaseNoteHeader } from '@site/src/components';
 
 The Temporal Proxy is a gRPC proxy that sits between your Temporal SDK Clients, Workers, and the Temporal Web UI on one
 side and one or more upstream Temporal Services on the other. It handles Namespace translation, TLS termination, and
-optional payload encryption and compression so your applications can target a single local endpoint while the proxy routes each request
-to the right upstream, whether that is a local development Service, a self-hosted Service, or Temporal Cloud.
+optional payload encryption and compression so your applications can target a single local endpoint while the proxy
+routes each request to the right upstream, whether that is a local development Service, a self-hosted Service, or
+Temporal Cloud.
 
 Temporal Proxy's encryption code and security model have been vetted by security teams at global banks and independent
 penetration testing firms. See [Encrypt payloads](/production-deployment/temporal-proxy/encrypt-payloads) for the
@@ -96,9 +97,8 @@ responses. See [Compress payloads](/production-deployment/temporal-proxy/compres
 
 The proxy reads only the Namespace and the fields it translates, so it needs no knowledge of your Data Converter or
 codec. Payload data passes through untouched unless you configure encryption or compression, except that the proxy
-always restores Payloads that another proxy compressed. Payload compression is
-separate from gRPC transport compression: the gateway also accepts gzip-compressed requests, so a Client with gRPC
-compression turned on works through it.
+always restores Payloads that another proxy compressed. Payload compression is separate from gRPC transport compression:
+the gateway also accepts gzip-compressed requests, so a Client with gRPC compression turned on works through it.
 
 :::note Version note
 
@@ -248,7 +248,7 @@ request-scoped series, up to the 100-value limit. Once a caller has used up thos
 
 :::
 
-The `server` metrics' `method` label names only methods of the services the proxy forwards and of the health service.
+The `server` metrics' `method` label names only methods of the services the proxy can forward and of the health service.
 It reports any other request path as `unknown`.
 
 :::note Version note
@@ -334,7 +334,8 @@ always restores compressed payloads. See
 The `tls` metrics cover every `tls` block the proxy loads. Their `credential` label is `gateway`, `http`,
 `upstream/<name>`, `cloud_api`, or `extension/<name>`. Files shared by several of these report once, labeled with the
 sorted names joined by commas, such as `gateway,http`, so match with a regular expression such as
-`credential=~".*gateway.*"`. See [Rotate certificates](/production-deployment/temporal-proxy/configure#rotate-certificates).
+`credential=~".*gateway.*"`. See
+[Rotate certificates](/production-deployment/temporal-proxy/configure#rotate-certificates).
 
 :::note Version note
 
@@ -354,8 +355,8 @@ are possible but kept to a minimum. Support for Temporal customers includes trou
 maintenance releases with critical fixes for security, data loss, and reliability issues.
 
 Temporal applies critical fixes and patches to the current minor release and the two minor releases before it. For
-example, when v1.0 is current, v1.0, v0.10, and v0.9 receive critical fixes; when v1.2 is current, v1.2, v1.1, and v1.0
-do. Minor bug fixes generally go to the current release only.
+example, while v1.2 is current, v1.2, v1.1, and v1.0 receive critical fixes. Minor bug fixes generally go to the current
+release only.
 
 Each major version receives support for at least 12 months after its general availability release. Temporal provides at
 least six months' notice before ending support for a major version.

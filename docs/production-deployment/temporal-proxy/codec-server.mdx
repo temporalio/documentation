@@ -187,8 +187,8 @@ without `auth`, open a tunnel first, such as `ssh -L 8080:localhost:8080 <host>`
 
 ## Check the HTTP listener's health {/* #http-health-check */}
 
-Whenever a route group is enabled, the HTTP listener answers `GET /healthz` with `200 OK` and the body `ok`. Point a load
-balancer's health check at it when the balancer sits in front of the codec server and holds no credential for it.
+Whenever a route group is enabled, the HTTP listener answers `GET /healthz` with `200 OK` and the body `ok`. Point a
+load balancer's health check at it when the balancer sits in front of the codec server and holds no credential for it.
 `/healthz` never requires authentication, whatever a route group's `auth` says. `HEAD` gets the same answer without a
 body, and any other method gets `405`.
 

@@ -21,9 +21,9 @@ import { ReleaseNoteHeader } from '@site/src/components';
 </ReleaseNoteHeader>
 
 The proxy can compress Payloads before forwarding them to an upstream and restore them on the way back, set under the
-top-level `compression` block. It is off by default. Like [encryption](/production-deployment/temporal-proxy/encrypt-payloads),
-compression is transparent: Workers and Clients send and receive uncompressed Payloads and need no Data Converter or
-codec changes.
+top-level `compression` block. It is off by default. Like
+[encryption](/production-deployment/temporal-proxy/encrypt-payloads), compression is transparent: Workers and Clients
+send and receive uncompressed Payloads and need no Data Converter or codec changes.
 
 Compression reduces the bandwidth to the upstream and the size of the data stored in Event History. Because the
 Temporal Service stores the compressed bytes, compression can bring a large Payload back under the
@@ -108,7 +108,9 @@ only when compression is on for that Namespace and the Payload's data is at leas
 unchanged when:
 
 - it's already compressed, for example by an earlier proxy in a chain.
-- its encoding is listed in [`encryption.skipEncodings`](/production-deployment/temporal-proxy/encrypt-payloads#skip-encodings).
+- its encoding is listed in
+  [`encryption.skipEncodings`](/production-deployment/temporal-proxy/encrypt-payloads#skip-encodings) and encryption is
+  on.
 - the compressed result is no smaller than the original. The proxy forwards the original instead.
 
 The proxy compresses the whole Payload, including its metadata, and replaces it with a Payload whose `encoding` is
@@ -129,14 +131,14 @@ Since the proxy restores every compressed Payload it receives, it bounds how muc
 
 - A single Payload can't decompress to more than 4 MiB.
 - All restored Payloads in one response can't decompress to more than that upstream's
-  [`maxResponseSize`](/production-deployment/temporal-proxy/configure#tune-upstream-connections), the most the SDK accepts
-  from it anyway.
+  [`maxResponseSize`](/production-deployment/temporal-proxy/configure#tune-upstream-connections), the most the SDK
+  accepts from it anyway.
 - All restored Payloads across every response and codec server request in flight can't hold more than
   `compression.maxDecodedInFlight`, 512 MiB by default.
 
-A response that would pass the response or in-flight limit fails with `ResourceExhausted`, the same code a response
-over `maxResponseSize` already gets. Set `maxDecodedInFlight` to at least your largest upstream `maxResponseSize`, or the proxy refuses to
-start.
+A Payload over the 4 MiB limit fails the call. A response that would pass the response or in-flight limit fails with
+`ResourceExhausted`, the same code a response over `maxResponseSize` already gets. Set `maxDecodedInFlight` to at least
+your largest upstream `maxResponseSize`, or the proxy refuses to start.
 
 :::note Version note
 
@@ -174,11 +176,11 @@ reported as `unknown`.
 `not_smaller`. A Namespace whose `not_smaller` count is close to its `ops_total` is spending CPU without saving space.
 Turn compression off for it with an override.
 
-`payload_bytes` records the size of each Payload the proxy runs through the algorithm, before and after. The ratio of its
-two stages is the algorithm's compression ratio on your traffic, not the exact bytes saved. It counts a `not_smaller`
-Payload at its compressed size even though the proxy forwards the original, it leaves out the metadata the proxy adds to
-each compressed Payload, and it leaves out Payloads skipped before compression, such as those under `minBytes`. With the
-default metric prefix, the ratio for each Namespace is:
+`payload_bytes` records the size of each Payload the proxy runs through the algorithm, before and after. The ratio of
+its two stages is the algorithm's compression ratio on your traffic, not the exact bytes saved. It counts a
+`not_smaller` Payload at its compressed size even though the proxy forwards the original, it leaves out the metadata the
+proxy adds to each compressed Payload, and it leaves out Payloads skipped before compression, such as those under
+`minBytes`. With the default metric prefix, the ratio for each Namespace is:
 
 ```promql
 sum by (namespace) (rate(tmprl_proxy_compression_payload_bytes_sum{stage="pre_compress"}[5m]))
