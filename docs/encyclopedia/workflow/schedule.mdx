@@ -247,6 +247,26 @@ You might use this to fill in runs from a time period when the Schedule was paus
 A Schedule can be limited to a certain number of scheduled Actions (that is, not trigger immediately).
 After that it will act as if it were paused.
 
+### Automatic deletion
+
+The Temporal Service automatically deletes a Schedule when it can no longer take scheduled Actions.
+This can happen when:
+
+- Its Spec has no future matching times, such as a calendar Spec restricted to a year that has passed.
+- Its end time has passed.
+- Limited Actions are enabled and the remaining Action count reaches zero.
+
+A Paused Schedule is kept so that you can resume it, and pending Backfills delay automatic deletion.
+
+The Temporal Service applies a default retention period before deleting an eligible Schedule.
+This period is managed by the Service and can't be configured in the Schedule.
+The Temporal Service doesn't guarantee the exact time of deletion.
+You can still describe or update the Schedule before it is deleted.
+To remove it sooner, [delete the Schedule explicitly](/cli/command-reference/schedule#delete).
+
+Deleting a Schedule, automatically or explicitly, doesn't cancel or terminate Workflow Executions that it started.
+After the Schedule is deleted, you can reuse its Schedule ID.
+
 ### Last completion result
 
 A Workflow started by a Schedule can obtain the completion result from the most recent successful run.
