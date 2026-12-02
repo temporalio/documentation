@@ -188,7 +188,7 @@ For example, the Python SDK integrations page pre-filters to Python:
 <IntegrationsGrid defaultSdks={["Python"]} />
 ```
 
-Valid SDK values are `"Go"`, `"Java"`, `"Python"`, `"TypeScript"`, and `"Ruby"`.
+Valid SDK values are `".NET"`, `"Go"`, `"Java"`, `"Python"`, `"TypeScript"`, and `"Ruby"`.
 
 ### Filter behavior
 
@@ -204,6 +204,8 @@ For example, selecting the "Python" SDK pill and the "Observability" tag pill sh
 ### Where the component is used
 
 - `/integrations` (top-level page, no default filters)
+- `/develop/dotnet/integrations` (pre-filtered to .NET)
+- `/develop/go/integrations` (pre-filtered to Go)
 - `/develop/java/integrations` (pre-filtered to Java)
 - `/develop/python/integrations` (pre-filtered to Python)
 - `/develop/ruby/integrations` (pre-filtered to Ruby)
@@ -211,16 +213,17 @@ For example, selecting the "Python" SDK pill and the "Observability" tag pill sh
 
 ### Adding a new integration
 
-Integration data lives in `src/components/IntegrationsGrid/integrations-data.ts`.
-Add a new entry to the `integrations` array with the following shape:
+Integration data lives in `src/components/IntegrationsGrid/integrations-data.json`
+(`integrations-data.ts` only types and re-exports it).
+Add a new entry to the JSON array with the following shape:
 
-```ts
+```json
 {
-  name: "Partner Name",
-  description: "One sentence describing what this integration does with Temporal.",
-  tags: ["Agent framework"],
-  sdk: "Python",
-  href: "/develop/python/integrations/partner-name",
+  "name": "Partner Name",
+  "description": "One sentence describing what this integration does with Temporal.",
+  "tags": ["Agent framework"],
+  "sdk": "Python",
+  "href": "/develop/python/integrations/partner-name"
 }
 ```
 
@@ -301,6 +304,13 @@ Usage:
 | `videoId` | `string` | Yes | The YouTube video ID (the `v=` value from a `youtube.com/watch` URL). |
 | `title` | `string` | Yes | A descriptive title. Used as the iframe's accessible title, the play button's `aria-label`, and the "Watch" link generated for the LLM Markdown pipeline (see [MARKDOWN_PIPELINE.md](./MARKDOWN_PIPELINE.md)). |
 | `maxWidth` | `string` | No | Escape hatch to override the default width for a documented one-off exception. Most pages should omit this and use the standard width. |
+| `priority` | `boolean` | No | Loads the thumbnail eagerly with `fetchpriority="high"` and preconnects to `i.ytimg.com`. Set it only when the video is visible without scrolling on a phone, where its thumbnail is likely the page's Largest Contentful Paint element. Without it, the thumbnail uses `loading="lazy"`, which delays LCP when the video is at the top of the page. Use it on at most one video per page. |
+
+For example, a video at the top of a page:
+
+```
+<Video videoId="cXKQkrgn-TE" title="Temporal & AI Series: Agent Memory & State" priority />
+```
 
 Because `Video` generates the "Watch: {title}" link for the LLM Markdown feed automatically, you no longer need to hand-write a separate `Watch [Title](url)` sentence purely for that purpose. You can still add a short lead-in sentence for human readers (for example, "Watch a short overview:") above the component.
 
@@ -727,11 +737,13 @@ Add `children` for more detailed messaging.
 </ReleaseNoteHeader>
 ```
 
-Show the supported languages by using the `languages` prop.
+Show the supported SDKs by using the `languages` prop. They appear as chips below the text. Add `guidePath` to link
+each chip to `/develop/<sdk>/<guidePath>`.
 ```js
 <ReleaseNoteHeader
   type="prerelease"
   languages={["Go", "TypeScript", "Java", ".NET", "Python"]}
+  guidePath="nexus/feature-guide"
 />
 ```
 
