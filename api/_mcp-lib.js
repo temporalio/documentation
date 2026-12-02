@@ -7,7 +7,7 @@ const { CATEGORIES, LIMITS: FEEDBACK_LIMITS, SEVERITIES } = require('./_feedback
 
 const TOOL_NAME = 'search_temporal_knowledge_sources';
 const FEEDBACK_TOOL_NAME = 'give_feedback';
-const SERVER_INFO = { name: 'temporal-docs', title: 'Temporal Docs', version: '1.0.0' };
+const SERVER_INFO = { name: 'temporal-docs-open', title: 'Temporal Docs (no sign-in)', version: '1.0.0' };
 // Newest first. A client that asks for a version we don't know gets the newest.
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
