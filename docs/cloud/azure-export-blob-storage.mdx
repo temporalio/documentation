@@ -14,9 +14,19 @@ import { ReleaseNoteHeader } from '@site/src/components';
 
 <ReleaseNoteHeader type="publicPreview" />
 
-Export closed Workflow Event Histories from an Azure-hosted Temporal Cloud Namespace to an Azure Blob Storage container.
+Export closed Workflow Executions and closed [Standalone Activity](/standalone-activity) Executions from an Azure-hosted Temporal Cloud Namespace to an Azure Blob Storage container.
 Export is available wherever Temporal Cloud supports Azure Namespaces.
 See [export timing and delivery guarantees](/cloud/export#timing-and-delivery-guarantees).
+
+Standalone Activity Executions are exported by default.
+To export Workflow Executions only, see [Choose which executions to export](/cloud/export#execution-types).
+
+<ReleaseNoteHeader type="prerelease">
+  Export for Standalone Activities is in Pre-release.
+  It's on by default for every export sink and isn't billed during Pre-release.
+  Billing starts February 1, 2027 at 1/4 action per exported Standalone Activity.
+  To export Workflow Executions only, see [Choose which executions to export](/cloud/export#execution-types).
+</ReleaseNoteHeader>
 
 ## Prerequisites
 
