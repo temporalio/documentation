@@ -16,7 +16,7 @@ const BASE_ENV = {
   FEEDBACK_LOG_SALT: 'fsalt',
   FEEDBACK_BLOB_READ_WRITE_TOKEN: 'ftoken',
 };
-const ENV_KEYS = [...Object.keys(BASE_ENV), 'BLOB_READ_WRITE_TOKEN'];
+const ENV_KEYS = [...Object.keys(BASE_ENV), 'BLOB_READ_WRITE_TOKEN', 'KAPA_INTEGRATION_ID_MCP'];
 
 const originalLoad = Module._load;
 const originalFetch = global.fetch;
@@ -224,6 +224,23 @@ describe('tools/call', () => {
     assert.strictEqual(kapaCalls[0].mcp_client_meta.name, 'healthcheck');
     assert.strictEqual(kapaCalls[0].user.unique_client_id, 'internal-check');
     assert.strictEqual(kapaCalls[1].mcp_client_meta.name, 'claude-code');
+  });
+
+  it('searches through the MCP integration when one is set, and the shared one otherwise', async () => {
+    await post(callTool({ query: 'shared integration' }));
+    process.env.KAPA_INTEGRATION_ID_MCP = 'mcp-integration';
+    await post(callTool({ query: 'own integration' }));
+    assert.strictEqual(kapaCalls[0].integration_id, 'integration');
+    assert.strictEqual(kapaCalls[1].integration_id, 'mcp-integration');
+  });
+
+  it('needs only the MCP integration when the shared one is unset', async () => {
+    delete process.env.KAPA_INTEGRATION_ID;
+    assert.strictEqual((await post(callTool({ query: 'no integration' }))).body.result.isError, true);
+    process.env.KAPA_INTEGRATION_ID_MCP = 'mcp-integration';
+    const res = await post(callTool({ query: 'mcp only' }));
+    assert.ok(!res.body.result.isError);
+    assert.strictEqual(kapaCalls[0].integration_id, 'mcp-integration');
   });
 
   it('answers a repeated question from the cache', async () => {

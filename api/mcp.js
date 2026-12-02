@@ -91,7 +91,11 @@ module.exports = async (request, response) => {
 
     const started = Date.now();
     const record = createRecord(request, { q, jtb, src, agent }, started);
-    const result = await searchDocs({ q, src, agent }, request, record);
+    // MCP traffic uses its own Kapa integration when KAPA_INTEGRATION_ID_MCP is
+    // set, so Kapa analytics show it apart from /api/retrieve. Unset, it shares
+    // the /api/retrieve integration.
+    const integrationId = process.env.KAPA_INTEGRATION_ID_MCP || undefined;
+    const result = await searchDocs({ q, src, agent, integrationId }, request, record);
     finishRecord(record, started, result.status);
     // Only a successful answer is worth keeping.
     if (result.status === 200) remember(key, result);

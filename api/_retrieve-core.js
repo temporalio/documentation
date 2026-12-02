@@ -59,8 +59,8 @@ function log(record) {
   waitUntil(putRecord(pathname, record).catch((error) => console.error(`retrieve: Blob write failed: ${error.message}`)));
 }
 
-async function queryKapa(query, identity) {
-  const { KAPA_API_KEY, KAPA_PROJECT_ID, KAPA_INTEGRATION_ID } = process.env;
+async function queryKapa(query, identity, integrationId) {
+  const { KAPA_API_KEY, KAPA_PROJECT_ID } = process.env;
   // No top_k: Kapa's Retrieval endpoint rejects values above its maximum of 15,
   // which is also what it returns by default, so there's no room to ask for
   // extra results to cover the ones the allowlist drops.
@@ -72,7 +72,7 @@ async function queryKapa(query, identity) {
   // allowlist can't break that way.
   //
   // identity holds the hashed user ID and agent name for Kapa analytics.
-  const body = { query, integration_id: KAPA_INTEGRATION_ID, ...identity };
+  const body = { query, integration_id: integrationId, ...identity };
 
   return fetch(`https://api.kapa.ai/query/v1/projects/${KAPA_PROJECT_ID}/retrieval/`, {
     method: 'POST',
@@ -89,10 +89,13 @@ async function queryKapa(query, identity) {
 // allowlist is what keeps results from sources the public can't open, such as
 // Slack channels, out of the response. The search refuses to run without it,
 // so a missing variable can't expose them.
-async function searchDocs({ q, src, agent }, request, record) {
-  const { KAPA_API_KEY, KAPA_PROJECT_ID, KAPA_INTEGRATION_ID } = process.env;
+async function searchDocs({ q, src, agent, integrationId }, request, record) {
+  const { KAPA_API_KEY, KAPA_PROJECT_ID } = process.env;
+  // The caller can name its own Kapa integration, so its traffic shows apart in
+  // Kapa analytics. The default is the one /api/retrieve uses.
+  const integration = integrationId || process.env.KAPA_INTEGRATION_ID;
   const allowlist = parseAllowlist(parseList(process.env.RETRIEVE_URL_ALLOWLIST));
-  if (!KAPA_API_KEY || !KAPA_PROJECT_ID || !KAPA_INTEGRATION_ID || allowlist.length === 0 || !process.env.RETRIEVE_LOG_SALT) {
+  if (!KAPA_API_KEY || !KAPA_PROJECT_ID || !integration || allowlist.length === 0 || !process.env.RETRIEVE_LOG_SALT) {
     return { status: 500, body: { error: 'Search is not configured.' } };
   }
 
@@ -104,7 +107,7 @@ async function searchDocs({ q, src, agent }, request, record) {
   });
   let upstream;
   try {
-    upstream = await queryKapa(q, identity);
+    upstream = await queryKapa(q, identity, integration);
   } catch (error) {
     const timedOut = error.name === 'TimeoutError';
     console.error(`retrieve: Kapa request failed: ${error.message}`);
