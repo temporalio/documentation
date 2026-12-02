@@ -11,7 +11,7 @@ tags:
   - Data Converters
 ---
 
-import { ReleaseNoteHeader } from '@site/src/components';
+import { ReleaseNoteHeader } from '@site/src/components'
 
 <ReleaseNoteHeader featureName="externalStorage">
   APIs and configuration may change before General Availability. Join the
@@ -29,7 +29,7 @@ For a conceptual overview of External Storage and its use cases, see [External S
 
 Use the SDK-provided `Temporalio::Contrib::Aws::S3Driver::S3StorageDriver`.
 The `AwsSdkS3StorageDriverClient` adapter connects it to the AWS SDK for Ruby.
-The driver ships in `temporalio`; add `aws-sdk-s3` separately for the AWS client.
+The driver ships in `temporalio`. Add `aws-sdk-s3` separately for the AWS client.
 
 ### Prerequisites
 
@@ -165,7 +165,7 @@ encoded by the Payload Codec.
 
 On retrieval, verify the stored bytes and decode with `Temporalio::Api::Common::V1::Payload.decode`.
 Raise an error for missing or corrupt data. Drivers must be thread safe because the SDK calls them concurrently.
-They can perform blocking I/O directly; use threads rather than `Fiber.schedule` to parallelize a batch.
+They can perform blocking I/O directly. Use threads rather than `Fiber.schedule` to parallelize a batch.
 
 This driver uses SHA-256 keys, skips existing files, and publishes complete files without replacing another writer's
 file. It validates the hash before decoding retrieved bytes. Use it only for local development: every Client and
@@ -261,7 +261,7 @@ The selector receives a context and Payload and returns a registered driver, or 
 It is called only for Payloads that meet the size threshold.
 
 During migration, select the preferred driver for new writes and keep the legacy driver registered for retrieval.
-Each driver must have a distinct, stable name. The S3 driver defaults to `aws.s3driver`; set `driver_name:` when
+Each driver must have a distinct, stable name. The S3 driver defaults to `aws.s3driver`. Set `driver_name:` when
 registering another S3 driver. Retain legacy drivers and their stores for as long as existing references can be read,
 including during replay.
 
