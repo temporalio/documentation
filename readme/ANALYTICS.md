@@ -31,7 +31,7 @@ that the two agree.
 | Logo | `[Amplitude] Element Clicked` | `Element Attributes.nav-item`: `Logo` |
 | Search | `Docs Search Opened` | `method`: `button` or `shortcut`. `shortcut`: `mod+k` or `/` |
 | Theme toggle | `Docs Theme Changed` | `from`, `to`: `light`, `dark`, or `system` |
-| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar` or `search`. `widget_loaded` (navbar only): `false` when the Kapa script didn't load. `query` (search only): the search text |
+| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar` or `search`. `widget_loaded` (navbar only): `false` when the Kapa script didn't load. The widget loads on the first Ask AI click, so this event is sent once the load finishes or fails. `query` (search only): the search text |
 
 `nav-item` stays in English when a reader's browser translates the page, so group by it rather than by
 `[Amplitude] Element Text`. The attributes are set in `src/components/TemporalNavbarLink.js` and `src/theme/Logo/index.js`.
