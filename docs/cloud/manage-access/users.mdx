@@ -138,20 +138,10 @@ For details, see the [tcld user set-account-role](/cloud/tcld/user/#set-account-
 
 ## How to update a project-level role in Temporal Cloud {/* #update-project-roles */}
 
-A Project Admin can update a user's [Project role](/cloud/projects#project-roles) on that Project. Account Owner and Global Admin can do this on every Project, because they inherit Project Admin. They can't be assigned a Project role themselves. Those Account roles already include Project Admin on every Project.
-
-### How to update a project-level role using Web UI
-
-1. Open the Project.
-1. Select **Project Identities** in the left navigation.
-1. Select **Manage Identities**.
-1. Select the user and choose a Project role.
-
-See [Manage Project access](/cloud/projects#manage-project-access) for the same steps.
-
-### How to update a project-level role using the CLI
-
-For details, see the [`temporal cloud user set-project-access`](/cli/command-reference/cloud/user#set-project-access) command.
+A Project Admin can change a user's [Project role](/cloud/projects#project-roles) and Project-level
+[Custom Roles](/cloud/manage-access/custom-roles) on that Project. Account Owner and Global Admin have Project Admin on
+every Project, so they can't be assigned a Project role themselves. For the steps, see
+[Manage Project access](/cloud/projects#manage-project-access).
 
 ## How to update Namespace-level permissions in Temporal Cloud {/* #update-permissions */}
 
