@@ -133,6 +133,53 @@ Namespace actions still need the `namespaces` resource type.
 
 ## Create Custom Roles
 
+These rules apply in the Cloud UI, the Cloud Operations API, Terraform, and the Cloud CLI.
+
+### Name, description, and permissions
+
+- **Name:** Required. Maximum 64 characters. Allowed characters are letters (a-z, A-Z), numbers (0-9), hyphens (-), and
+  underscores (\_). Names are not unique, so two roles can share a name.
+- **Description:** Optional. Maximum 256 characters.
+- **Permissions:** At least one permission is required. A Custom Role can contain up to 20 permissions. See
+  [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits). 25 is the default number of account-scoped roles per
+  Account, not the permissions limit.
+
+### Who can create a Custom Role
+
+You need `cloud.customrole.create` on the Project, or on the Account. Project Admin includes it for that Project.
+Account Owner includes it on the Account and, through Project Admin, on every Project.
+
+### Permission structure
+
+Each permission has two parts: actions and resources. Set `resource_type` to the value for the resource the action
+applies to:
+
+- Account actions use `accounts`.
+- Project actions use `projects`.
+- Namespace actions use `namespaces`.
+- Nexus Endpoint actions use `nexus-endpoints`.
+- Connectivity Rule actions use `connectivity-rules`.
+- Custom Role actions use `custom-roles`.
+- Service Account actions use `service-accounts`.
+
+For the actions you can grant, see
+[the Custom Role permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
+
+| Resource | Account-scoped role | Project-scoped role |
+| --- | --- | --- |
+| Account | Allowed | Not allowed |
+| Projects | Specific Project IDs, or `allow_all: true` for every Project | Only the role's own Project ID, or `allow_all: true` |
+| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
+| Service Accounts | `allow_all: true` only | `allow_all: true` only, covering Service Accounts in the Project |
+
+Resource IDs must exist in your Account. An unknown resource ID returns an error. Set either `allow_all: true` or
+`resource_ids`, not both.
+
+Omit `project_id` for an account-scoped role. Set `project_id` to bind the role to one Project. On a project-scoped
+role, `allow_all: true` covers that resource type inside the Project only, and each resource ID must belong to the
+Project. `project_id` can't be changed afterward. An update must send the same `project_id`. Omitting it is treated as
+an attempt to clear the field and is rejected. To move a role to another Project, delete it and create a new one.
+
 <Tabs groupId="create-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
@@ -196,47 +243,6 @@ to create a Custom Role. The structure of the `CreateCustomRoleRequest` is defin
 This example creates a Custom Role with the defined `spec`. The example shown here creates a role named `my-role-name`
 and grants the ability to get all Namespaces. The request returns a `RoleID`.
 
-The following constraints apply to the request:
-
-- **Name constraints:**
-  - A name is required, with a maximum of 64 characters
-  - The following characters are allowed: letters (a-z, A-Z), numbers (0-9), hyphens (-), underscores (\_)
-  - Names are not unique per account, meaning two different roles can share the same name
-- **Description constraints:**
-  - A description is optional, with a maximum of 256 characters
-- **Permissions constraints:**
-  - At least one permission is required
-  - A Custom Role can contain up to 20 permissions. See [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits).
-
-**Permission Structure**
-
-Each permission has two parts: actions and resources.
-
-- **Resource Types & Scoping Behavior**
-
-| Resource | Account-scoped role | Project-scoped role |
-| --- | --- | --- |
-| Account | Allowed | Not allowed |
-| Projects | Specific Project IDs, or `allow_all: true` for every Project | Only the role's own Project ID, or `allow_all: true` |
-| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
-| Service Accounts | `allow_all: true` only | `allow_all: true` only, covering Service Accounts in the Project |
-
-Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
-
-Either `allow_all: true` or `resource_ids` must be set, not both.
-
-For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
-`resource_type` to the value for the resource the action applies to:
-
-- Account-scoped actions use `"accounts"`.
-- Project actions use `"projects"`.
-- Namespace-scoped actions use `"namespaces"`.
-- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
-- Connectivity Rule-scoped actions use `"connectivity-rules"`.
-- Custom Role actions use `"custom-roles"`.
-- Service Account-scoped actions use `"service-accounts"`.
-
 The following example allows read access to specific Namespaces. The action is `cloud.namespace.get`, the resource type
 is `namespaces`, and the list of resource IDs is specified.
 
@@ -278,11 +284,7 @@ For more information about the `Custom Role` and `CustomRoleSpec` definitions, s
 
 ### Create a project-scoped Custom Role
 
-To scope a role to a Project, set `spec.project_id` when you create it. The `project_id` can't be changed afterward. To
-move a role to another Project, delete it and create a new one.
-
-You need `cloud.customrole.create` on the Project, or on the Account. Project Admin includes it for that Project.
-Account Owner includes it on the Account and, through Project Admin, on every Project.
+Send `project_id` in `spec`.
 
 `POST /cloud/custom-roles`
 
@@ -302,8 +304,7 @@ Account Owner includes it on the Account and, through Project Admin, on every Pr
 }
 ```
 
-Here `allow_all: true` means every Namespace in `proj-123`. To limit the role to specific Namespaces, use
-`resource_ids` instead. Each ID must belong to the Project.
+Here `allow_all: true` means every Namespace in `proj-123`.
 
 To list a Project's roles, call `GET /cloud/custom-roles?project_id=proj-123`. Without `project_id`, the call returns
 account-scoped roles only.
@@ -311,8 +312,8 @@ account-scoped roles only.
   </TabItem>
   <TabItem value="terraform" label="Terraform">
 
-`temporalcloud_custom_role` creates an account-scoped Custom Role when `project_id` is omitted. `resource_type` accepts
-`projects`. `account_access_custom_roles` assigns account-scoped Custom Role IDs.
+`temporalcloud_custom_role` creates an account-scoped Custom Role when `project_id` is omitted.
+`account_access_custom_roles` assigns account-scoped Custom Role IDs.
 
 ### Create a project-scoped Custom Role
 
@@ -351,9 +352,8 @@ resource "temporalcloud_user" "dev" {
 }
 ```
 
-`project_id` can't be changed. To move a role to another Project, delete it and create a new one. An update must send
-the same `project_id`. `project_accesses` replaces that Project's predefined role and project-scoped Custom Roles. Send
-the full set. The same `custom_roles` argument is on `temporalcloud_group_access` and `temporalcloud_service_account`.
+`project_accesses` replaces that Project's predefined role and project-scoped Custom Roles. Send the full set. The same
+`custom_roles` argument is on `temporalcloud_group_access` and `temporalcloud_service_account`.
 
 For more detailed examples on how to manage Custom Roles via Terraform, see the
 [Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role)
@@ -361,7 +361,8 @@ for usage guidance.
 
   </TabItem>
   <TabItem value="cloud-cli" label="Cloud CLI">
-The a Custom Role is defined by a JSON spec, as follows:
+
+A Custom Role is defined by a JSON spec, as follows:
 
 ```
 {
@@ -384,54 +385,13 @@ and grants the ability to get all Namespaces.
 
 Save the spec to a file (such as `role.json`) so it can be passed via `@file`.
 
-The following constraints apply to the request:
-
-- **Name constraints:**
-  - A name is required, with a maximum of 64 characters
-  - The following characters are allowed: letters (a-z, A-Z), numbers (0-9), hyphens (-), underscores (\_)
-  - Names are not unique per account, meaning two different roles can share the same name
-- **Description constraints:**
-  - A description is optional, with a maximum of 256 characters
-- **Permissions constraints:**
-  - At least one permission is required
-  - A Custom Role can contain up to 20 permissions. See [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits). 25 is the default number of account-scoped roles per Account, not the permissions limit.
-
-**Permission Structure**
-
-Each permission has two parts: actions and resources.
-
-- **Resource Types & Scoping Behavior**
-
-| Resource | Account-scoped role | Project-scoped role |
-| --- | --- | --- |
-| Account | Allowed | Not allowed |
-| Projects | Specific Project IDs, or `allow_all: true` for every Project | Only the role's own Project ID, or `allow_all: true` |
-| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
-| Service Accounts | `allow_all: true` only | `allow_all: true` only, covering Service Accounts in the Project |
-
-Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
-
-Either `allow_all: true` or `resource_ids` must be set, not both.
-
-For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
-`resource_type` to the value for the resource the action applies to:
-
-- Account-scoped actions use `"accounts"`.
-- Project actions use `"projects"`.
-- Namespace-scoped actions use `"namespaces"`.
-- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
-- Connectivity Rule-scoped actions use `"connectivity-rules"`.
-- Custom Role actions use `"custom-roles"`.
-- Service Account-scoped actions use `"service-accounts"`.
-
 To create a custom role:
 
 ```
 temporal cloud custom-role create --spec @role.json
 ```
 
-The spec file is the spec itself. Do not wrap it in `spec`. Omit `project_id` for an account-scoped role.
+The spec file is the spec itself. Do not wrap it in `spec`.
 
 ### Create a project-scoped Custom Role
 
@@ -457,7 +417,6 @@ temporal cloud custom-role update --role-id <role-id> --spec @role.json
 temporal cloud custom-role list --project-id proj-123
 ```
 
-An update must keep the same `project_id`. Omitting it is treated as an attempt to clear the field and is rejected.
 `temporal cloud custom-role list` without `--project-id` lists account-scoped roles only.
 
   </TabItem>
