@@ -32,8 +32,8 @@ answers `404`, and a known path called with any method but `POST` answers `405`.
 ## Configure the HTTP listener
 
 The codec server runs on the proxy's HTTP listener, on its own port separate from the gateway. Configure the listener
-under the top-level `http` block and the codec server under `http.codecServer`. Nothing binds unless a route group,
-the codec server or the [profiling routes](#profile-the-proxy), is enabled.
+under the top-level `http` block and the codec server under `http.codecServer`. Nothing binds unless a route group (the codec
+server or the [profiling routes](#profile-the-proxy)) is enabled.
 
 This configuration, from the proxy's
 [codec server example](https://github.com/temporalio/temporal-proxy/tree/main/examples/codecserver), serves the codec
@@ -132,7 +132,7 @@ temporal workflow show --namespace orders.acct --workflow-id wf-1 \
 
 Add `--codec-auth "Bearer $TOKEN"` when the codec server requires a token. A client that sends neither the header nor
 the path segment can add the header itself, for example with `--codec-header X-Namespace=orders.acct`. The proxy's
-documentation records this behavior against Temporal CLI 1.9.1.
+maintainers verified this behavior with Temporal CLI 1.9.1.
 
 Under `strict`, a request that names no Namespace answers `400`, and `/decode` refuses a payload labeled for a
 different Namespace with the same `400`. That includes the results of Nexus Operations handled in another Namespace,
