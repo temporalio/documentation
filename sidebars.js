@@ -905,6 +905,7 @@ const developRubyCategory = {
             items: [
               'develop/ruby/best-practices/data-handling/data-conversion',
               'develop/ruby/best-practices/data-handling/data-encryption',
+              'develop/ruby/best-practices/data-handling/external-storage',
             ],
           },
         ],
@@ -1572,6 +1573,7 @@ module.exports = {
           },
           items: [
             'production-deployment/self-hosted-guide/deployment',
+            'production-deployment/self-hosted-guide/small-deployment',
             'production-deployment/self-hosted-guide/embedded-server',
             'production-deployment/self-hosted-guide/checklist',
             'production-deployment/self-hosted-guide/defaults',
@@ -1694,6 +1696,7 @@ module.exports = {
           items: [
             'production-deployment/temporal-proxy/configure',
             'production-deployment/temporal-proxy/encrypt-payloads',
+            'production-deployment/temporal-proxy/compress-payloads',
             'production-deployment/temporal-proxy/codec-server',
             'production-deployment/temporal-proxy/deploy-kubernetes',
             'production-deployment/temporal-proxy/sizing-and-performance',
