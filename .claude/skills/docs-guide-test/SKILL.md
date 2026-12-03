@@ -1,6 +1,6 @@
 ---
 name: docs-guide-test
-description: Run a Temporal guide (a docs.temporal.io/guides tutorial under docs/guides/) end to end against a local Temporal dev server, to verify its code still works. Reconstructs the runnable project from the guide's inline code blocks, stands up `temporal server start-dev`, runs the worker and driver, and asserts the outcome the guide claims. Use for requests like "test the loyalty-points guide", "does the entity-pattern tutorial still run", "verify the guides build and run", "check that this guide's code works end to end", or when an SDK or CLI release might have broken a tutorial and you need to run it to find out. Each guide is described by a manifest in manifests/; add a manifest to cover a new guide.
+description: Run a Temporal guide (a docs.temporal.io/guides tutorial under docs/guides/) end to end against a local Temporal dev server, to verify its code still works. Reconstructs the runnable project from the guide's inline code blocks, stands up `temporal server start-dev`, runs the worker and driver, and asserts the outcome the guide claims. Also checks each sentence about what the code does against the code (the claims check), so a false statement like a wrong retry count fails the run. Use for requests like "test the loyalty-points guide", "does the entity-pattern tutorial still run", "verify the guides build and run", "check that this guide's code works end to end", "does the code do what the guide says", or when an SDK or CLI release might have broken a tutorial and you need to run it to find out. Each guide is described by a manifest in manifests/; add a manifest to cover a new guide.
 argument-hint: "<guide name, path, or manifest>"
 ---
 
@@ -87,8 +87,17 @@ The script, in order:
 6. **Checks the assertions.** Each string the manifest expects in the output is checked against what the driver
    printed. All present means pass.
 7. **Tears everything down** and prints a report. On failure it dumps the driver output and the tails of the worker and
-   server logs so you can see what broke. Exit code is 0 on pass, 1 on any failure (a static finding only counts when
-   `checks.fail_on_findings` is set).
+   server logs so you can see what broke.
+8. **Checks the guide's claims.** If the guide has a claims ledger (`manifests/claims/<guide-id>.json`), each sentence
+   it lists about what the code does is checked: against the driver's output (`runtime`), against a recorded
+   code-reading verdict that goes stale when the code changes (`code`), or recorded as `unverifiable`. The CLAIMS
+   section ends with counts (true, false, can't verify, stale, not run). See [Claims check](#claims-check).
+
+The last line is the overall `RESULT`. Exit code is 0 on pass, 1 on any failure: a failed run or assertion, or a false
+claim. A static finding only counts when `checks.fail_on_findings` is set; stale and unverifiable claims are advisory.
+
+A `skip` manifest skips steps 4 through 7 only. The harness still extracts the code, runs the static checks, and checks
+the `code` and `unverifiable` claims, so a guide that can't run locally still gets its defects reported.
 
 Pass `--keep` to leave the scratch directory and servers up for inspection, and `--verbose` to stream the logs.
 
@@ -101,6 +110,30 @@ Pass `--keep` to leave the scratch directory and servers up for inspection, and 
    that prove the important behavior ran (not just "it didn't crash"). Those become the assertions.
 3. Write `manifests/<guide-id>.json` following [references/authoring-manifests.md](references/authoring-manifests.md).
 4. Run it, and iterate on the assertions until a genuine pass is a genuine pass.
+5. Write a claims ledger for the guide (see [Claims check](#claims-check)), including for a `skip` guide.
+
+## Claims check
+
+The claims check answers, for each sentence about what the guide's code does: does the code do that, yes or no? A false
+claim fails the run, because it misleads the reader as much as broken code. It covers claims about this guide's code
+and output only; general Temporal behavior belongs to `docs-fact-sweep`, and how well the text explains the code belongs
+to `docs-guide-develop`.
+
+Finding claims takes reading the guide, so you write the ledger; the harness re-checks it on every run. To add or
+refresh a ledger:
+
+1. Read the guide and list each claim about what its code does or prints: counts, timing, ordering, output, state, and
+   failure behavior.
+2. For each one, choose how to check it. Use `runtime` when the run can print a line that proves it, adding the line to
+   a harness-owned checker (`driver_files`) if the guide's driver doesn't print it. Use `code` when it's about structure
+   or arithmetic, and record the verdict and the reason. Use `unverifiable` when the code isn't in the guide or the
+   claim needs live services.
+3. Write `manifests/claims/<guide-id>.json`, leaving out `code_hash`. Run the guide: each new `code` claim reports stale
+   with its current hash. Copy the hashes in and run again.
+4. When a later run reports a claim stale, re-read it: update the quote, re-judge the verdict and copy in the new hash,
+   or delete the claim if the guide no longer makes it.
+
+The format, method choice, and staleness rules are in [references/authoring-claims.md](references/authoring-claims.md).
 
 ## When a test fails
 
