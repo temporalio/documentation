@@ -34,6 +34,13 @@ async function run() {
       return s.status === 'PENDING_FIX' ? s : undefined;
     });
     console.log(`${id} paused status=${state.status} failedActivity=${state.failedActivity}`);
+    if (id === 'LOAN-009') {
+      // Claim: the getState Query for LOAN-009 returns the state the guide shows.
+      console.log(
+        `LOAN-009 state completed=${state.completedActivities.length} fixes=${state.fixHistory.length} ` +
+          `message=${state.failureMessage}`
+      );
+    }
   }
 
   // Claim: a List Filter on the custom Search Attributes finds every
