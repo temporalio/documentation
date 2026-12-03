@@ -26,8 +26,8 @@ Client code.
 
 The proxy uses envelope encryption: a short-lived data encryption key (DEK) encrypts each payload with AES-256-GCM, and a KMS
 key you own wraps the DEK. The wrapped DEK and a reference to the key that wrapped it travel with the payload, so the
-proxy never holds key material; it calls your KMS to wrap and unwrap DEKs. Supported key schemes are `awskms`,
-`azurekeyvault`, and `gcpkms` for cloud KMS, `extension` for a
+proxy never holds your KMS key. It calls your KMS to wrap and unwrap DEKs, and keeps decrypted DEKs in an in-memory
+cache. Supported key schemes are `awskms`, `azurekeyvault`, and `gcpkms` for cloud KMS, `extension` for a
 [key management backend you run yourself](#plug-in-your-own-key-management-backend), and `testing` for local development
 only.
 
@@ -195,7 +195,9 @@ The check looks for a key, not for `encryption.enabled`, so a decrypt-only proxy
 setting is a flag rather than a configuration key so that editing the configuration file alone can't turn it off.
 
 With the Helm chart, set `requireEncryption: true` in your values. The chart then fails to render unless
-`config.encryption.default.uri` is set, and starts the proxy with `PROXY_REQUIRE_ENCRYPTION=true`.
+`config.encryption.default.uri` is set, and starts the proxy with `PROXY_REQUIRE_ENCRYPTION=true`. Also set
+`image.tag` to v1.1.0 or later, because the chart's default proxy version can predate this variable. See
+[Install the proxy](/production-deployment/temporal-proxy#install-the-proxy).
 
 :::note Version note
 
@@ -434,7 +436,7 @@ upstreams:
     namespaces:
       bindingLabelsFrom: cloud # Label payloads with cloud's name for each Namespace.
   - name: cloud
-    hostPort: my-region.tmprl.cloud:7233
+    hostPort: '{{ .RemoteNamespace }}.tmprl.cloud:7233'
     namespaces:
       rules:
         suffix: .acct

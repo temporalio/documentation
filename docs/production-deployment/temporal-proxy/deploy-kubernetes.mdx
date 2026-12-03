@@ -23,6 +23,9 @@ proxy needs: a Deployment, a Service, the ConfigMap that holds your configuratio
 HorizontalPodAutoscaler and PodDisruptionBudget. The `extraObjects` value renders additional manifests as-is, for
 example an ExternalSecret that supplies upstream credentials.
 
+The chart requires Kubernetes 1.30 or later. Set `image.tag` to the proxy release you want, because the chart's default
+can be older than the latest release. See [Install the proxy](/production-deployment/temporal-proxy#install-the-proxy).
+
 ## Supply the configuration
 
 `config` mirrors the proxy's own configuration schema. Whatever you put under it is what lands in the ConfigMap the
@@ -124,8 +127,8 @@ files yourself, don't use `subPath`, because Kubernetes doesn't update `subPath`
 ## Probe the gateway
 
 The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart passes
-`livenessProbe` and `readinessProbe` through to the container as written, and its defaults are HTTP GETs against the
-gateway port, which a gRPC listener does not answer:
+`livenessProbe` and `readinessProbe` through to the container as written. Its defaults are `tcpSocket` probes, which
+only check that the gateway port accepts a connection. Replace them with `grpc` probes to read the health status:
 
 ```yaml
 livenessProbe:
@@ -165,8 +168,14 @@ block for much longer than that, so a rollout normally cuts some of them short: 
 deadline that ended the drain and still exits zero, because the callers re-poll. Treat that warning as ordinary on a
 restart rather than a failed shutdown.
 
-An ordinary drain finishes in about five seconds, well inside the Kubernetes default `terminationGracePeriodSeconds`
-of 30.
+The chart runs a 15-second `preStop` sleep before Kubernetes sends `SIGTERM`, so the proxy keeps serving while the Pod
+is removed from the Service's endpoints. It sets `terminationGracePeriodSeconds` to 60 to cover that sleep plus the
+proxy's 30-second stop sequence. If you change `lifecycle.preStop`, keep the grace period above the sleep plus 30
+seconds.
+
+The chart's default rollout strategy, `maxSurge: 1` and `maxUnavailable: 0` with `minReadySeconds: 15`, never removes
+a serving Pod before its replacement is Ready. Clients hold long-lived connections that don't rebalance, so this keeps
+capacity steady during a rollout.
 
 ## Grant access to your KMS key
 

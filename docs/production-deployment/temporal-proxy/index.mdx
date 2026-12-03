@@ -162,7 +162,9 @@ helm install temporal-proxy temporal-proxy \
   --repo https://go.temporal.io/helm-charts
 ```
 
-Each chart release deploys a proxy version by default. Override it with `--set image.tag=vX.Y.Z`. Supply the proxy
+Each chart release deploys the proxy version in its `appVersion`, which can be older than the latest proxy release.
+Chart 0.3.0 deploys v1.0.1, which lacks the features marked new in v1.1.0 or later. Pin the proxy version with
+`--set image.tag=vX.Y.Z`. Supply the proxy
 configuration under the `config` key of a Helm values file, as described in
 [Deploy to Kubernetes](/production-deployment/temporal-proxy/deploy-kubernetes).
 
