@@ -219,8 +219,7 @@ An append-only log of Events that represents the full state a Workflow Execution
 
 <a id="workflow-history-export"></a>
 
-Export allows Temporal Cloud users to export closed Workflow Executions and closed Standalone Activity Executions to a
-cloud storage sink.
+Temporal Cloud can export closed Workflow Executions and closed Standalone Activity Executions to a cloud storage sink.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
 

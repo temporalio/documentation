@@ -1,7 +1,7 @@
 ---
 id: aws-export-s3
 title: Export to AWS S3
-sidebar_label: AWS Export to S3
+sidebar_label: AWS export to S3
 description: Export closed Workflow and Standalone Activity Executions from a Temporal Cloud Namespace to an AWS S3 bucket.
 slug: /cloud/export/aws-export-s3
 toc_max_heading_level: 4
@@ -18,43 +18,43 @@ import { ReleaseNoteHeader } from '@site/src/components';
 
 ## Prerequisites
 
-Before configuring the Export Sink, ensure you have the following:
+Before configuring the export sink, ensure you have the following:
 
 - An AWS S3 bucket.
    - The S3 bucket must reside in the same region as your Namespace.
 - (Optional) An IAM role that has write permission to the above S3 bucket.
-   - You can follow the automation in the UI to create the IAM role. Please pre-create the role if setting up Export via Terraform or the CLI.
+   - You can follow the automation in the UI to create the IAM role. Please pre-create the role if you set up the export sink with Terraform or the CLI.
 - (Optional) A KMS ARN associated with the S3 bucket.
 
-## Configure export {/* #configure-export */}
+## Configure an export sink {/* #configure-export */}
 
 <a id="configure-workflow-history-export"></a>
 
-There are multiple ways to configure export: through the [Temporal Cloud UI](#using-temporal-cloud-ui), the [CLI](#using-the-cli), or [`terraform`](#using-terraform).
+There are multiple ways to configure an export sink: through the [Temporal Cloud UI](#using-temporal-cloud-ui), the [CLI](#using-the-cli), or [`terraform`](#using-terraform).
 
 See [export timing and delivery guarantees](/cloud/export#timing-and-delivery-guarantees).
 
 An export sink exports closed Workflow Executions and closed [Standalone Activity](/standalone-activity) Executions by default.
 To export Workflow Executions only, disable Standalone Activity export on the sink.
-See [Choose which executions to export](/cloud/export#execution-types).
+See [Choose which Executions to export](/cloud/export#execution-types).
 
 <ReleaseNoteHeader type="prerelease">
-  Export for Standalone Activities is in Pre-release.
+  Exporting Standalone Activity Executions is in Pre-release.
   It's on by default for every export sink and isn't billed during Pre-release.
-  Billing starts February 1, 2027 at 0.25 Action per exported Standalone Activity.
-  To export Workflow Executions only, see [Choose which executions to export](/cloud/export#execution-types).
+  Billing starts February 1, 2027 at 0.25 Actions per exported Standalone Activity Execution.
+  To export Workflow Executions only, see [Choose which Executions to export](/cloud/export#execution-types).
 </ReleaseNoteHeader>
 
 ### Using Temporal Cloud UI
 
-You can use the Temporal Cloud UI to configure Export.
+You can use the Temporal Cloud UI to configure an export sink.
 
-The Temporal Cloud UI provides two ways for configuring Export:
+The Temporal Cloud UI provides two ways to configure an export sink:
 
 - [Automated setup](#automated-setup) (recommended): The Cloud UI launches the AWS CloudFormation Console to create a stack with write permission to the S3 bucket.
 - [Manual setup](#manual-setup): The Cloud UI provides a CloudFormation template for users to manually configure a CloudFormation stack.
 
-:::info Why does Temporal Cloud provision multiple internal IAM roles to trust for Export?
+:::info Why does Temporal Cloud provision multiple internal IAM roles to trust for exports?
 
 Temporal Cloud creates multiple intermediary IAM roles for export operations for security purposes. 
 The system randomly selects from these roles when writing to your storage sink, which provides several benefits:
@@ -68,13 +68,13 @@ This approach prioritizes security and availability, ensuring robust export oper
 :::
 
 
-The following steps guide you through setting up Export using the Temporal Cloud UI.
+The following steps guide you through setting up an export sink using the Temporal Cloud UI.
 
 ![](/img/cloud/gcp/export-sink-ui.png)
 
 :::tip
 
-Don't forget to click **Save** at the end of your setup to confirm your export.
+Don't forget to click **Save** at the end of your setup to create the export sink.
 
 :::
 
@@ -87,15 +87,15 @@ Make sure to verify the export setup before you save the configuration.
 2. Select **Configure** from the **Export** card.
 3. Provide the following information to configure the export sink and then select **Create and launch stack**:
    - Name: A name for the export sink.
-   - AWS S3 Bucket Name: The name of the configured AWS S3 bucket to send closed executions to.
+   - AWS S3 Bucket Name: The name of the configured AWS S3 bucket to send closed Executions to.
    - AWS Account ID: The AWS account ID.
    - Role Name: The name of the AWS IAM role to use for the CloudFormation stack that has write permission to the S3 bucket.
    - KMS ARN: (optional) The ARN of the AWS KMS key to use for encryption of the exported data.
-   - Standalone Activity export: On by default. Turn it off to export Workflow Executions only.
+   - Select Executions to export: **Standalone Activities** is selected by default. Clear it to export Workflow Executions only.
 4. You will be taken to the CloudFormation Console to create the stack with pre-populated information.
    - Review the information and then select **Create stack**.
 
-To change Standalone Activity export on an existing sink, edit the sink from the **Export** card and turn Standalone Activity export on or off.
+To change Standalone Activity export on an existing sink, edit the sink from the **Export** card and select or clear **Standalone Activities**.
 Workflow export continues either way.
 
 #### Manual setup
@@ -116,7 +116,7 @@ You can manually configure a CloudFormation stack using the provided template.
 
 Run the `temporal cloud namespace export s3 create` command and provide the following information:
 
-- `--namespace`: The Namespace to configure export for.
+- `--namespace`: The Namespace to configure the export sink for.
 - `--sink-name`: The name of the export sink.
 - `--role-arn`: The ARN of the AWS IAM role to use for the CloudFormation stack that has write permission to the S3 bucket.
 - `--bucket-name`: The name of the AWS S3 bucket.
@@ -162,7 +162,7 @@ To resume, run the same command with `--disable-standalone-activity-export=false
 
 Run the `tcld namespace export s3 create` command and provide the following information:
 
-- `--namespace`: The Namespace to configure export for.
+- `--namespace`: The Namespace to configure the export sink for.
 - `--sink-name`: The name of the export sink.
 - `--role-arn`: The ARN of the AWS IAM role to use for the CloudFormation stack that has write permission to the S3 bucket.
 - `--s3-bucket-name`: The name of the AWS S3 bucket.

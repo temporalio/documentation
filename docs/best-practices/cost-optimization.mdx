@@ -254,16 +254,16 @@ Adjust based on operational and compliance requirements.
 
 See [Namespace retention documentation](/temporal-service/temporal-server#retention-period) for configuration details.
 
-#### Export {/* #export */}
+#### Export closed Executions {/* #export */}
 
 <a id="workflow-export"></a>
 
-Temporal Cloud supports exporting closed executions to external storage for compliance while maintaining shorter retention periods.
+Temporal Cloud supports exporting closed Executions to external storage for compliance while maintaining shorter retention periods.
 Each exported Workflow Execution costs one Action.
-Export sinks also export closed Standalone Activity Executions by default, at 0.25 Action each, billed starting February 1, 2027.
-To export Workflow Executions only, see [Choose which executions to export](/cloud/export#execution-types).
+Export sinks also export closed Standalone Activity Executions by default, at 0.25 Actions each, billed starting February 1, 2027.
+To export Workflow Executions only, see [Choose which Executions to export](/cloud/export#execution-types).
 
-See the [Export documentation](/cloud/export) for more details.
+See [Export closed Executions](/cloud/export) for more details.
 Alternatively, if you are looking to do analysis on closed Workflow Executions, [review this blog post to learn how to gain insights from exported Event Histories](https://temporal.io/blog/get-insights-from-workflow-histories-export-on-temporal-cloud).
 
 ## Validation
