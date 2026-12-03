@@ -21,6 +21,7 @@ repository.
 | 404 suggested pages          | [NOT-FOUND-SUGGESTIONS.md](./readme/NOT-FOUND-SUGGESTIONS.md)        |
 | WebMCP tools for in-browser agents | [WEBMCP.md](./readme/WEBMCP.md)                              |
 | Amplitude events and click tracking | [ANALYTICS.md](./readme/ANALYTICS.md)                        |
+| Guide review pipeline skills | [GUIDE-PIPELINE.md](./readme/GUIDE-PIPELINE.md)              |
 
 ## Repository overview
 
