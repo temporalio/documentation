@@ -48,7 +48,7 @@ function resolvePagePath(input, currentPath) {
       return { error: `"${raw}" isn't a valid URL.` };
     }
     if (url.hostname !== DOCS_HOST) {
-      return { error: `Only ${DOCS_HOST} pages are available. Pass a path such as /workflows.` };
+      return { error: `Only ${DOCS_HOST} pages are available, by path (such as /workflows) or URL.` };
     }
     pathname = url.pathname;
   } else {
@@ -118,6 +118,94 @@ function describeSdkSelection(result, sdk) {
   return parts.join(' ');
 }
 
+// Finds a page in the sidebar index that plugins/sidebar-index writes to /sidebar-index.json.
+// Returns null when the page isn't in any sidebar. Otherwise returns:
+// - section: the category the page belongs to, or the category the page is the overview of.
+//   null when the page sits at the top level of a sidebar.
+// - items: the pages and subsections in that section (the sidebar's top level when section is null).
+// - breadcrumb: the categories from the top of the sidebar down to the section.
+// - isOverview: true when the page is the section's own overview page.
+// - previous, next: the neighboring pages in sidebar order, or null.
+function findSectionPages(index, pagePath) {
+  for (const items of Object.values(index?.sidebars || {})) {
+    const found = findNode(items, pagePath, []);
+    if (!found) continue;
+    const { node, ancestors } = found;
+    const isOverview = node.type === 'section';
+    const section = isOverview ? node : ancestors[ancestors.length - 1] || null;
+    const breadcrumb = isOverview ? [...ancestors, node] : ancestors;
+    const ordered = flattenPaths(items);
+    const position = ordered.findIndex((entry) => entry.path === pagePath);
+    return {
+      section,
+      items: section ? section.items : items,
+      breadcrumb,
+      isOverview,
+      previous: position > 0 ? ordered[position - 1] : null,
+      next: position >= 0 && position < ordered.length - 1 ? ordered[position + 1] : null,
+    };
+  }
+  return null;
+}
+
+function findNode(items, pagePath, ancestors) {
+  for (const node of items) {
+    if (node.path === pagePath) return { node, ancestors };
+    if (node.type === 'section') {
+      const found = findNode(node.items, pagePath, [...ancestors, node]);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// Every page in sidebar order, including section overview pages, as { title, path }.
+function flattenPaths(items, out = []) {
+  for (const node of items) {
+    if (node.path) out.push({ title: node.title, path: node.path });
+    if (node.type === 'section') flattenPaths(node.items, out);
+  }
+  return out;
+}
+
+function countPages(items) {
+  return items.reduce((n, node) => n + (node.type === 'section' ? (node.path ? 1 : 0) + countPages(node.items) : 1), 0);
+}
+
+// Renders findSectionPages' result as Markdown with absolute links on `origin`.
+function formatSectionPages(result, pagePath, origin) {
+  const link = (node) => `[${node.title}](${origin}${node.path})`;
+  const describe = (node) => (node.description ? `: ${node.description}` : '');
+  const lines = [];
+  const title = result.section ? result.section.title : 'Top-level pages';
+  lines.push(`# ${title}`, '');
+  if (result.breadcrumb.length > 1) {
+    lines.push(`Location: ${result.breadcrumb.map((node) => node.title).join(' > ')}`, '');
+  }
+  if (result.section?.description) lines.push(result.section.description, '');
+  if (result.section?.path) {
+    const marker = result.isOverview ? ' (this page)' : '';
+    lines.push(`Section overview: ${link(result.section)}${marker}`, '');
+  }
+  lines.push('Pages in this section, in sidebar order:', '');
+  for (const node of result.items) {
+    if (node.type === 'link') {
+      lines.push(`- [${node.title}](${node.url}) (external link)`);
+    } else if (node.type === 'section') {
+      const count = countPages(node.items) + (node.path ? 1 : 0);
+      const name = node.path ? link(node) : node.title;
+      lines.push(`- Subsection ${name}, ${count} page${count === 1 ? '' : 's'}${describe(node)}`);
+    } else {
+      const marker = node.path === pagePath ? ' (this page)' : '';
+      lines.push(`- ${link(node)}${marker}${describe(node)}`);
+    }
+  }
+  if (result.previous || result.next) lines.push('');
+  if (result.previous) lines.push(`Previous page: ${link(result.previous)}`);
+  if (result.next) lines.push(`Next page: ${link(result.next)}`);
+  return lines.join('\n');
+}
+
 module.exports = {
   WEBMCP_SRC,
   textResult,
@@ -126,4 +214,6 @@ module.exports = {
   buildFeedbackBody,
   selectSdkTabs,
   describeSdkSelection,
+  findSectionPages,
+  formatSectionPages,
 };
