@@ -128,8 +128,8 @@ supported by Custom Roles, see
 [the Custom Role Permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
 
 You can also grant permissions on the `projects` resource type. These actions apply to Project-level operations such as
-creating a Namespace in a Project. Granting an action on `projects` does not grant it on the Project's Namespaces.
-Namespace actions still need the `namespaces` resource type.
+creating or listing Namespaces in a Project. Granting an action on `projects` does not grant it on the Project's
+Namespaces. Actions on a Namespace, such as `cloud.namespace.get`, still need the `namespaces` resource type.
 
 ## Create Custom Roles
 
@@ -296,7 +296,11 @@ Send `project_id` in `spec`.
     "project_id": "proj-123",
     "permissions": [
       {
-        "actions": ["cloud.namespace.list", "cloud.namespace.get"],
+        "actions": ["cloud.namespace.list"],
+        "resources": { "resource_type": "projects", "allow_all": true }
+      },
+      {
+        "actions": ["cloud.namespace.get"],
         "resources": { "resource_type": "namespaces", "allow_all": true }
       }
     ]
@@ -304,7 +308,8 @@ Send `project_id` in `spec`.
 }
 ```
 
-Here `allow_all: true` means every Namespace in `proj-123`.
+`cloud.namespace.list` is granted on `projects`. On this role, `allow_all: true` means the role's own Project.
+`cloud.namespace.get` is granted on `namespaces`. Here `allow_all: true` means every Namespace in `proj-123`.
 
 To list a Project's roles, call `GET /cloud/custom-roles?project_id=proj-123`. Without `project_id`, the call returns
 account-scoped roles only.
@@ -326,7 +331,15 @@ resource "temporalcloud_custom_role" "namespace_reader" {
 
   permissions = [
     {
-      actions = ["cloud.namespace.list", "cloud.namespace.get"]
+      actions = ["cloud.namespace.list"]
+      resources = {
+        resource_type = "projects"
+        resource_ids  = []
+        allow_all     = true
+      }
+    },
+    {
+      actions = ["cloud.namespace.get"]
       resources = {
         resource_type = "namespaces"
         resource_ids  = []
@@ -386,7 +399,11 @@ Put `project_id` in the same `--spec` file. It is a field in the spec, not a sep
   "project_id": "proj-123",
   "permissions": [
     {
-      "actions": ["cloud.namespace.list", "cloud.namespace.get"],
+      "actions": ["cloud.namespace.list"],
+      "resources": { "resource_type": "projects", "allow_all": true }
+    },
+    {
+      "actions": ["cloud.namespace.get"],
       "resources": { "resource_type": "namespaces", "allow_all": true }
     }
   ]
