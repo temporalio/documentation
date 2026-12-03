@@ -77,5 +77,5 @@ Temporal Support calls this disabling user lifecycle management.
 After the change, only SCIM can add and remove users.
 Requests to invite or remove users from the Temporal Cloud UI, `tcld`, or Terraform fail.
 
-This setting doesn't restrict role assignment.
+This setting doesn't include service accounts, and it doesn't restrict role assignment. 
 You can still change a user's or group's Account Role in the Temporal Cloud UI, and [assign roles to SCIM groups](/cloud/manage-access/user-groups#scim-groups) with the `temporal cloud` CLI or `tcld`.
