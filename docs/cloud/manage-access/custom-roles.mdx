@@ -57,13 +57,13 @@ Use Custom Roles when you need more granular access control than the
 
 When defining a Custom Role, you select the permission actions to include and the resources each action applies to.
 A user still needs a predefined Account role (such as Developer or Read-Only). A Project-scoped Service Account has no
-Account role. It holds a single predefined Project role instead. The Custom Role is applied alongside the predefined
-role, and the effective access is the union of both. Custom Roles cannot narrow or remove permissions granted by the
-predefined role.
+Account role. It holds a single predefined Project role instead. Custom Roles add permissions. They cannot narrow or
+remove permissions granted by a predefined Account, Project, or Namespace role.
 
-A principal's effective access in a Project is the union of their Account role, their Project role (if any), each
-project-scoped Custom Role assigned on that Project, and each account-scoped Custom Role assigned to them. A principal
-can hold project-scoped Custom Roles without a predefined Project role, and then receives only what those roles grant.
+A principal's effective access is the union of their Account role, their Project role (if any), their Namespace roles,
+each account-scoped Custom Role assigned to them, and each project-scoped Custom Role assigned on that Project. A
+principal can hold project-scoped Custom Roles without a predefined Project role, and then receives only what those
+roles grant.
 
 For example, you might want users with the Account Developer role to view all Namespaces for troubleshooting, without
 allowing them to modify Namespace configuration. To do this, create a Custom Role named `NamespaceGlobalReadOnly` that
