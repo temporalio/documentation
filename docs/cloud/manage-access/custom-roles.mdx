@@ -74,6 +74,8 @@ grants:
 
 ## Delegating Custom Roles
 
+### Delegate account-scoped Custom Roles
+
 Custom role administration defaults to the Account Owner, but can be delegated. Account Owners are the primary
 principals that can create, list, update, delete, or assign a Custom Role.
 
@@ -102,6 +104,8 @@ as [update a user's access](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/u
 Developer and Read-only predefined roles do not include those permissions.
 Global Admin can perform full Custom Role delegation after receiving `cloud.customrole.assign` because it has the
 required principal-update permissions by default.
+
+### Delegate project-scoped Custom Roles
 
 Project Admin can create, get, list, update, and delete Custom Roles in that Project. Those actions target the Project,
 or the Custom Role, which is a child of the Project. Account Owner and Account Admin inherit Project Admin, so they can
