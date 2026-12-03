@@ -131,11 +131,6 @@ You can also grant permissions on the `projects` resource type. These actions ap
 creating a Namespace in a Project. Granting an action on `projects` does not grant it on the Project's Namespaces.
 Namespace actions still need the `namespaces` resource type.
 
-Custom Roles can't grant `cloud.project.*` actions, such as updating or deleting a Project or managing Project
-membership. These stay with the predefined Project Admin role. The same is true of `cloud.serviceaccount.create`,
-`cloud.project.setServiceAccountAccess`, and `cloud.project.getServiceAccountProjectAssignments` on resource type
-`projects`.
-
 ## Create Custom Roles
 
 <Tabs groupId="create-custom-roles">
