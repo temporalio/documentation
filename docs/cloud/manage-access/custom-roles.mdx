@@ -15,7 +15,9 @@ import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import { ReleaseNoteHeader } from '@site/src/components';
 
-<ReleaseNoteHeader type="prerelease" />
+<ReleaseNoteHeader type="publicPreview">
+  APIs and functionality may evolve during Public Preview.
+</ReleaseNoteHeader>
 
 With Custom Roles, you can define granular permissions in Temporal Cloud, giving your team precise control over who can
 perform specific actions within your account.
@@ -31,7 +33,8 @@ Accounts.
 A Custom Role is either account-scoped or project-scoped. An account-scoped role applies across the Account. A
 project-scoped role is bound to one Project and grants permissions only on that Project and the resources in it. You
 choose the scope when you create the role, and it can't be changed later. Project-scoped roles require Cloud Ops API
-v0.27.0 or later. Projects and Custom Roles must both be enabled on the Account.
+v0.27.0 or later. To use project-scoped Custom Roles, [Projects](/cloud/projects) and Custom Roles must both be enabled
+on the Account. [Contact Support](/evaluate/cloud/support#support-ticket) to enable them.
 
 ## Why use Custom Roles?
 
@@ -149,8 +152,8 @@ available for Custom Roles:
 
 - Account: Permissions scoped to the current account, listed by type.
 - Project: Permissions scoped to selected Projects. This creates an account-scoped Custom Role that names those Projects.
-  To create a role bound to one Project, open that Project, select **Identities**, then the **Custom Roles** tab, and
-  click **Create Custom Role**. The role level is that Project.
+  To create a role bound to one Project, select the Project, then select **Identities** in the sidebar, then **Custom
+  Roles**.
 - Namespace: Permissions scoped to the selected Namespace, listed by type. You can only assign permissions to Namespaces
   to which you have access.
 - Nexus Endpoint: Permissions scoped to the selected Nexus Endpoint, listed by type. You must have at least one Nexus
@@ -275,10 +278,46 @@ For more information about the `Custom Role` and `CustomRoleSpec` definitions, s
   </TabItem>
   <TabItem value="terraform" label="Terraform">
 
-`temporalcloud_custom_role` creates an account-scoped Custom Role. `resource_type` accepts `projects`. The current
-provider has no `project_id` argument, so it cannot create a project-scoped role. `account_access_custom_roles` assigns
-account-scoped Custom Role IDs. `project_accesses` sets the predefined Project role and has no argument for Custom Role
-IDs.
+`temporalcloud_custom_role` creates an account-scoped Custom Role when `project_id` is omitted. Set `project_id` to
+create a project-scoped role. `resource_type` accepts `projects`. `account_access_custom_roles` assigns account-scoped
+Custom Role IDs. `project_accesses` sets the predefined Project role and, with `custom_roles`, the project-scoped
+Custom Role IDs for that Project.
+
+```hcl
+resource "temporalcloud_custom_role" "namespace_reader" {
+  name        = "project-namespace-reader"
+  description = "Read Namespaces in this Project"
+  project_id  = temporalcloud_project.payments.id
+
+  permissions = [
+    {
+      actions = ["cloud.namespace.list", "cloud.namespace.get"]
+      resources = {
+        resource_type = "namespaces"
+        resource_ids  = []
+        allow_all     = true
+      }
+    }
+  ]
+}
+
+resource "temporalcloud_user" "dev" {
+  email          = "dev@example.com"
+  account_access = "developer"
+
+  project_accesses = [
+    {
+      project_id   = temporalcloud_project.payments.id
+      role         = "read"
+      custom_roles = [temporalcloud_custom_role.namespace_reader.id]
+    }
+  ]
+}
+```
+
+`project_id` can't be changed. To move a role to another Project, delete it and create a new one. An update must send
+the same `project_id`. `project_accesses` replaces that Project's predefined role and project-scoped Custom Roles. Send
+the full set. The same `custom_roles` argument is on `temporalcloud_group_access` and `temporalcloud_service_account`.
 
 For more detailed examples on how to manage Custom Roles via Terraform, see the
 [Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role)
@@ -356,21 +395,41 @@ To create a custom role:
 temporal cloud custom-role create --spec @role.json
 ```
 
-The spec file is the spec itself. Do not wrap it in `spec`. The current `temporal` CLI is built with cloud-sdk v0.23.0.
-That SDK has no `project_id` field, and the CLI drops unknown JSON fields. A `project_id` key in this file is ignored,
-and the command creates an account-scoped role. Use `POST /cloud/custom-roles` until a CLI release is built with
-cloud-sdk v0.24.0 or later. v0.24.0 is the first published SDK that includes `project_id`.
+The spec file is the spec itself. Do not wrap it in `spec`. Put `project_id` in this file to create a project-scoped
+role. It is a field in the spec, not a separate flag. Omit it for an account-scoped role.
 
-`temporal cloud custom-role list` has no `--project-id` flag. It lists account-scoped roles only.
+```json
+{
+  "name": "project-namespace-reader",
+  "description": "Read Namespaces in this Project",
+  "project_id": "proj-123",
+  "permissions": [
+    {
+      "actions": ["cloud.namespace.list", "cloud.namespace.get"],
+      "resources": { "resource_type": "namespaces", "allow_all": true }
+    }
+  ]
+}
+```
+
+```bash
+temporal cloud custom-role create --spec @role.json
+temporal cloud custom-role update --role-id <role-id> --spec @role.json
+temporal cloud custom-role list --project-id proj-123
+```
+
+An update must keep the same `project_id`. Omitting it is treated as an attempt to clear the field and is rejected.
+`temporal cloud custom-role list` without `--project-id` lists account-scoped roles only.
 
   </TabItem>
 </Tabs>
 
 ### Create a project-scoped Custom Role
 
-To scope a role to a Project, set `spec.project_id` when you create it. The Cloud UI and the Cloud Ops API can do this
-today. The `project_id` can't be changed afterward. To move a role to another Project, delete it and create a new one.
-Both Projects and Custom Roles must be enabled on your Account.
+To scope a role to a Project, set `spec.project_id` when you create it. You can do this in the Cloud UI, the Cloud Ops
+API, the Temporal CLI, or Terraform. The `project_id` can't be changed afterward. To move a role to another Project,
+delete it and create a new one. [Projects](/cloud/projects) and Custom Roles must both be enabled on your Account.
+[Contact Support](/evaluate/cloud/support#support-ticket) to enable them.
 
 You need `cloud.customrole.create` on the Project, or on the Account. Project Admin includes it for that Project.
 Account Owner includes it on the Account and, through Project Admin, on every Project.
@@ -399,34 +458,14 @@ Here `allow_all: true` means every Namespace in `proj-123`. To limit the role to
 To list a Project's roles, call `GET /cloud/custom-roles?project_id=proj-123`. Without `project_id`, the call returns
 account-scoped roles only.
 
-In the Cloud UI, open the Project, select **Identities**, then the **Custom Roles** tab, and click **Create Custom
-Role**. That list shows roles bound to the Project. The account **Identities** page lists account-scoped Custom Roles.
+In the Cloud UI, select the Project, then select **Identities** in the sidebar, then **Custom Roles**. That list shows
+roles bound to the Project. Click **Create Custom Role**. The account **Identities** page lists account-scoped Custom
+Roles.
 
-After a CLI release built with cloud-sdk v0.24.0 or later, put `project_id` in the same `--spec` file. It is a field in
-the spec, not a separate flag.
+In the Temporal CLI, put `project_id` in the same `--spec` file shown in the CLI tab. List that Project's roles with
+`temporal cloud custom-role list --project-id proj-123`.
 
-```json
-{
-  "name": "project-namespace-reader",
-  "description": "Read Namespaces in this Project",
-  "project_id": "proj-123",
-  "permissions": [
-    {
-      "actions": ["cloud.namespace.list", "cloud.namespace.get"],
-      "resources": { "resource_type": "namespaces", "allow_all": true }
-    }
-  ]
-}
-```
-
-```bash
-temporal cloud custom-role create --spec @role.json
-temporal cloud custom-role update --role-id <role-id> --spec @role.json
-```
-
-An update must keep the same `project_id`. Omitting it is treated as an attempt to clear the field and is rejected.
-`temporal cloud custom-role list` still has no Project filter. List a Project's roles with
-`GET /cloud/custom-roles?project_id=proj-123`.
+In Terraform, set `project_id` on `temporalcloud_custom_role`, as in the Terraform tab.
 
 ## Assigning Custom Roles to users
 
@@ -462,22 +501,34 @@ Account Owners and Account Admins can't hold project-scoped roles, because they 
 Project-scoped Service Account can hold only roles scoped to its own Project and still needs its single predefined
 Project role. A Namespace-scoped Service Account can't hold any Custom Role.
 
-In the Cloud UI, open the Project and select **Identities**. Set the principal's Project access there, and include the
-project-scoped Custom Roles. A Project role saved without those Custom Roles removes the ones the principal already
-holds in that Project.
+In the Cloud UI, select the Project, then select **Identities** in the sidebar. Set the principal's Project access
+there, and include the project-scoped Custom Roles. A Project role saved without those Custom Roles removes the ones
+the principal already holds in that Project.
 
-The current CLI has no flag that sends `custom_roles` with `set-project-access`. Until a command sends both the Project
-role and the Custom Roles together, `set-project-access` with only a role removes the project-scoped roles the
-principal already holds in that Project, because each call replaces everything. `set-custom-roles` writes
+In the Temporal CLI, `set-project-access` sends the predefined Project role and the project-scoped Custom Roles
+together. Repeat `--custom-role` for each role. The same flags are on `temporal cloud user-group set-project-access`
+and `temporal cloud service-account set-project-access`.
+
+```bash
+temporal cloud user set-project-access \
+  --user-email alice@example.com \
+  --project-id proj-123 \
+  --project-role read \
+  --custom-role role-abc
+```
+
+Omit `--project-role` to grant only the Custom Roles. Omit `--custom-role` to keep the predefined role and remove the
+project-scoped Custom Roles the principal already holds in that Project. `set-custom-roles` writes
 `account_access.custom_roles` and rejects a project-scoped role ID.
 
-The current Terraform provider's `project_accesses` argument takes a Project ID and a predefined role. It has no
-argument for Custom Role IDs.
+In Terraform, set `custom_roles` inside `project_accesses` on `temporalcloud_user`, `temporalcloud_group_access`, or
+`temporalcloud_service_account`. See the Terraform tab under [Create Custom Roles](#create-custom-roles).
 
 ## Modifying a Custom Role
 
 A role's `project_id` can't be changed. An update must send the same `project_id` as the role, and an update that
-changes nothing returns an error.
+changes nothing returns an error. In the Cloud UI, select the Project, then select **Identities** in the sidebar, then
+**Custom Roles**, and edit the role from that list.
 
 <Tabs groupId="modify-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
@@ -526,7 +577,8 @@ used.
 
 ## Delete a Custom Role
 
-Deleting a project-scoped role frees a slot in that Project's limit of 5.
+Deleting a project-scoped role frees a slot in that Project's limit of 5. In the Cloud UI, select the Project, then
+select **Identities** in the sidebar, then **Custom Roles**, and delete the role from that list.
 
 <Tabs groupId="delete-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
