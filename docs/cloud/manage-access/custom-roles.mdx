@@ -18,15 +18,20 @@ import { ReleaseNoteHeader } from '@site/src/components';
 <ReleaseNoteHeader type="prerelease" />
 
 With Custom Roles, you can define granular permissions in Temporal Cloud, giving your team precise control over who can
-perform specific actions within your account. A Custom Role is either account-scoped or project-scoped.
+perform specific actions within your account.
 
 ## What are Custom Roles?
 
-Custom Roles are user-defined collections of permissions that grant access to specific Temporal Cloud resources
-([Account](/cloud/manage-access#temporal-cloud-accounts), [Project](/cloud/projects), [Namespace](/namespaces),
-[Nexus Endpoint](/nexus/endpoints), [Connectivity Rule](/cloud/connectivity#connectivity-rules), or
-[Service Account](/cloud/manage-access/service-accounts)). They allow you to define custom permission sets that are more
-granular than the predefined roles, and assign them to any principal (user, group, Service Account).
+Custom Roles are user-defined permission sets for [Account](/cloud/manage-access#temporal-cloud-accounts),
+[Project](/cloud/projects), [Namespace](/namespaces), [Nexus Endpoint](/nexus/endpoints),
+[Connectivity Rule](/cloud/connectivity#connectivity-rules), Custom Role, or
+[Service Account](/cloud/manage-access/service-accounts) resources. You can assign them to users, groups, and Service
+Accounts.
+
+A Custom Role is either account-scoped or project-scoped. An account-scoped role applies across the Account. A
+project-scoped role is bound to one Project and grants permissions only on that Project and the resources in it. You
+choose the scope when you create the role, and it can't be changed later. Project-scoped roles require Cloud Ops API
+v0.27.0 or later. Projects and Custom Roles must both be enabled on the Account.
 
 ## Why use Custom Roles?
 
@@ -38,92 +43,20 @@ Use Custom Roles when you need more granular access control than the
   administration privileges.
 - **Service account security**: Create narrowly scoped permissions for automation and integrations, reducing risk if
   credentials are compromised.
-- **One Project**: Grant access that follows a single Project, including resources created in that Project later,
-  without a grant on the rest of the Account.
-
-## Account scope and project scope
-
-`spec.project_id` decides the scope. It is optional and immutable. Set it when you create the role.
-`UpdateCustomRole` must send the same value. Clearing it, or pointing it at another Project, returns `InvalidArgument`:
-`project_id is immutable and cannot be changed via UpdateCustomRole`.
-
-`spec.project_id` and `ProjectAccess.custom_roles` require Cloud Ops API v0.27.0. Projects and Custom Roles must both be
-enabled on the Account before a project-scoped role can be created or assigned.
-
-| | Account-scoped (`project_id` unset) | Project-scoped (`project_id` set) |
-| --- | --- | --- |
-| Where it lives | Account | That Project |
-| What it can name | Resources in the Account | That Project, and resources that belong to it |
-| `allow_all: true` | Every resource of that type in the Account | Every resource of that type in that Project. A wildcard stays inside the Project. |
-| Who it can be assigned to | Users, User Groups, and Service Accounts, through `account_access.custom_roles` | The same principals, through that Project's `ProjectAccess.custom_roles` |
-| Limit | Account Custom Role limit (25 by default) | That Project's Custom Role limit (5 by default). These roles do not count against the Account limit. |
-
-A Custom Role adds permissions. Permissions the principal already has from a predefined Account, Project, or Namespace
-role remain in effect.
-
-Custom Roles for the whole Account still work the same way. To create one, do not attach it to a Project. When you list
-Custom Roles without a Project, you see only those account-wide roles. Roles that belong to a Project appear when you
-list Custom Roles for that Project.
-
-`GET /cloud/custom-roles` returns account-scoped roles. `GET /cloud/custom-roles?project_id=proj-123` returns roles
-scoped to that Project.
-
-## Grant Project permissions from an account-scoped role
-
-An account-scoped Custom Role can grant permissions on resource type `projects`. Name one or more Project IDs, or set
-`allow_all: true` for every Project in the Account. `allow_all: true` on `projects` does not include Namespace actions.
-Namespace actions still need resource type `namespaces`.
-
-The public permissions whose resource type includes Project are already listed under Project permissions in the
-[Custom Role permissions reference](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
-
-A Custom Role cannot grant `cloud.project.*`. That includes get, update, delete, create, list, membership
-(`setUserAccess`, `setUserGroupAccess`, `setServiceAccountAccess`), reading assignments, and moving a Namespace or
-Nexus Endpoint. Those stay on the predefined Project Admin role.
-
-These actions are also rejected on resource type `projects`: `cloud.serviceaccount.create`,
-`cloud.project.setServiceAccountAccess`, and `cloud.project.getServiceAccountProjectAssignments`.
-
-Account-level `cloud.customrole.create` and `cloud.customrole.list` authorize the Account. The same action names on a
-Project authorize that Project. Account Admin can read Custom Roles at Account scope. Creating, updating, and deleting
-account-scoped Custom Roles is Account Owner.
-
-```json
-{
-  "spec": {
-    "name": "project-namespace-creator",
-    "description": "Create Namespaces in selected Projects",
-    "permissions": [
-      {
-        "actions": ["cloud.namespace.create"],
-        "resources": {
-          "resource_type": "projects",
-          "resource_ids": ["proj-123"]
-        }
-      }
-    ]
-  }
-}
-```
-
-`allow_all: true` with empty `resource_ids` means every Project in the Account:
-
-```json
-{
-  "actions": ["cloud.namespace.list"],
-  "resources": {
-    "resource_type": "projects",
-    "allow_all": true
-  }
-}
-```
+- **Project-level administration**: Let a team manage and automate inside a single Project, such as creating
+  Namespaces, without an Account-wide grant.
 
 ## Defining Custom Roles
 
 When defining a Custom Role, you select the permission actions to include and the resources each action applies to.
-Every principal must still have a predefined account role (such as Developer or Read-Only). The Custom Role is applied
-alongside the predefined role, and the effective access is the union of both. Custom Roles cannot narrow or remove
-permissions granted by the predefined role.
+A user still needs a predefined Account role (such as Developer or Read-Only). A Project-scoped Service Account has no
+Account role. It holds a single predefined Project role instead. The Custom Role is applied alongside the predefined
+role, and the effective access is the union of both. Custom Roles cannot narrow or remove permissions granted by the
+predefined role.
+
+A principal's effective access in a Project is the union of their Account role, their Project role (if any), each
+project-scoped Custom Role assigned on that Project, and each account-scoped Custom Role assigned to them. A principal
+can hold project-scoped Custom Roles without a predefined Project role, and then receives only what those roles grant.
 
 For example, you might want users with the Account Developer role to view all Namespaces for troubleshooting, without
 allowing them to modify Namespace configuration. To do this, create a Custom Role named `NamespaceGlobalReadOnly` that
@@ -163,6 +96,24 @@ Developer and Read-only predefined roles do not include those permissions.
 Global Admin can perform full Custom Role delegation after receiving `cloud.customrole.assign` because it has the
 required principal-update permissions by default.
 
+Project Admin can create, get, list, update, and delete Custom Roles in that Project. Those actions target the Project,
+or the Custom Role, which is a child of the Project. Account Owner and Account Admin inherit Project Admin, so they can
+do the same in every Project. Creating, updating, and deleting account-scoped Custom Roles stays with Account Owner.
+Account Admin can get and list account-scoped Custom Roles.
+
+`cloud.customrole.assign` stays with Account Owner. It is not on Project Admin. Project Admin assigns project-scoped
+Custom Roles through the Project access APIs, and those calls do not also require `cloud.customrole.assign`.
+
+To let someone who is not a Project Admin create project-scoped roles, give them a Custom Role that grants
+`cloud.customrole.create` on that Project.
+
+:::warning Use caution when delegating project-scoped Custom Role creation
+
+Someone who can create project-scoped roles and assign them can grant any permission available in that Project to any
+principal in it. Give `cloud.customrole.create` and the Project Admin role only to people you trust with that scope.
+
+:::
+
 ## Available permissions
 
 Most of the operations listed in the Cloud Ops API references
@@ -170,6 +121,15 @@ Most of the operations listed in the Cloud Ops API references
 [GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/)) can be assigned to a Custom Role. For the operations that are
 supported by Custom Roles, see
 [the Custom Role Permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
+
+You can also grant permissions on the `projects` resource type. These actions apply to Project-level operations such as
+creating a Namespace in a Project. Granting an action on `projects` does not grant it on the Project's Namespaces.
+Namespace actions still need the `namespaces` resource type.
+
+Custom Roles can't grant `cloud.project.*` actions, such as updating or deleting a Project or managing Project
+membership. These stay with the predefined Project Admin role. The same is true of `cloud.serviceaccount.create`,
+`cloud.project.setServiceAccountAccess`, and `cloud.project.getServiceAccountProjectAssignments` on resource type
+`projects`.
 
 ## Create Custom Roles
 
@@ -188,9 +148,9 @@ In the Permissions section, you'll assign the appropriate resources and its perm
 available for Custom Roles:
 
 - Account: Permissions scoped to the current account, listed by type.
-- Project: Permissions scoped to selected Projects, listed by type. This creates an account-scoped Custom Role that names
-  those Projects. To create a role that belongs to one Project, open that Project, select **Identities**, then the
-  **Custom Roles** tab.
+- Project: Permissions scoped to selected Projects. This creates an account-scoped Custom Role that names those Projects.
+  To create a role bound to one Project, open that Project, select **Identities**, then the **Custom Roles** tab, and
+  click **Create Custom Role**. The role level is that Project.
 - Namespace: Permissions scoped to the selected Namespace, listed by type. You can only assign permissions to Namespaces
   to which you have access.
 - Nexus Endpoint: Permissions scoped to the selected Nexus Endpoint, listed by type. You must have at least one Nexus
@@ -250,14 +210,12 @@ Each permission has two parts: actions and resources.
 
 - **Resource Types & Scoping Behavior**
 
-| **Resource Type**  | **Scoping Behavior**                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| Account            | Account-level; no specific resource ID needed                                             |
-| Projects           | Specific Project IDs, or `allow_all: true` for every Project in the Account               |
-| Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
-| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
-| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
+| Resource | Account-scoped role | Project-scoped role |
+| --- | --- | --- |
+| Account | Allowed | Not allowed |
+| Projects | Specific Project IDs, or `allow_all: true` for every Project | Only the role's own Project ID, or `allow_all: true` |
+| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
+| Service Accounts | `allow_all: true` only | `allow_all: true` only, covering Service Accounts in the Project |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
@@ -272,10 +230,8 @@ For a list of available actions, see
 - Namespace-scoped actions use `"namespaces"`.
 - Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
 - Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Custom Role actions use `"custom-roles"`.
 - Service Account-scoped actions use `"service-accounts"`.
-
-Omit `project_id` to create an account-scoped role. Set `project_id` to create a
-[project-scoped Custom Role](#create-a-project-scoped-custom-role).
 
 The following example allows read access to specific Namespaces. The action is `cloud.namespace.get`, the resource type
 is `namespaces`, and the list of resource IDs is specified.
@@ -319,12 +275,10 @@ For more information about the `Custom Role` and `CustomRoleSpec` definitions, s
   </TabItem>
   <TabItem value="terraform" label="Terraform">
 
-`temporalcloud_custom_role` creates an account-scoped Custom Role. `resource_type` accepts `projects`. The resource has
-no `project_id` argument, so it cannot create a project-scoped role.
-
-`account_access_custom_roles` on `temporalcloud_user`, `temporalcloud_group_access`, and `temporalcloud_service_account`
-assigns account-scoped Custom Role IDs. `project_accesses` sets the predefined Project role (`admin`, `write`, `read`,
-`list`, `contribute`, or `member`). It has no argument for Custom Role IDs.
+`temporalcloud_custom_role` creates an account-scoped Custom Role. `resource_type` accepts `projects`. The current
+provider has no `project_id` argument, so it cannot create a project-scoped role. `account_access_custom_roles` assigns
+account-scoped Custom Role IDs. `project_accesses` sets the predefined Project role and has no argument for Custom Role
+IDs.
 
 For more detailed examples on how to manage Custom Roles via Terraform, see the
 [Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role)
@@ -365,7 +319,7 @@ The following constraints apply to the request:
   - A description is optional, with a maximum of 256 characters
 - **Permissions constraints:**
   - At least one permission is required
-  - A Custom Role can contain up to 20 permissions. See [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits).
+  - A Custom Role can contain up to 20 permissions. See [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits). 25 is the default number of account-scoped roles per Account, not the permissions limit.
 
 **Permission Structure**
 
@@ -373,14 +327,12 @@ Each permission has two parts: actions and resources.
 
 - **Resource Types & Scoping Behavior**
 
-| **Resource Type**  | **Scoping Behavior**                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| Account            | Account-level; no specific resource ID needed                                             |
-| Projects           | Specific Project IDs, or `allow_all: true` for every Project in the Account               |
-| Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
-| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
-| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
+| Resource | Account-scoped role | Project-scoped role |
+| --- | --- | --- |
+| Account | Allowed | Not allowed |
+| Projects | Specific Project IDs, or `allow_all: true` for every Project | Only the role's own Project ID, or `allow_all: true` |
+| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
+| Service Accounts | `allow_all: true` only | `allow_all: true` only, covering Service Accounts in the Project |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
@@ -395,35 +347,86 @@ For a list of available actions, see
 - Namespace-scoped actions use `"namespaces"`.
 - Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
 - Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Custom Role actions use `"custom-roles"`.
 - Service Account-scoped actions use `"service-accounts"`.
 
-The spec file is the spec itself. Do not wrap it in `spec`. This creates an account-scoped role, including a role whose
-permissions use resource type `projects`.
+To create a custom role:
 
 ```
 temporal cloud custom-role create --spec @role.json
 ```
 
-The current `temporal` CLI is built with cloud-sdk v0.23.0. That SDK's `CustomRoleSpec` has no `project_id` field, and
-the CLI drops unknown JSON fields. A `project_id` key in `--spec` is ignored. The command succeeds and creates an
-account-scoped role. Create a project-scoped role with `POST /cloud/custom-roles` until a CLI release is built with
+The spec file is the spec itself. Do not wrap it in `spec`. The current `temporal` CLI is built with cloud-sdk v0.23.0.
+That SDK has no `project_id` field, and the CLI drops unknown JSON fields. A `project_id` key in this file is ignored,
+and the command creates an account-scoped role. Use `POST /cloud/custom-roles` until a CLI release is built with
 cloud-sdk v0.24.0 or later. v0.24.0 is the first published SDK that includes `project_id`.
 
-`temporal cloud custom-role list` has no `--project-id` flag. It calls `GetCustomRoles` without a Project filter, so it
-lists account-scoped roles only. List a Project's roles with `GET /cloud/custom-roles?project_id=proj-123`.
-
-`temporal cloud user set-custom-roles`, and the user-group and service-account equivalents, write
-`account_access.custom_roles`. Passing the flag replaces the principal's account-level Custom Role list. A
-project-scoped role ID there is rejected. `set-custom-roles` on a namespace-scoped Service Account is rejected. A
-namespace-scoped Service Account cannot hold Custom Roles.
-
-`temporal cloud user set-project-access` sets only the predefined Project role. The same is true for User Groups and
-Service Accounts. The API replaces that Project's Custom Role list, and an omitted `custom_roles` list is empty, so
-these commands remove project Custom Roles the principal already holds in that Project. Change a predefined Project
-role and project Custom Roles together through the Cloud Ops API, and send both fields.
+`temporal cloud custom-role list` has no `--project-id` flag. It lists account-scoped roles only.
 
   </TabItem>
 </Tabs>
+
+### Create a project-scoped Custom Role
+
+To scope a role to a Project, set `spec.project_id` when you create it. The Cloud UI and the Cloud Ops API can do this
+today. The `project_id` can't be changed afterward. To move a role to another Project, delete it and create a new one.
+Both Projects and Custom Roles must be enabled on your Account.
+
+You need `cloud.customrole.create` on the Project, or on the Account. Project Admin includes it for that Project.
+Account Owner includes it on the Account and, through Project Admin, on every Project.
+
+`POST /cloud/custom-roles`
+
+```json
+{
+  "spec": {
+    "name": "project-namespace-reader",
+    "description": "Read Namespaces in this Project",
+    "project_id": "proj-123",
+    "permissions": [
+      {
+        "actions": ["cloud.namespace.list", "cloud.namespace.get"],
+        "resources": { "resource_type": "namespaces", "allow_all": true }
+      }
+    ]
+  }
+}
+```
+
+Here `allow_all: true` means every Namespace in `proj-123`. To limit the role to specific Namespaces, use
+`resource_ids` instead. Each ID must belong to the Project.
+
+To list a Project's roles, call `GET /cloud/custom-roles?project_id=proj-123`. Without `project_id`, the call returns
+account-scoped roles only.
+
+In the Cloud UI, open the Project, select **Identities**, then the **Custom Roles** tab, and click **Create Custom
+Role**. That list shows roles bound to the Project. The account **Identities** page lists account-scoped Custom Roles.
+
+After a CLI release built with cloud-sdk v0.24.0 or later, put `project_id` in the same `--spec` file. It is a field in
+the spec, not a separate flag.
+
+```json
+{
+  "name": "project-namespace-reader",
+  "description": "Read Namespaces in this Project",
+  "project_id": "proj-123",
+  "permissions": [
+    {
+      "actions": ["cloud.namespace.list", "cloud.namespace.get"],
+      "resources": { "resource_type": "namespaces", "allow_all": true }
+    }
+  ]
+}
+```
+
+```bash
+temporal cloud custom-role create --spec @role.json
+temporal cloud custom-role update --role-id <role-id> --spec @role.json
+```
+
+An update must keep the same `project_id`. Omitting it is treated as an attempt to clear the field and is rejected.
+`temporal cloud custom-role list` still has no Project filter. List a Project's roles with
+`GET /cloud/custom-roles?project_id=proj-123`.
 
 ## Assigning Custom Roles to users
 
@@ -431,10 +434,50 @@ Once you have created an account-scoped Custom Role, it is available on the Iden
 group, the same as the pre-defined Temporal permissions. See
 [How to update an account-level role in Temporal Cloud](/cloud/manage-access/users#update-roles) for more information.
 
-Assign a project-scoped Custom Role on that Project. See
-[Assign a project-scoped Custom Role](#assign-a-project-scoped-custom-role).
+### Assign a project-scoped Custom Role
+
+Assign a project-scoped role through the Project access API, using the `custom_roles` field on `ProjectAccess`. You
+need the Project Admin role on that Project. Account Owners and Account Admins have it through inheritance. These calls
+do not also require `cloud.customrole.assign`.
+
+| Principal | Endpoint |
+| --- | --- |
+| User | `POST /cloud/projects/{project_id}/users/{user_id}/access` |
+| User Group | `POST /cloud/projects/{project_id}/user-groups/{group_id}/access` |
+| Service Account | `POST /cloud/projects/{project_id}/service-accounts/{service_account_id}/access` |
+
+```json
+{
+  "access": { "role": "PROJECT_ROLE_READ", "custom_roles": ["role-abc"] },
+  "resource_version": "7"
+}
+```
+
+Each call replaces everything the principal holds in that Project, both the predefined Project role and every
+project-scoped Custom Role. Access in other Projects and account-scoped roles are unchanged. Always send the full set
+you want, because an ID you leave out is removed. Sending `role` without `custom_roles` removes the principal's Custom
+Roles in that Project. Leave `role` out to grant only Custom Roles.
+
+Account Owners and Account Admins can't hold project-scoped roles, because they already cover every Project. A
+Project-scoped Service Account can hold only roles scoped to its own Project and still needs its single predefined
+Project role. A Namespace-scoped Service Account can't hold any Custom Role.
+
+In the Cloud UI, open the Project and select **Identities**. Set the principal's Project access there, and include the
+project-scoped Custom Roles. A Project role saved without those Custom Roles removes the ones the principal already
+holds in that Project.
+
+The current CLI has no flag that sends `custom_roles` with `set-project-access`. Until a command sends both the Project
+role and the Custom Roles together, `set-project-access` with only a role removes the project-scoped roles the
+principal already holds in that Project, because each call replaces everything. `set-custom-roles` writes
+`account_access.custom_roles` and rejects a project-scoped role ID.
+
+The current Terraform provider's `project_accesses` argument takes a Project ID and a predefined role. It has no
+argument for Custom Role IDs.
 
 ## Modifying a Custom Role
+
+A role's `project_id` can't be changed. An update must send the same `project_id` as the role, and an update that
+changes nothing returns an error.
 
 <Tabs groupId="modify-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
@@ -483,6 +526,8 @@ used.
 
 ## Delete a Custom Role
 
+Deleting a project-scoped role frees a slot in that Project's limit of 5.
+
 <Tabs groupId="delete-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
@@ -523,206 +568,6 @@ temporal cloud custom-role delete --role-id my-role-id
   </TabItem>
 </Tabs>
 
-## Create a project-scoped Custom Role
-
-A project-scoped Custom Role is bound to one Project. It grants permissions on that Project and on resources in that
-Project. Assign it on that Project's access.
-
-Use one when a team should administer or automate inside one Project without an Account-wide grant. For example:
-
-- A Project operator who can read every Namespace in the Project.
-- A CI Service Account that can create Namespaces in one Project.
-- A delegated admin who can create and assign Custom Roles inside one Project, without Account Owner.
-
-### Who can create a project-scoped role
-
-`CreateCustomRole` is authorized by `cloud.customrole.create` on the Project in `spec.project_id`, or by
-`cloud.customrole.create` on the Account.
-
-Project Admin includes create, get, list, update, and delete of Custom Roles in that Project. Account Owner and Account
-Admin inherit Project Admin, so they can create a role in a Project. Account Admin does not have account-scoped
-`cloud.customrole.create`. Account Owner does.
-
-`GetCustomRoles` uses `cloud.customrole.list` on the Project in the query, or on the Account.
-
-Get, update, and delete of one role use `cloud.customrole.get`, `cloud.customrole.update`, and `cloud.customrole.delete`
-on that Custom Role.
-
-### Call CreateCustomRole
-
-`POST /cloud/custom-roles` with `spec.project_id`:
-
-```json
-{
-  "spec": {
-    "name": "project-namespace-reader",
-    "description": "Read Namespaces in this Project",
-    "project_id": "proj-123",
-    "permissions": [
-      {
-        "actions": ["cloud.namespace.list", "cloud.namespace.get"],
-        "resources": {
-          "resource_type": "namespaces",
-          "allow_all": true
-        }
-      }
-    ]
-  }
-}
-```
-
-`allow_all: true` on `namespaces` here means every Namespace in `proj-123`.
-
-To grant the same read on two Namespaces in the Project, both Namespace names must belong to `proj-123`:
-
-```json
-{
-  "actions": ["cloud.namespace.get"],
-  "resources": {
-    "resource_type": "namespaces",
-    "resource_ids": ["payments-prod.accountid", "payments-staging.accountid"]
-  }
-}
-```
-
-### Resource rules for a project-scoped role
-
-| Resource type | Rule |
-| --- | --- |
-| `accounts` | Rejected. `InvalidArgument`: `project-scoped custom roles cannot grant permissions on resource type accounts`. |
-| `projects` | The role's own Project ID, or `allow_all: true`. Another Project ID is rejected. |
-| `namespaces`, `nexus-endpoints`, `connectivity-rules`, `custom-roles` | `allow_all: true`, or IDs that are direct children of the Project. |
-| `service-accounts` | `allow_all: true` only, same as account-scoped Custom Roles. `allow_all` covers Service Accounts in the Project. Account-level Service Accounts stay outside that grant. |
-
-Explicit IDs are checked at create and when they are added on update. An ID that was already on the role, and was later
-deleted or moved, does not block an unrelated edit. A newly added ID in another Project is rejected:
-`resource <type>/<id> is not in project <project_id>`.
-
-| Condition | Result |
-| --- | --- |
-| Projects disabled on the Account | `FailedPrecondition`: `projects are not enabled for this account` |
-| Custom Roles disabled | `PermissionDenied`: `custom roles are not enabled for this account` |
-| Unknown `project_id` | `NotFound`: `project "..." was not found` |
-| Project is not operational | `FailedPrecondition`: `project is not operational` |
-| Project already has 5 Custom Roles (default) | `ResourceExhausted`: `resource limit reached: 5` |
-| Permission targets `accounts` | `InvalidArgument` |
-| Resource ID is outside the Project | `InvalidArgument`: `resource ... is not in project ...` |
-| `allow_all` and `resource_ids` both set, or neither | `InvalidArgument`: `permission must apply to all or some resources IDs` |
-
-The Project is checked before the spec. A bad `project_id` is reported as a missing or non-operational Project.
-
-### List, update, and delete a project-scoped role
-
-| Call | Behavior |
-| --- | --- |
-| `GET /cloud/custom-roles` | Account-scoped Custom Roles only. |
-| `GET /cloud/custom-roles?project_id=proj-123` | Custom Roles scoped to that Project. Requires `cloud.customrole.list` on the Project. Projects must be enabled. |
-| `GET /cloud/custom-roles/{role_id}` | One Custom Role, including `spec.project_id`. Requires `cloud.customrole.get` on that Custom Role. |
-
-`UpdateCustomRole` replaces the permissions list. Send every permission to keep, the same `project_id`, and
-`resource_version`. A request that changes nothing returns `InvalidArgument`.
-
-`DeleteCustomRole` removes the role and revokes it from every principal. The role is a child of the Project, so
-deletion frees a slot in that Project's limit.
-
-In the Cloud UI, open the Project, select **Identities**, then the **Custom Roles** tab. Create, edit, and delete from
-that tab. The account **Identities** page lists account-scoped Custom Roles.
-
-The current CLI and Terraform provider cannot create a project-scoped role. See the CLI and Terraform tabs under
-[Create Custom Roles](#create-custom-roles). After a CLI release built with cloud-sdk v0.24.0 or later, `project_id` is
-a field in the same `--spec` file. `update` must keep `project_id`. Omitting it is an attempt to clear the field, which
-the API rejects.
-
-### Assign a project-scoped Custom Role
-
-Assign through the Project access APIs. `custom_roles` on `ProjectAccess` is the list of Custom Role IDs for that
-Project.
-
-| Principal | API |
-| --- | --- |
-| User | `POST /cloud/projects/{project_id}/users/{user_id}/access` |
-| User Group | `POST /cloud/projects/{project_id}/user-groups/{group_id}/access` |
-| Service Account | `POST /cloud/projects/{project_id}/service-accounts/{service_account_id}/access` |
-
-These calls require Project Admin on that Project (`cloud.project.setUserAccess`, `cloud.project.setUserGroupAccess`,
-or `cloud.project.setServiceAccountAccess`). Account Owner and Account Admin inherit Project Admin. They do not also
-require `cloud.customrole.assign`.
-
-The call replaces everything the principal holds in that Project: the predefined Project role and every Custom Role
-scoped to the Project. Access in other Projects, and account-scoped Custom Roles, stay as they are. Send the full
-desired set. A missing ID is a revoke.
-
-`role` is `PROJECT_ROLE_ADMIN`, `PROJECT_ROLE_WRITE`, `PROJECT_ROLE_READ`, `PROJECT_ROLE_LIST`,
-`PROJECT_ROLE_CONTRIBUTE`, or `PROJECT_ROLE_MEMBER`. `PROJECT_ROLE_DEVELOPER` cannot be assigned. Omit `role`
-(`PROJECT_ROLE_UNSPECIFIED`) to grant only the Custom Roles.
-
-```json
-{
-  "access": {
-    "role": "PROJECT_ROLE_READ",
-    "custom_roles": ["role-abc", "role-def"]
-  },
-  "resource_version": "7"
-}
-```
-
-| Request | Result in that Project |
-| --- | --- |
-| `role` plus `custom_roles` | That predefined role, and exactly those Custom Roles. |
-| `custom_roles` only | Those Custom Roles. No predefined Project role. |
-| `role` only, `custom_roles` empty or omitted | That predefined role. Custom Roles previously held in the Project are removed. |
-| `access` empty | The principal is removed from the Project. |
-| Same role and same Custom Role IDs as today | `InvalidArgument`: nothing to change. |
-
-Creating or updating a User, User Group, or Service Account with
-`access.project_accesses.{project_id}.custom_roles` is the same grant. That path checks `cloud.customrole.assign` on
-the Account, or on each Project whose Custom Role set changed. Account-level `cloud.customrole.assign` covers every
-Project. `AssignCustomRole` is Account Owner. It is not on Project Admin.
-
-| Condition | Result |
-| --- | --- |
-| Projects disabled, and the request includes Custom Role IDs | `PermissionDenied`: `projects are not enabled for this account` |
-| Custom Roles disabled, and the request includes Custom Role IDs | `PermissionDenied`: `custom roles are not enabled for this account` |
-| ID is missing, predefined, account-scoped, or scoped to another Project | `InvalidArgument` |
-| Account Owner also given a project Custom Role | `InvalidArgument`: `may not be assigned an account owner role along with project custom roles` |
-| Account Admin also given a project Custom Role | `InvalidArgument`: `may not be assigned an account admin role along with project custom roles` |
-| Project-scoped Service Account given a Custom Role for a different Project | `InvalidArgument`: `project scoped service accounts may only have custom roles scoped to their own project` |
-| Project-scoped Service Account given an account-scoped Custom Role | `InvalidArgument`: `project scoped service accounts may not have account scoped custom roles` |
-| Project-scoped Service Account given Custom Roles and no predefined Project role | `InvalidArgument`: `project scoped service accounts must have a single project role` |
-| Namespace-scoped Service Account given any Custom Role | `InvalidArgument`: `namespace scoped service accounts may not have custom roles` |
-
-Account Developer, Account Read, and Finance Admin can hold project Custom Roles. Account Developer still cannot be
-assigned Project List or Project Member.
-
-A User or Service Account can hold up to 10 Custom Roles by default. Project-scoped and account-scoped Custom Roles
-count toward the same limit. User Groups have no per-group cap.
-
-`GET /cloud/projects/{project_id}/user-assignments` (and the Service Account and User Group variants) includes
-principals who hold only a project Custom Role and no predefined Project role. Their predefined role is
-`PROJECT_ROLE_UNSPECIFIED`. Each assignment's `project_access.custom_roles` lists the IDs. `inherited_access` is true
-when the predefined Project role comes from an Account role.
-
-While Custom Roles are disabled, these lists omit project Custom Roles and omit principals who hold only those roles.
-`GetUser`, `GetServiceAccount`, and `GetUserGroup` still return them.
-
-### Effective permissions
-
-Effective access is the union of:
-
-- the predefined Account role, inherited down
-- the predefined Project role, if any, inherited onto Namespaces in the Project
-- each project Custom Role assigned on that Project
-- each account-scoped Custom Role assigned to the principal
-
-A role assigned on one Project applies to that Project and its children. `namespaces/*` inside it allows the granted
-Namespace actions on Namespaces in that Project. The same role does not apply to a Namespace in another Project, to a
-sibling Project, or to the Account.
-
-`service-accounts/*` on a role assigned to a Project covers Service Accounts in that Project and its Namespaces.
-Account-level Service Accounts stay outside that grant.
-
-A principal with only project Custom Roles, and no predefined Project role, receives only what those Custom Roles grant.
-
 ## Custom Roles limits
 
 For the Account limit, the per-Project limit, and how many Custom Roles one principal can hold, see
@@ -741,6 +586,9 @@ no Namespace-level permission, grant both, as in the `NamespaceGlobalReadOnly` e
 Granting only `cloud.namespace.list` doesn't change what an Account Developer sees. The list still contains only the
 Namespaces where they have the Read, Write, or Namespace Admin permission.
 
+On a project-scoped Custom Role, `allow_all` covers Namespaces in that Project. The caller still needs
+`cloud.namespace.get` on those Namespaces.
+
 To read which users have access to each Namespace, grant `cloud.namespace.getUserNamespaceAssignments` and
 `cloud.namespace.get` on those Namespaces. The assignments permission alone doesn't add Namespaces to the list. For
 groups and service accounts, use `cloud.namespace.getUserGroupNamespaceAssignments` and
@@ -751,7 +599,8 @@ groups and service accounts, use `cloud.namespace.getUserGroupNamespaceAssignmen
 To list Service Accounts, a principal needs two permissions:
 
 - `cloud.serviceaccount.list` on the Account, Project, or Namespace whose Service Accounts you want to list
-- `cloud.serviceaccount.get` on all Service Accounts
+- `cloud.serviceaccount.get` on the Service Accounts to list. On a project-scoped Custom Role, `allow_all` covers
+  Service Accounts in that Project.
 
 With `cloud.serviceaccount.list` alone, the list comes back empty.
 
