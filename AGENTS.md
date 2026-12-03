@@ -127,12 +127,13 @@ If you can't start a subagent, reread the whole diff yourself against the lists 
 
 Prefer common, concrete verbs and nouns.
 
-| Prefer | Instead of                                                |
-| ------ | --------------------------------------------------------- |
-| use    | utilize, leverage                                         |
-| help   | facilitate                                                |
-| to     | in order to                                               |
-| many   | numerous, various (when you can be specific, be specific) |
+| Prefer  | Instead of                                                |
+| ------- | --------------------------------------------------------- |
+| use     | utilize, leverage                                         |
+| help    | facilitate                                                |
+| to      | in order to                                               |
+| many    | numerous, various (when you can be specific, be specific) |
+| Summary | TLDR, TL;DR (Vale rule `Temporal.TLDR`)                   |
 
 ### Tense and time
 
@@ -296,15 +297,15 @@ vale docs/                            # Full Vale style set
 Before finishing any docs change, run the CI-scoped command (`vale --config .vale-ci.ini docs/`) against the files you
 touched and resolve every result it reports, unless it's a genuine false positive (for example, a heading that's a literal
 command/metric name, or a bare URL that must stay absolute for autolinking). `.vale-ci.ini` enables only the small set
-of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) that gate PRs in
+of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`, `Temporal.TLDR`) that gate PRs in
 `.github/workflows/vale-ci.yml` — treat that as the bar to hit.
 
 Do not use the full Vale style set (plain `vale docs/`, no `--config`) to judge whether a change is done. It runs many
 noisier suggestion-level rules that are not enforced in CI and are not a requirement for this repo.
 
-`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) used
-as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full style set, which
-includes noisier suggestion-level rules not enforced in CI.
+`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`,
+`Temporal.TLDR`) used as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full
+style set, which includes noisier suggestion-level rules not enforced in CI.
 
 ## Code Review Rules
 

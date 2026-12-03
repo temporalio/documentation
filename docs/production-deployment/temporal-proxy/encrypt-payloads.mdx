@@ -2,7 +2,9 @@
 id: encrypt-payloads
 title: Encrypt payloads with Temporal Proxy
 sidebar_label: Encrypt payloads
-description: Configure Temporal Proxy payload encryption with envelope encryption and cloud or custom KMS backends.
+description:
+  Envelope encryption in Temporal Proxy with AWS, Azure, GCP, or custom KMS keys, plus Namespace binding, failure
+  encryption, and DEK rotation.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -52,7 +54,7 @@ flowchart LR
     Open -->|cleartext response| App
 ```
 
-**Configuration**
+## Configure encryption
 
 ```yaml
 encryption:
@@ -398,10 +400,10 @@ exist. A new deployment has none, so set `strict`.
 An existing deployment has unlabeled payloads in Event History, which `strict` refuses. Set `off` before you upgrade to
 v0.9.0, then:
 
-1. **Upgrade.** Roll v0.9.0 out to every replica, and to every chained proxy that holds the keys, leaving `off`. An
+1. Roll v0.9.0 or later out to every replica, and to every chained proxy that holds the keys, leaving `off`. An
    older release can't open a labeled payload, so nothing may label until nothing older is running.
-2. **Turn on `permissive`** everywhere, in any order. Every upgraded proxy already opens labeled payloads.
-3. **Watch `vault_unbound_opens_total` and `vault_namespace_mismatches_total`.** They count every unlabeled payload,
+2. Turn on `permissive` everywhere, in any order. Every upgraded proxy already opens labeled payloads.
+3. Watch `vault_unbound_opens_total` and `vault_namespace_mismatches_total`. They count every unlabeled payload,
    and every payload labeled for another Namespace, handed to decrypt, whatever the outcome. When both have stayed at
    zero for longer than the longest Retention Period, plus anything you still read from Archival, set `strict`.
 
@@ -457,7 +459,11 @@ compares payloads with the Namespace the request names. A Web UI or CLI pointed 
 `ns1`, so under `strict` it can't open payloads labeled `ns1.acct`. Use `permissive` during the migration if that view
 needs to decode payloads.
 
+:::note Version note
+
 `bindingLabelsFrom` is new in v0.10.0.
+
+:::
 
 ## Encrypt failures {/* #encrypt-failures */}
 
