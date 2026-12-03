@@ -100,6 +100,8 @@ a { color: var(--accent); }
 .empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 28px 20px; color: var(--muted); display: grid; gap: 6px; }
 .empty strong { color: var(--fg); font-weight: 600; }
 .note { font-size: 0.85rem; color: var(--act); margin: 0; }
+.req { margin: 0; font-size: 0.88rem; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 6px 10px; max-width: 68ch; overflow-wrap: anywhere; }
+.req.warn { color: var(--act); background: var(--act-soft); }
 .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 0.85rem; }
 @media (prefers-reduced-motion: no-preference) { .card { transition: border-color 0.15s; } }
 </style>
@@ -135,6 +137,15 @@ a { color: var(--accent); }
     "resolved": "Resolved", "invalid": "Not a docs issue", "out-of-scope": "Out of scope", "dismissed": "Dismissed",
   };
   const PILL = { act: "p-act", mine: "p-mine", watch: "p-watch", closed: "p-closed" };
+  const QUEUE_URL = "https://claude.ai/artifact/EecGnHRtt8kSZBYE2jUkJg";
+  const DRAFTABLE = ["proposed", "stalled", "mine"];
+  const prPrompt = (r) => [
+    "Run the docs-slack-triage skill in .claude/skills/docs-slack-triage/SKILL.md with `--from-proposal " + r.id + "`.",
+    "Read SKILL.md and its references first and follow them exactly.",
+    "The triage queue is " + QUEUE_URL + "; use the ArtifactData tool for it, and load deferred tools with ToolSearch.",
+    "Use `gh api` for GitHub, never `gh pr` or `gh issue`. Never post to Slack.",
+    "Never put Slack links, quotes, names, or channel names in anything written to GitHub.",
+  ].join("\n");
   const groupOf = (s) => Object.keys(GROUPS).find((g) => GROUPS[g].statuses.includes(s)) || "act";
 
   let db = null, rows = [], active = "act", canWrite = true, loaded = false;
@@ -157,6 +168,28 @@ a { color: var(--accent); }
       b.append(el("span", null, g.label), el("span", "n", n));
       b.addEventListener("click", () => { active = key; try { localStorage.setItem("tab", key); } catch (e) {} render(); });
       bar.append(b);
+    }
+  }
+
+  async function copyText(text, done) {
+    try { await navigator.clipboard.writeText(text); toast(done); return; } catch (e) {}
+    const ta = el("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); toast(ok ? done : "Couldn't copy. Your browser blocked the clipboard.");
+  }
+
+  async function setRequest(r, on) {
+    if (!db) return;
+    const now = new Date().toISOString();
+    const patch = on ? { pr_requested: true, pr_requested_at: now, pr_request_note: null, user_updated: now }
+      : { pr_requested: null, pr_requested_at: null, user_updated: now };
+    try {
+      await db.collection("threads").doc(r.id).update(patch);
+      toast(on ? "Requested. The next triage run opens the draft PR." : "Request canceled");
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; render(); toast("You can view this queue but not change it"); }
+      else toast("Couldn't save. Try again in a moment.");
     }
   }
 
@@ -197,6 +230,8 @@ a { color: var(--accent); }
 
     if (r.summary) c.append(el("p", "summary", r.summary));
     if (r.claimed_by) c.append(section("Already claimed by", el("p", "summary", r.claimed_by)));
+    if (r.pr_requested && !r.pr_url) c.append(el("p", "req", "Draft PR requested " + fmtTime(r.pr_requested_at) + ". The next scheduled triage run opens it and links it here."));
+    if (r.pr_request_note && !r.pr_url) c.append(el("p", "req warn", "No draft PR from the last request: " + r.pr_request_note));
 
     const hasDetail = (r.pages && r.pages.length) || (r.evidence && r.evidence.length) || r.proposal || r.slack_reply;
     if (hasDetail) {
@@ -225,6 +260,18 @@ a { color: var(--accent); }
         catch (e) { const pre = c.querySelectorAll(".pre"); const last = pre[pre.length - 1]; if (last) { const s = window.getSelection(); const rg = document.createRange(); rg.selectNodeContents(last); s.removeAllRanges(); s.addRange(rg); } toast("Press Cmd+C to copy the selected reply"); }
       });
       actions.append(b);
+    }
+    if (r.proposal && !r.pr_url && DRAFTABLE.includes(r.status)) {
+      const p = el("button", "btn", "Copy PR prompt"); p.type = "button";
+      p.title = "Copy a prompt for Claude Code that opens a draft PR from this proposal now";
+      p.addEventListener("click", () => copyText(prPrompt(r), "PR prompt copied. Paste it into Claude Code in the docs repo."));
+      actions.append(p);
+      if (canWrite && db && !r.locked) {
+        const q = el("button", "btn", r.pr_requested ? "Cancel PR request" : "Request draft PR"); q.type = "button";
+        q.title = r.pr_requested ? "Stop the next triage run from opening a PR for this row" : "Have the next scheduled triage run open a draft PR from this proposal";
+        q.addEventListener("click", () => setRequest(r, !r.pr_requested));
+        actions.append(q);
+      }
     }
     if (canWrite && db) {
       if (r.locked) {
