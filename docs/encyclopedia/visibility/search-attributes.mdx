@@ -187,9 +187,9 @@ Temporal offers three string-based Search Attribute types.
 The right choice depends on what you store and how you need to search for it.
 
 - **Use `Keyword`** when you need exact matching on a single value — workflow type names, UUIDs, hyphenated IDs, dotted class names, file paths, enum values, or any structured identifier.
-  `Keyword` stores the value as-is and supports `=`, `!=`, `IN`, `STARTS_WITH`, `BETWEEN`, and `ORDER BY`.
+  `Keyword` stores the value as-is and supports `=`, `!=`, `IN`, `NOT IN`, `STARTS_WITH`, `NOT STARTS_WITH`, `BETWEEN`, and `ORDER BY`.
 - **Use `KeywordList`** when you need to store and match against multiple values on a single attribute — tags, labels, or categories.
-  `KeywordList` supports `=`, `!=`, and `IN`.
+  `KeywordList` supports `=`, `!=`, `IN`, and `NOT IN`.
 - **Use `Text`** only for free-form, human-readable content where you want word-level search — descriptions, notes, or error messages.
   `Text` tokenizes values into individual words and uses OR matching with the `=` operator.
   See [Text matching in List Filters](/list-filter#text) for details on how tokenization and matching work.

@@ -138,7 +138,10 @@ healthy or not.
 How the page is picked:
 
 - **Blog.** The newest `temporal.io/blog/<slug>` post in `https://temporal.io/sitemap.xml`, by the JSON-LD
-  `datePublished` on the post. The question is its `<title>` without ` | Temporal`.
+  `datePublished` on the post. The question is its `<title>` without ` | Temporal`. It skips posts matching
+  `BLOG_EXCLUDES` in the script, which mirrors the recurring patterns in the Kapa source's `urls_exclude` list, such as
+  the Durable Digest newsletters. When a newly published post goes on that list, add it to `BLOG_EXCLUDES` too, or the
+  check picks a post Kapa never ingests and fails.
 - **Docs.** The docs sitemap has no `<lastmod>`, so the script reads git history for the newest page added under
   `docs/`. It skips index pages, unlisted and draft pages, pages missing from the live sitemap, and pages whose title
   another page shares, such as one per SDK. The question is the frontmatter `title`. The workflow checks out full

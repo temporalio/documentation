@@ -10,7 +10,7 @@ tags:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-:::info[TLDR]
+:::info[Summary]
 **Replace regular Activities with Local Activities to eliminate Temporal server round-trips and reduce per-Activity overhead to near zero.** This is best for short-lived, idempotent Activities that complete well within the Workflow Task timeout. Each Activity you convert saves approximately 50 ms of scheduling overhead on Temporal Cloud. If you haven't measured a latency problem, start with regular Activities—they are easier to debug, rate-limit, and monitor.
 :::
 
@@ -53,7 +53,7 @@ Workflows that call several short Activities in sequence accumulate significant 
 
 Use `workflow.execute_local_activity` (Python), `proxyLocalActivities` (TypeScript), `workflow.ExecuteLocalActivity` (Go), or `Workflow.newLocalActivityStub` with `LocalActivityOptions` (Java) to run Activity functions in-process. The Activity executes inside the same Workflow Task and its result is available immediately—no scheduling overhead.
 
-Local Activities are subject to the Workflow Task timeout (default 10 seconds) rather than an independent start-to-close timeout. Always configure the `scheduleToCloseTimeout` option (not `startToCloseTimeout`) to set an upper bound.
+Set `scheduleToCloseTimeout` to bound the whole call, retries included, and `startToCloseTimeout` to bound each attempt. Every SDK requires at least one of the two. The Workflow Task stays open while a Local Activity runs, and a Local Activity that runs past 80% of the Workflow Task Timeout (10 seconds by default) forces a [Workflow Task heartbeat](/local-activity#workflow-task-heartbeating).
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
@@ -170,7 +170,7 @@ public class Impl implements TransactionWorkflow {
 
 - Activities that may run longer than the Workflow Task timeout (default 10 seconds)
 - Activities that require heartbeating to detect stuck executions
-- Operations with long retry back-off intervals—retry timers still schedule server events, reducing the latency benefit
+- Operations whose retry backoff exceeds the [local retry threshold](/local-activity#local-activity-retries)
 - Non-idempotent operations where re-execution on Worker crash would cause harm
 - Operations that need rate limiting or routing through task queue capacity controls—Local Activities bypass the task queue entirely and cannot be throttled by the server
 
@@ -181,8 +181,8 @@ public class Impl implements TransactionWorkflow {
 | Server round-trips | 2–4 per call | 0 |
 | Latency overhead | ~50 ms per call (Temporal Cloud) | Near zero |
 | Heartbeat support | Yes | No |
-| Execution timeout | `StartToCloseTimeout` | `ScheduleToCloseTimeout` |
-| Retry semantics | Independent per attempt | Entire Workflow Task re-executes on failure |
+| Time budget | Independent of the Workflow Task | Runs while the Workflow Task is open |
+| Retry semantics | Each attempt scheduled by the Temporal Service | Failed attempts retry in the Worker process |
 | Dedicated worker pool | Yes (separate poller) | No (shares Workflow Task thread) |
 | Rate limiting / routing | Yes (task queue capacity) | No (bypasses task queue) |
 | Visible in Temporal UI | Full Activity history event | Recorded in Workflow Task event; no standalone Activity task in UI |
@@ -192,13 +192,12 @@ public class Impl implements TransactionWorkflow {
 - **Design for at-least-once execution.** If a Workflow Task fails after a Local Activity completes but before the task is persisted, all Local Activities in that task re-execute on the next attempt. Your Activity logic must tolerate this.
 - **Keep each Local Activity short.** Aim for well under 5 seconds to leave headroom for retries within the same Workflow Task, which has a 10-second default timeout.
 - **Avoid blocking signal and update handlers.** While a Local Activity executes, the Workflow Task is occupied. Incoming signals and updates accumulate in the server buffer and are not processed until the next task begins.
-- **Set retry policy carefully.** Large `initialInterval` or `maximumInterval` values in a retry policy still cause the SDK to schedule server-side timer events, which partially defeats the latency benefit.
+- **Set retry policy carefully.** A retry backoff longer than the [local retry threshold](/local-activity#local-activity-retries) makes the SDK schedule a Workflow Timer and a new Workflow Task instead of waiting in the Worker, which adds round trips to the Temporal Service. Keep `initialInterval` and `maximumInterval` well below the threshold.
 
 ## Common pitfalls
 
 - **Exceeding the Workflow Task timeout.** If a Local Activity takes longer than the Workflow Task timeout (default 10 seconds) and Workflow Task heartbeating doesn't cover it, the entire task times out and retries—including any Local Activities that already completed in memory during that task. The SDK mitigates this automatically: once a running Local Activity passes about 80% of the Workflow Task timeout, the Worker heartbeats by completing the current Workflow Task and requesting a new one, so a single long Local Activity (or a chain of them) can run past one Workflow Task's timeout without the whole task failing. Heartbeating adds Events to history and delays processing of incoming Signals until the Local Activity finishes — see [Local Activity](/local-activity#workflow-task-heartbeating) for the full mechanism.
 - **Assuming exactly-once semantics.** Unlike regular Activities, a Local Activity does not get its own persisted history event until the Workflow Task completes. A crashed Worker causes the whole task to re-run. This compounds when Local Activities are chained: if a Worker crashes after the third of five sequential Local Activities, all five re-execute on the next attempt. If you need a durable checkpoint between each step, use regular Activities instead.
-- **Long retry intervals.** Each retry attempt with back-off creates a server-side timer event. For truly short Activities, use a tight `scheduleToCloseTimeout` and allow immediate retries rather than spaced-out back-off.
 
 ## Related
 

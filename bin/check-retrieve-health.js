@@ -48,6 +48,13 @@ const MIN_AGE_DAYS = 3;
 const DOCS_LOOKBACK_DAYS = 120;
 // Blog pages fetched to read their publish dates, at most, per run.
 const MAX_BLOG_FETCHES = 20;
+// Posts the temporal.io/blog Kapa sources never ingest, so the freshness check
+// must not pick them. These mirror the recurring patterns in the sources'
+// urls_exclude list (plain substrings, as Kapa matches them): the monthly
+// newsletters and the Crystal Palace series. The list also excludes one-off
+// slugs, but those are older posts the check would never pick. When a newly
+// published post goes on the exclude list, add it here as well.
+const BLOG_EXCLUDES = ['temporal.io/blog/durable-digest-', '-temporal-product-edition', 'crystal-palace'];
 
 const STALE_SOURCE =
   'This usually means the Kapa web crawl source has stopped ingesting new pages: the site markup changed and the ' +
@@ -149,10 +156,12 @@ function parseSitemap(xml) {
   return entries;
 }
 
-// Blog posts from the temporal.io sitemap, most recently modified first.
+// Blog posts from the temporal.io sitemap that Kapa ingests, most recently
+// modified first.
 function blogCandidates(entries) {
   return entries
     .filter((entry) => /^https:\/\/temporal\.io\/blog\/[^/?#]+$/.test(entry.loc))
+    .filter((entry) => !BLOG_EXCLUDES.some((pattern) => entry.loc.includes(pattern)))
     .sort((a, b) => (b.lastmod ?? -Infinity) - (a.lastmod ?? -Infinity));
 }
 
@@ -341,6 +350,9 @@ const FRESHNESS_CHECKS = [
   {
     name: 'temporal.io blog',
     source: 'temporal.io/blog',
+    hint:
+      "If the source's urls_exclude list matches the post, Kapa skips it on purpose: add the pattern to " +
+      'BLOG_EXCLUDES in this script.',
     async pick(now) {
       const entries = parseSitemap(await fetchText(BLOG_SITEMAP));
       return pickBlogPost(entries, fetchText, now);
@@ -382,7 +394,7 @@ function evaluateFreshness(check, target, response) {
   if (found) return [];
   return [
     `No result is ${target.url}, published ${isoDate(target.published)}. ${STALE_SOURCE} The source to check is ` +
-      `the ${check.source} web crawl.`,
+      `the ${check.source} web crawl.${check.hint ? ` ${check.hint}` : ''}`,
   ];
 }
 

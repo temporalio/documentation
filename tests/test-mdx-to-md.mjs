@@ -330,8 +330,8 @@ test("converts :::tip to blockquote with tip label", () => {
 });
 
 test("uses a custom [title] in place of the type word, keeping the icon", () => {
-  const { markdown } = transformMdx(":::info[TLDR]\nShort version.\n:::");
-  assertContains(markdown, "> **ℹ️ TLDR:**");
+  const { markdown } = transformMdx(":::info[Summary]\nShort version.\n:::");
+  assertContains(markdown, "> **ℹ️ Summary:**");
   assertContains(markdown, "> Short version.");
   assertNotContains(markdown, ":::");
 });
