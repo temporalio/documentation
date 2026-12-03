@@ -3,8 +3,8 @@ id: index
 title: Temporal Proxy
 slug: /production-deployment/temporal-proxy
 description:
-  Route requests between Temporal SDK clients and Workers and one or more upstream Temporal Services with the Temporal
-  Proxy, a gRPC proxy that handles namespace translation, TLS, authentication, and payload encryption.
+  Temporal Proxy is a gRPC proxy between your Clients, Workers, and Temporal Services that translates Namespaces, adds
+  TLS, and encrypts Payloads.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -22,20 +22,17 @@ import { ReleaseNoteHeader } from '@site/src/components';
 
 The Temporal Proxy is a gRPC proxy that sits between your Temporal SDK Clients, Workers, and the Temporal Web UI on one
 side and one or more upstream Temporal Services on the other. It handles Namespace translation, TLS termination, and
-optional payload encryption and compression so your applications can target a single local endpoint while the proxy
+optional [payload encryption](/production-deployment/temporal-proxy/encrypt-payloads) and
+[compression](/production-deployment/temporal-proxy/compress-payloads) so your applications can target a single local endpoint while the proxy
 routes each request to the right upstream, whether that is a local development Service, a self-hosted Service, or
 Temporal Cloud.
-
-Temporal Proxy's encryption code and security model have been vetted by security teams at global banks and independent
-penetration testing firms. See [Encrypt payloads](/production-deployment/temporal-proxy/encrypt-payloads) for the
-encryption design, configuration, and coverage limits.
 
 For Temporal Cloud upstreams, pair Proxy encryption with
 [Payload encryption validation](/cloud/payload-encryption-validation) to warn about or reject supported incoming Payloads
 that lack the expected encryption metadata, including requests sent directly to Cloud. See
 [Validate encryption in Temporal Cloud](/production-deployment/temporal-proxy/encrypt-payloads#validate-encryption-in-temporal-cloud).
 
-## Why use it
+## Why use the proxy
 
 Without the proxy, connection details leak into your application code. Every Worker and Client has to know the
 upstream's host, TLS material, credentials, and the exact Namespace name the upstream expects. That couples your code to
@@ -79,12 +76,12 @@ flowchart LR
 
 For each request, the gateway:
 
-1. refuses the call if its gRPC service is not one the configuration allows, before any upstream work. By default that
-   allows `WorkflowService` and `OperatorService` and nothing else.
-2. reads the target Namespace from the request.
-3. picks an upstream: the first matching routing rule, otherwise the system upstream for Namespace-less calls, otherwise
-   the default.
-4. hands the request to that upstream's proxy, in the same process.
+1. Refuses the call if its gRPC service is not one the configuration allows, before any upstream work. By default
+   only `WorkflowService` and `OperatorService` are allowed.
+2. Reads the target Namespace from the request.
+3. Picks an upstream: the first matching routing rule, otherwise the system upstream for Namespace-less calls,
+   otherwise the default.
+4. Hands the request to that upstream's proxy, in the same process.
 
 The per-upstream proxy then rewrites the local Namespace to the name the upstream expects, attaches that upstream's TLS
 and credentials, forwards to the Temporal Service, and translates the Namespace back on responses. When payload
@@ -192,7 +189,7 @@ Two v0.9.0 changes stop an older configuration from starting:
 
 The proxy serves Prometheus metrics at `/metrics` on `:9090` by default and logs JSON to stderr. The gateway also serves
 the standard gRPC health service, with an entry for every allowed service, which is what a Client health check or a
-liveness probe reads. See [Report health](/production-deployment/temporal-proxy/configure#health-checks) for what it
+liveness probe reads. See [Check proxy health](/production-deployment/temporal-proxy/configure#health-checks) for what it
 reports.
 
 `proxy serve` takes three flags, each with an environment variable equivalent:
@@ -225,9 +222,11 @@ deployment that never set them needs no change.
 
 :::
 
-- `labels.namespace` decides whether the metrics that can name a Temporal Namespace report it. It is `false` by default. The value comes from the request, so every Namespace a Client names adds another series. The label is declared either
-  way and only its value is dropped, so a query that already ignores it reads the same before and after you turn enable it.
-  The name reported is the local, pre-translation one, the same key you write under `encryption.overrides`.
+- `labels.namespace` decides whether the metrics that can name a Temporal Namespace report it. It is `false` by
+  default. The value comes from the request, so every Namespace a Client names adds another series. The label is
+  declared either way and only its value is dropped, so a query that already ignores it reads the same before and after
+  you enable it. The name reported is the local, pre-translation one, the same key you write under
+  `encryption.overrides`.
 - `labels.fixed` maps a label name to a constant value stamped on every series the proxy publishes, such as the region
   or cluster a deployment runs in.
 - `labels.metadata` reports an inbound request header as a label on the request-scoped series, written
