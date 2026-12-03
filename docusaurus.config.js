@@ -79,6 +79,7 @@ module.exports = async function createConfigAsync() {
       './src/client/scrollSidebarToActivePage.ts',
       './src/client/detectOs.js',
       './src/client/botid.ts',
+      './src/client/webmcp/index.js',
     ],
     themeConfig: {
       colorMode: {
@@ -353,6 +354,7 @@ module.exports = async function createConfigAsync() {
         'data-project-color': '#000000',
         'data-mcp-enabled': 'true',
         'data-mcp-server-url': 'https://temporal.mcp.kapa.ai',
+        'data-webmcp-enabled': 'true',
         'data-project-logo': 'https://avatars.githubusercontent.com/u/56493103?s=280&v=4',
         'data-modal-title': "Temporal's AI developer assistant",
         'data-user-analytics-fingerprint-enabled': true,
@@ -406,6 +408,7 @@ module.exports = async function createConfigAsync() {
           routeBasePath: 'ai/cookbook', // change if you use a different base
         },
       ],
+      require.resolve('./plugins/sidebar-index'),
       [
         require.resolve('./plugins/markdown-pages'),
         {
