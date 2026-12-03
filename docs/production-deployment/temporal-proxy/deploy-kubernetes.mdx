@@ -126,15 +126,18 @@ files yourself, don't use `subPath`, because Kubernetes doesn't update `subPath`
 
 ## Probe the gateway
 
-The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart passes
-`livenessProbe` and `readinessProbe` through to the container as written. Its defaults are `tcpSocket` probes, which
-only check that the gateway port accepts a connection. Replace them with `grpc` probes to read the health status:
+The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart's default
+`livenessProbe` and `readinessProbe` are `tcpSocket` probes, which only check that the gateway port accepts a
+connection. Replace them with `grpc` probes to read the health status. Helm merges your values into the defaults, so
+set `tcpSocket: null` to remove the default handler. Kubernetes rejects a probe that has two:
 
 ```yaml
 livenessProbe:
+  tcpSocket: null # Remove the chart's default handler.
   grpc:
     port: 8443 # Must be numeric. Match service.port.
 readinessProbe:
+  tcpSocket: null
   grpc:
     port: 8443
     service: temporal.api.workflowservice.v1.WorkflowService
