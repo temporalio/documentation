@@ -20,13 +20,6 @@ import { ReleaseNoteHeader } from '@site/src/components';
 With Custom Roles, you can define granular permissions in Temporal Cloud, giving your team precise control over who can
 perform specific actions within your account.
 
-:::note Enable project-scoped Custom Roles
-
-To use project-scoped Custom Roles, [Projects](/cloud/projects) and Custom Roles must both be enabled on the Account.
-[Contact Support](/evaluate/cloud/support#support-ticket) to enable them.
-
-:::
-
 ## What are Custom Roles?
 
 Custom Roles are user-defined permission sets for [Account](/cloud/manage-access#temporal-cloud-accounts),
@@ -35,10 +28,11 @@ Custom Roles are user-defined permission sets for [Account](/cloud/manage-access
 [Service Account](/cloud/manage-access/service-accounts) resources. You can assign them to users, groups, and Service
 Accounts.
 
-A Custom Role is either account-scoped or project-scoped. An account-scoped role applies across the Account. A
+A Custom Role is either **account-scoped** or **project-scoped**. An account-scoped role applies across the Account. A
 project-scoped role is bound to one Project and grants permissions only on that Project and the resources in it. You
 choose the scope when you create the role, and it can't be changed later. Project-scoped roles require Cloud Ops API
-v0.27.0 or later.
+v0.27.0 or later. To use project-scoped Custom Roles, [Projects](/cloud/projects) and Custom Roles must both be enabled
+on the Account. [Contact Support](/evaluate/cloud/support#support-ticket) to enable them.
 
 ## Why use Custom Roles?
 
