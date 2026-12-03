@@ -165,9 +165,10 @@ from the tool function. The following is an example of an Activity that gets the
 <!--SNIPSTART typescript-vercel-ai-sdk-weather-activity -->
 [vercel-ai-sdk/src/activities.ts](https://github.com/temporalio/samples-typescript/blob/main/vercel-ai-sdk/src/activities.ts)
 ```ts
-export async function getWeather(input: {
-  location: string;
-}): Promise<{ city: string; temperatureRange: string; conditions: string }> {
+type GetWeatherInput = { location: string };
+type GetWeatherResult = { city: string; temperatureRange: string; conditions: string };
+
+export async function getWeather(input: GetWeatherInput): Promise<GetWeatherResult> {
   return {
     city: input.location,
     temperatureRange: '14-20C',
@@ -215,7 +216,7 @@ export async function toolsAgent(question: string): Promise<string> {
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open standard that lets AI applications connect
 to external tools and data sources. Calls to MCP servers, being calls to external APIs, are non-deterministic and would
 usually need to be implemented as Activities. The Temporal AI SDK integration handles this for you and provides a
-built-in implementation of a stateless MCP client that you can use inside Workflows.
+built-in MCP client that you can use inside Workflows.
 
 Follow the steps below to integrate your agent with an MCP server.
 
@@ -237,9 +238,9 @@ Follow the steps below to integrate your agent with an MCP server.
    };
    ```
 
-   The example uses `StdioClientTransport` as the transport mechanisms for client-server communication. Each time the
-   Worker processes a Task that requires communication with the MCP server, it will start the server process and connect
-   to it as required by the Task.
+   The example uses `StdioClientTransport` as the transport mechanisms for client-server communication. The Worker
+   reuses each connection across `listTools` and `callTool` Activities and closes it after 5 minutes idle. Set the
+   plugin's `mcpConnectionIdleTimeout` to change that, or to `0` to open a new connection for each call.
 
 2. Configure the Worker to use the MCP client factories.
 
@@ -318,7 +319,10 @@ const streamingProvider = new TemporalProvider({
 <!--SNIPSTART typescript-vercel-ai-sdk-streaming-agent -->
 [vercel-ai-sdk/src/workflows.ts](https://github.com/temporalio/samples-typescript/blob/main/vercel-ai-sdk/src/workflows.ts)
 ```ts
-export async function streamingAgent(prompt: string): Promise<string> {
+type StreamingAgentInput = { prompt: string };
+type StreamingAgentResult = { text: string };
+
+export async function streamingAgent({ prompt }: StreamingAgentInput): Promise<StreamingAgentResult> {
   // Host the WorkflowStream as the first statement of the workflow so its
   // publish-signal handler is registered before the streaming activity starts
   // publishing deltas to it.
@@ -351,7 +355,7 @@ export async function streamingAgent(prompt: string): Promise<string> {
   // delta. The timeout is a fallback for when nothing is subscribed, so the run
   // can't hang forever.
   await condition(() => consumerDone, '10 seconds');
-  return text;
+  return { text };
 }
 ```
 <!--SNIPEND-->

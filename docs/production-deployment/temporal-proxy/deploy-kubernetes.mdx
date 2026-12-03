@@ -2,7 +2,9 @@
 id: deploy-kubernetes
 title: Deploy Temporal Proxy to Kubernetes
 sidebar_label: Deploy to Kubernetes
-description: Deploy the Temporal Proxy with the Helm chart, including configuration, secrets, TLS, and KMS access.
+description:
+  Helm chart values that supply Temporal Proxy configuration and Secrets, mount TLS material, set gRPC probes, and bind
+  a workload identity for KMS.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -116,6 +118,11 @@ Keep upstream `name` values DNS-safe, meaning lowercase alphanumeric characters 
 name from them. To manage certificate files yourself instead, skip `secretName` and mount them with the chart's generic
 `volumes` and `volumeMounts` values.
 
+The chart mounts each Secret as a directory, so when cert-manager or anything else updates the Secret, Kubernetes
+updates the files in the pod and the proxy picks them up without a restart. See
+[Rotate certificates](/production-deployment/temporal-proxy/configure#rotate-certificates). If you mount certificate
+files yourself, don't use `subPath`, because Kubernetes doesn't update `subPath` mounts when the Secret changes.
+
 ## Probe the gateway
 
 The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart passes
@@ -133,16 +140,23 @@ readinessProbe:
 ```
 
 Naming a service is optional; omit it to check the empty service name. Either way the answer is the same, because the
-proxy's health is process-wide, and a service your configuration does not allow returns `NOT_FOUND`. See
-[Health checks](/production-deployment/temporal-proxy/configure#health-checks) for what the gateway publishes.
+proxy's health is process-wide, and a service your configuration does not allow returns `NOT_FOUND`.
 
 The status your probe reads is refreshed by a check the proxy runs against itself every 30 seconds, tunable under the
-`health` block. The two cover different scenarios, which is why you want both. The internal check exercises the
-interceptor chain every forwarded request travels, and your probe proves the gateway still accepts a connection and
-completes a handshake, which the internal check deliberately skips.
+`health` block. Configure the probe anyway: only an outside probe proves the gateway still accepts a connection and
+completes a handshake. See [Check proxy health](/production-deployment/temporal-proxy/configure#health-checks) for what
+the internal check covers.
 
 Kubernetes gRPC probes connect in plaintext, so they cannot reach a gateway that terminates TLS. When `config.tls` is
 set, probe the proxy some other way, such as an exec probe running a client that presents the right certificate.
+
+When you expose the [codec server](/production-deployment/temporal-proxy/codec-server) through an Ingress or load
+balancer, point the balancer's health check, or a Kubernetes `httpGet` probe, at the HTTP listener's
+[`/healthz`](/production-deployment/temporal-proxy/codec-server#http-health-check) route. The route needs no
+credential. Beyond loopback the listener serves TLS, so set `scheme: HTTPS` on an `httpGet` probe.
+
+If `http.tls.ca` is set, the listener requires a client certificate from every caller, `/healthz` included. A
+Kubernetes `httpGet` probe can't present one, so use an exec probe that runs a client with a certificate instead.
 
 ## Shut down cleanly
 
