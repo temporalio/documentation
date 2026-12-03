@@ -7,7 +7,7 @@
 //   node bin/report-callouts.js                       # the working tree
 //   node bin/report-callouts.js --ref <ref>           # docs/ at a commit, without a checkout
 //   node bin/report-callouts.js --base origin/main    # what this branch changes
-//   node bin/report-callouts.js --where 'info[TLDR]'  # file:line of every match
+//   node bin/report-callouts.js --where 'info[Summary]'  # file:line of every match
 //
 // Add --json to any of them. --where takes an admonition keyword (`note`), a keyword
 // and title (`caution[Currently in: Pre-release]`), or `ReleaseNoteHeader`.

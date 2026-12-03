@@ -2,7 +2,9 @@
 id: configure
 title: Configure the Temporal Proxy
 sidebar_label: Configure
-description: Configure Temporal Proxy routing, upstreams, TLS, authentication, and payload encryption.
+description:
+  Temporal Proxy configuration reference for routing, Namespace translation, upstream TLS and credentials, inbound
+  authentication, and connection tuning.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -26,6 +28,7 @@ Everything else is optional.
 - `allowedServices` narrows which gRPC services the proxy forwards
 - `tls` and `auth` secure and admit inbound connections
 - `encryption` seals payloads
+- `compression` [compresses payloads](/production-deployment/temporal-proxy/compress-payloads)
 - `extensionServers` declares the servers `auth` and `encryption` delegate to
 - `health` tunes the liveness check
 - `metrics` configures the Prometheus endpoint
@@ -112,7 +115,7 @@ gateway. Allowing `grpc.reflection.v1.ServerReflection` also allows the supersed
 `grpc.reflection.v1alpha.ServerReflection`, because clients probe `v1` and fall back to it. The relation runs one way:
 allowing only the superseded spelling does not allow the current one.
 
-## Health checks {/*#health-checks*/}
+## Check proxy health {/*#health-checks*/}
 
 The gateway serves the standard gRPC health service and publishes an entry for every allowed service under its proto
 full name, alongside the usual empty service name. Each entry reports the same status, since the proxy's health is
@@ -151,8 +154,8 @@ The `routing` section selects an upstream for each request:
 - `rules` is an ordered list, evaluated top to bottom. The first match wins.
 
 Every upstream named by `default`, `system`, or a rule must exist in `upstreams`. Upstream `name` and `hostPort` values
-must each be unique across the list: two upstreams sharing a name make a routing reference ambiguous, and two sharing an
-address is a copy-paste error rather than a useful configuration.
+must each be unique across the list. The proxy refuses a configuration where two upstreams share a `name`, which would
+make a routing reference ambiguous, or share a `hostPort`.
 
 ```yaml
 routing:
@@ -223,6 +226,19 @@ Namespaces. Available variables:
 - `{{ .RemoteNamespace }}`: the Namespace after translation.
 - `{{ .Metadata.<key> }}` or `{{ index .Metadata "<key>" }}`: a request metadata value.
 
+A templated host must end in a literal domain, such as `{{ .RemoteNamespace }}.tmprl.cloud:7233`, so a template only
+chooses labels within a domain you configured. The port can still be templated. The same rule applies to a templated
+`tls.serverName`. The proxy checks this at startup. At request time, it rejects a rendered host that isn't a plain
+hostname or IP address with an optional port, and a rendered server name that isn't a plain hostname, before it opens a
+connection.
+
+:::note Version note
+
+Before v1.2.1, v1.1.2, and v1.0.2, a template could supply the whole host, such as
+`{{ index .Metadata "x-upstream" }}:7233`.
+
+:::
+
 Upstreams with a static `hostPort` connect eagerly at startup; templated ones connect lazily on first use.
 
 ### Translate to a Temporal Cloud upstream
@@ -230,12 +246,20 @@ Upstreams with a static `hostPort` connect eagerly at startup; templated ones co
 Temporal Cloud takes a fully qualified `<name>.<account-id>`, so the proxy checks the names a Cloud upstream's rules
 produce:
 
-- `suffix` must be `.<account-id>`.
+- `suffix` must be `[<name-suffix>].<account-id>`. It can carry the end of the Namespace name before the account
+  identifier, so `-dev.acct` turns `payments` into `payments-dev.acct`.
 - Each override's `remote` must be a complete Cloud Namespace identifier.
 
 A Namespace name runs 2 to 39 characters, starts with a letter, ends with a letter or number, and holds only lowercase
 letters, numbers, and `-`. An account identifier runs 5 to 20 characters. Both are checked at startup, so rules that
-cannot produce a valid Cloud name fail before the proxy serves anything.
+cannot produce a valid Cloud name fail before the proxy serves anything. A suffix is checked against the shortest valid
+name, so a long local name can still produce a remote name over the 39-character limit.
+
+:::note Version note
+
+Before v1.1.1, a Cloud `suffix` had to be exactly `.<account-id>`.
+
+:::
 
 The proxy recognizes Cloud from the address: any `.tmprl.cloud` host, templated ones included. A `tls.serverName` on the
 Cloud domain counts too, since a private-link upstream reaches Cloud through a per-VPC hostname but still pins Cloud's
@@ -263,16 +287,18 @@ there. Cloud also refuses every `OperatorService` call made with a customer cred
 The proxy answers these calls from Cloud's control plane, or answers them itself, and converts the reply into the
 response the caller expected. That is what lets the open source Temporal Web UI run against Cloud through the proxy:
 
-| Method                                 | Answered with                                                 |
-| -------------------------------------- | ------------------------------------------------------------- |
-| `WorkflowService/ListNamespaces`       | `CloudService.GetNamespaces`                                  |
-| `WorkflowService/GetClusterInfo`       | An empty reply from the proxy, calling no upstream            |
-| `OperatorService/ListSearchAttributes` | `CloudService.GetNamespace`, with custom Search Attributes only |
-| `OperatorService/ListNexusEndpoints`   | `CloudService.GetNexusEndpoints`                              |
-| `OperatorService/GetNexusEndpoint`     | `CloudService.GetNexusEndpoint`                               |
+| Method                                 | Answered with                                                                           |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `WorkflowService/ListNamespaces`       | `CloudService.GetNamespaces`                                                            |
+| `WorkflowService/GetClusterInfo`       | An empty reply from the proxy, calling no upstream                                      |
+| `OperatorService/ListSearchAttributes` | `CloudService.GetNamespace` for custom Search Attributes, plus Temporal's built-in ones |
+| `OperatorService/ListNexusEndpoints`   | `CloudService.GetNexusEndpoints`                                                        |
+| `OperatorService/GetNexusEndpoint`     | `CloudService.GetNexusEndpoint`                                                         |
 
-Cloud reports neither a server version nor system Search Attributes, so the proxy does not invent them. Web UI features
-gated on a server version stay off, and the UI's filters list only the Namespace's custom Search Attributes.
+Cloud reports neither a server version nor system Search Attributes. The proxy doesn't invent a server version, so Web
+UI features gated on one stay off. It does supply the built-in Search Attributes, such as `ExecutionStatus`,
+`WorkflowType`, and `StartTime`, from a list generated from a Temporal Server release, so the UI's filters list the same
+set they would against a self-hosted Temporal Service, alongside the Namespace's custom Search Attributes.
 
 This needs no configuration. It follows from an upstream already being Temporal Cloud, and the control plane is reached
 at `saas-api.tmprl.cloud:443` with that upstream's own credentials, since one Temporal Cloud API key authorizes both.
@@ -289,6 +315,7 @@ a Temporal Service that serves them.
 :::note Version note
 
 Before v0.8.0, the proxy translated only `ListNamespaces`, and only on the upstream serving Namespace-less requests.
+Before v1.1.0, `ListSearchAttributes` on a Cloud upstream returned custom Search Attributes only.
 
 :::
 
@@ -346,6 +373,26 @@ auth:
 ```
 
 `token` (for `staticToken`) and `url` (for `jwks`) are required; the remaining fields are optional.
+
+`scheme` defaults to `Bearer` when omitted or blank. Set it to `none` when the header carries the bare token with no
+prefix, such as the `x-goog-iap-jwt-assertion` header Google Cloud Identity-Aware Proxy (IAP) forwards. With `none`, the
+proxy reads the header's whole value as the token, so a value that starts with `Bearer ` is rejected.
+
+```yaml
+auth:
+  jwks:
+    url: https://www.gstatic.com/iap/verify/public_key-jwk
+    audiences:
+      - /projects/123456789/global/backendServices/987654321
+    header: x-goog-iap-jwt-assertion
+    scheme: none # The header carries a bare JWT.
+```
+
+:::note Version note
+
+`scheme: none` is new in v1.1.0.
+
+:::
 
 ### Delegate the decision to an extension server
 
@@ -418,8 +465,8 @@ Workflow.
 
 ## Present credentials to upstreams
 
-Each upstream can present its own credential to the Temporal Service, set under `credentials`. `static` is the only
-variant today; it injects a fixed API key as a bearer header on every outbound request, which is how you connect to
+Each upstream can present its own credential to the Temporal Service, set under `credentials`. As of v1.2, `static` is
+the only variant. It injects a fixed API key as a bearer header on every outbound request, which is how you connect to
 Temporal Cloud:
 
 ```yaml
@@ -430,7 +477,7 @@ upstreams:
       static:
         apiKey: ${TEMPORAL_API_KEY} # Required.
         header: authorization # Optional header override.
-        scheme: Bearer # Optional scheme override.
+        scheme: Bearer # Optional scheme override. Set none to send the bare key.
 ```
 
 Credentials require TLS to the upstream. The proxy dials over TLS by default, so this is only an issue when you also set
@@ -467,7 +514,8 @@ upstreams:
 | `keepAlive.timeout` | `15s`    | Positive.                                                                                                     |
 
 - `maxResponseSize` is the largest response a Worker gets from that upstream, including any growth from decrypting
-  payloads on the way back. A response over the limit fails with `ResourceExhausted`, which a Workflow Task with a long
+  or [decompressing](/production-deployment/temporal-proxy/compress-payloads#decompression-limits) payloads on the way
+  back. A response over the limit fails with `ResourceExhausted`, which a Workflow Task with a long
   Event History can hit.
 - `maxConnections` spreads calls round-robin across that many connections. Each SDK long poll holds an HTTP/2 stream
   for up to a minute, and a connection carries a limited number of streams, so too few connections stall calls behind
@@ -515,11 +563,11 @@ Secret and fill in the paths for you, as described in
 The two directions default differently, because a dialer can fall back on the system root pool and a listener has no
 certificate to fall back on.
 
-**Inbound, on the gateway.** The top-level `tls` block secures connections from your applications. Set `cert` and `key`
+The top-level `tls` block secures inbound connections from your applications to the gateway. Set `cert` and `key`
 for server TLS, and add `ca` to enforce mutual TLS, which requires each client to present a certificate signed by that
-CA. A gateway with no `tls` block serves plaintext, which is what local development usually handles.
+CA. A gateway with no `tls` block serves plaintext, which suits local development.
 
-**Outbound, per upstream.** Each upstream dials over TLS whether or not it declares a `tls` block:
+For outbound connections, each upstream dials over TLS whether or not it declares a `tls` block:
 
 - No `tls` block verifies the upstream against the system root certificate pool and presents no client certificate. This
   is what Temporal Cloud with an API key needs.
@@ -538,6 +586,28 @@ rather than silently picking one. The same rules govern every outbound hop, so a
 v0.6.0 made TLS the default for everything the proxy dials. Before it, an upstream with no `tls` block connected in
 plaintext. A `tls: {}` block still means what it always did, so configurations that declared one keep working, but an
 upstream that relied on the old plaintext default now needs `insecure: true`.
+
+:::
+
+### Rotate certificates
+
+The proxy re-reads every file a `tls` block references once a minute, on the gateway, the HTTP listener, each upstream,
+the Cloud API, and each extension server. Replace the files in place and new handshakes pick up the new material
+without a restart. Existing connections keep their current session until they reconnect.
+
+If a file fails to parse, or the certificate and key don't match because one was replaced before the other, the proxy
+keeps the previous material, logs an error, and retries every minute. The reload checks that the material is well
+formed, not that it's correct: a certificate missing a SAN your Clients dial reaches every instance within about a
+minute. Alert on certificate expiry and on failed reloads:
+
+```promql
+tmprl_proxy_tls_cert_expiry_timestamp_seconds - time() < 7 * 86400
+increase(tmprl_proxy_tls_reloads_total{result="failure"}[10m]) > 0
+```
+
+:::note Version note
+
+Certificate reloading is new in v1.1.0. Earlier releases read TLS files once at startup.
 
 :::
 
