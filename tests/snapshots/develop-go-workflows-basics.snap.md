@@ -1,7 +1,5 @@
 # Workflow basics - Go SDK
 
-> This section explains Workflow basics with the Go SDK
-
 ## How to develop a basic Workflow 
 
 Workflows are the fundamental unit of a Temporal Application, and it all starts with the development of a [Workflow Definition](/workflow-definition).
