@@ -175,9 +175,29 @@ Keep the `temporal-worker` App deployed with its original code while `build-1` c
 In Temporal Cloud, open your Namespace and go to **Workers** > **Create Worker Deployment**. Select **Modal** under
 **Compute**. In **Access** > **Modal Workspace**, look for the workspace that contains your App.
 
-If the workspace is already connected, continue to [step 4](#configure-the-worker-deployment-version). The steps
-below require the **Account Owner** or **Global Admin** role. If you can't confirm the connection, ask someone with
-one of those roles to check or connect the workspace.
+If the workspace is already connected and your App's environment is authorized, continue to
+[step 4](#configure-the-worker-deployment-version). Connecting or updating a workspace requires the
+**Account Owner** or **Global Admin** role. If you have neither role, ask someone who does to make the change.
+
+:::caution[Keep existing environments authorized]
+
+When you update a connection, select every Modal environment Temporal Cloud still needs. Modal shows selections
+for the signed-in Modal user, so environments authorized by another user might be missing from the selection.
+Confirm the full list with the person who last authorized the connection before approving the update. If you leave
+out an environment still in use, Temporal Cloud can lose access and stop starting Workers there.
+
+:::
+
+1. In Temporal Cloud, go to **Settings** > **Connections**.
+2. Under **Modal**, select **Connect Modal** for the first workspace. If the account already has a Modal connection,
+   select **Connect Workspace**.
+3. In the popup, sign in to Modal if prompted.
+4. Select the workspace and environment where you deployed your App. Select **Allow access** to authorize the
+   selected environments.
+5. Reopen the **Create Worker Deployment** form, select **Modal**, and confirm that the workspace appears in
+   **Access** > **Modal Workspace**.
+
+Each authorization connects one workspace. Select **Connect Workspace** again to connect another workspace.
 
 :::caution[Shared grants can interrupt Worker starts]
 
@@ -187,16 +207,6 @@ accounts share a grant, disconnecting the workspace from either account can revo
 account from starting Workers in that workspace.
 
 :::
-
-1. In Temporal Cloud, go to **Settings** > **Connections**.
-2. Under **Modal**, select **Connect Modal** for the first workspace. If the account already has a Modal connection,
-   select **Connect Workspace**.
-3. In the popup, sign in to Modal if prompted.
-4. Select the workspace where you deployed your App and approve the authorization request.
-5. Reopen the **Create Worker Deployment** form, select **Modal**, and confirm that the workspace appears in
-   **Access** > **Modal Workspace**.
-
-Each authorization connects one workspace. Select **Connect Workspace** again to connect another workspace.
 
 The workspace can appear as **Connected, not verified**. This is the status of the workspace authorization.
 The initial Worker invocation happens when you configure the Worker Deployment Version in
