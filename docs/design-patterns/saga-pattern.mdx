@@ -268,10 +268,19 @@ export async function openAccount(req: OpenAccountRequest): Promise<string> {
 
     return `Account ${req.accountId} opened`;
   } catch (err) {
-    // On error, run all compensations in reverse order (unshift keeps them in LIFO already)
-    for (const compensate of compensations) {
-      await compensate();
-    }
+    // On failure or cancellation, run the compensations in reverse order
+    // (unshift keeps them in LIFO order). A non-cancellable scope keeps them
+    // running after the Workflow is canceled.
+    await CancellationScope.nonCancellable(async () => {
+      for (const compensate of compensations) {
+        try {
+          await compensate();
+        } catch (compensationErr) {
+          // Log the failure and keep compensating.
+          log.error('Compensation failed', { error: compensationErr });
+        }
+      }
+    });
     // Re-throw so the Workflow Execution reports the original failure
     throw err;
   }
