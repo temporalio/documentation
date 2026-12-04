@@ -272,11 +272,11 @@ test("emits h1 from frontmatter title", () => {
   assertContains(markdown, "# My Page");
 });
 
-test("emits description blockquote when different from title", () => {
+test("leaves the description out of the body (the plugin puts it in frontmatter)", () => {
   const { markdown } = transformMdx(
     `---\ntitle: Page\ndescription: A longer description\n---\n\nBody`
   );
-  assertContains(markdown, "> A longer description");
+  assertEqual(markdown, "# Page\n\nBody");
 });
 
 test("drops a body H1 that duplicates the frontmatter title", () => {
