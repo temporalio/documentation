@@ -1,0 +1,37 @@
+---
+id: mcp-gateway-code-mode
+title: Durable MCP gateway with code mode
+sidebar_label: MCP gateway with code mode
+description: Use code mode to filter MCP tool results before they reach the model, and use Temporal to resume a long scan after a Worker restart.
+slug: /ai/featured/mcp-gateway-code-mode
+tags:
+  - Workflows
+  - Activities
+source_repo: https://github.com/temporal-community/temporal-ai-mcp-gateway
+source_path: README.md
+source_commit: fcfdd9f7ca6ccb49b535921207312105d5363586
+source_synced: 2026-12-04
+---
+
+import { Video, ViewSourceCodeNotice } from '@site/src/components';
+
+<Video videoId="emAjjoT_liY" title="Temporal & AI | MCP Gateway & Code Mode" />
+
+<ViewSourceCodeNotice href="https://github.com/temporal-community/temporal-ai-mcp-gateway" />
+
+When an agent scans a Notion database with direct Model Context Protocol (MCP) calls, each page body enters the
+model's context even if the agent only needs to know which pages match. With code mode, the agent sends one Python
+script to a gateway. The script calls the tools and filters the results in a sandbox. The model receives only the
+script's output.
+
+## What the demo shows
+
+The gateway runs the script in a Temporal Workflow and each Notion tool call in an Activity. The video compares a
+scan that returns every page to the model with one that returns only the matches. It then stops and restarts the
+Worker during a longer scan. The Workflow resumes and reuses the results of completed Activities.
+
+## Run the demo
+
+Follow the [project README](https://github.com/temporal-community/temporal-ai-mcp-gateway/blob/main/README.md#run-it)
+to connect the gateway to Notion and scan a database. The README shows how to run the Temporal Service and Worker
+separately so you can stop the Worker mid-scan and see the Workflow resume.

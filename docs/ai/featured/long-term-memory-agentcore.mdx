@@ -1,0 +1,36 @@
+---
+id: long-term-memory-agentcore
+title: Long-term agent memory with Amazon Bedrock AgentCore
+sidebar_label: Long-term memory with AgentCore
+description: See how a serverless film agent resumes a conversation after a Worker stops and uses Amazon Bedrock AgentCore Memory to recall preferences across visits.
+slug: /ai/featured/long-term-memory-agentcore
+tags:
+  - Workflows
+  - Activities
+source_repo: https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore
+source_path: README.md
+source_commit: ee66b902f3e12b759b71abff23a2c24876e314c3
+source_synced: 2026-12-04
+---
+
+import { Video, ViewSourceCodeNotice } from '@site/src/components';
+
+<Video videoId="JxvKyH3pNK0" title="Agent Long-Term Memory & State ft. AgentCore | Temporal + AI" />
+
+<ViewSourceCodeNotice href="https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore" />
+
+When a Worker stops in the middle of a conversation, Temporal lets a new Worker pick up where it left off.
+Nicole, a serverless film-recommendation agent, uses a Temporal Workflow to track the conversation and its next
+step. The agent uses Amazon Bedrock AgentCore Memory to recall film preferences in later conversations.
+
+## What the demo shows
+
+Nicole remembers a favorite film across visits but keeps a constraint like tonight's runtime limit with the
+current visit. When the Worker stops before saving the film selection, a new Worker resumes the same conversation
+and finishes saving the pick.
+
+## Run the demo
+
+Follow the [project README](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/main/README.md#how-to-run-nicole)
+to try the offline demo without AWS credentials or model API keys. It uses sample dialogue and film data with a
+local Temporal Service. The README also links to instructions for deploying Nicole to AgentCore.
