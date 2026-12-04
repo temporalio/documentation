@@ -59,13 +59,29 @@ file is 190 KB, 37 KB compressed, and is fetched only when the tool runs, so it 
 
 ## Measuring use
 
-Feedback reports from these tools have `src: webmcp`. Count them the same way as the other surfaces in
-[FEEDBACK.md](./FEEDBACK.md#where-agents-find-it). The other tools aren't logged.
+Each tool call sends a beacon to `/api/webmcp-log` with the tool name, whether the call succeeded, and the page path.
+The beacon carries nothing the agent sent or got back. `src/client/webmcp/index.js` wraps `registerTool` before
+registering its own tools, so it also counts calls to the Kapa search tool, as long as the Kapa widget registers it
+after the module loads. It did in every test so far.
+
+`api/webmcp-log.js` accepts a beacon only for the five known tool names. It writes one JSON line to the runtime
+logs (`"event":"webmcp"`) and one record per call to the private Blob store that the `/api/retrieve` log uses,
+under `webmcp-log/<day>/`. Read the counts with:
+
+```bash
+BLOB_READ_WRITE_TOKEN=... yarn report:webmcp-log --since 2026-12-05
+```
+
+The report counts production calls only, unless you pass `--include-preview`. It breaks them down by tool, with
+failed calls, by day, and by page.
+
+Feedback reports from `report_docs_problem` also have `src: webmcp`, and the `/api/feedback` runtime log line
+includes `src`. Count them the same way as the other surfaces in [FEEDBACK.md](./FEEDBACK.md#where-agents-find-it).
 
 ## Testing
 
 ```bash
-node --test src/client/webmcp/lib.test.js plugins/sidebar-index/index.test.js
+node --test src/client/webmcp/lib.test.js plugins/sidebar-index/index.test.js api/_webmcp-log.test.js bin/report-webmcp-log.test.js
 ```
 
 To try the tools in a browser without WebMCP support, define a stub before the page's scripts run, for example with
@@ -83,4 +99,4 @@ await page.evaluate(() => window.__tools.set_sdk_language.execute({ sdk: 'go' })
 
 Run it against `yarn build` and `yarn serve`, not `yarn start`: the `.md` files and `/sidebar-index.json` that the tools
 fetch are written only by a build. `yarn serve` has no `/api/feedback`, so intercept that request with `page.route` to see the
-body `report_docs_problem` sends.
+body `report_docs_problem` sends. Intercept `/api/webmcp-log` the same way to see the usage beacons.
