@@ -20,6 +20,9 @@
     "api/feedback.js": {
       "maxDuration": 10
     },
+    "api/webmcp-log.js": {
+      "maxDuration": 10
+    },
     "api/feedback-digest.js": {
       "maxDuration": 60
     }
