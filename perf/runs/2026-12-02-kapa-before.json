@@ -1,0 +1,2114 @@
+{
+  "schema": 1,
+  "label": "kapa-before",
+  "createdAt": "2026-12-02T23:22:27.582Z",
+  "base": "https://docs.temporal.io",
+  "runsPerPage": 5,
+  "lighthouseVersions": [
+    "13.6.0"
+  ],
+  "results": [
+    {
+      "path": "/",
+      "kind": "Home page",
+      "formFactor": "mobile",
+      "url": "https://docs.temporal.io/",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 67,
+        "a11y": 98,
+        "fcp": 1201.0238989615573,
+        "lcp": 1201.0238989615573,
+        "tbt": 1626.5000000000018,
+        "cls": 0,
+        "si": 5966.97740603385,
+        "mainThread": 5219.097599999944,
+        "thirdPartyMainThread": 2060.606005191803,
+        "bytes": 5237601,
+        "scriptBytes": 3759827,
+        "thirdPartyBytes": 2929087,
+        "requests": 190,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "Google Tag Manager": {
+          "mainThread": 523.3200013637543,
+          "bytes": 758308
+        },
+        "Google CDN": {
+          "mainThread": 417.3620047569275,
+          "bytes": 762549
+        },
+        "reddit": {
+          "mainThread": 324.88799929618835,
+          "bytes": 29978
+        },
+        "kapa.ai": {
+          "mainThread": 233.21200037002563,
+          "bytes": 455798
+        },
+        "Facebook": {
+          "mainThread": 210.40600037574768,
+          "bytes": 278471
+        },
+        "TikTok": {
+          "mainThread": 101.05399918556213,
+          "bytes": 162296
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 82.05199956893921,
+          "bytes": 163225
+        },
+        "reo.dev": {
+          "mainThread": 35.57200002670288,
+          "bytes": 63545
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 32.4970006942749,
+          "bytes": 35682
+        },
+        "vector.co": {
+          "mainThread": 22.171000242233276,
+          "bytes": 73370
+        },
+        "Google Analytics": {
+          "mainThread": 21.28399968147278,
+          "bytes": 25040
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 13.256000280380249,
+          "bytes": 20146
+        },
+        "cr-relay.com": {
+          "mainThread": 12.646001100540161,
+          "bytes": 7686
+        },
+        "LinkedIn Ads": {
+          "mainThread": 11.394000053405762,
+          "bytes": 24348
+        },
+        "Marketo": {
+          "mainThread": 5.026000261306763,
+          "bytes": 6892
+        },
+        "zi-scripts.com": {
+          "mainThread": 3.3500001430511475,
+          "bytes": 6876
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 2.3410000801086426,
+          "bytes": 11950
+        },
+        "zoominfo.com": {
+          "mainThread": 0.028999805450439453,
+          "bytes": 4332
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1764
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35480
+        },
+        "openai.com": {
+          "mainThread": 0,
+          "bytes": 0
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:22:29.583Z",
+          "score": 67,
+          "a11y": 98,
+          "fcp": 1201.0238989615573,
+          "lcp": 1201.0238989615573,
+          "tbt": 1626.5000000000018,
+          "cls": 0,
+          "si": 6639.970494728156,
+          "mainThread": 5219.097599999944,
+          "thirdPartyMainThread": 2060.606005191803,
+          "bytes": 4727694,
+          "scriptBytes": 3759328,
+          "thirdPartyBytes": 2931529,
+          "requests": 175,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 1011,
+          "thirdParties": {
+            "Google Tag Manager": 523,
+            "Google CDN": 417,
+            "reddit": 334,
+            "kapa.ai": 233,
+            "Facebook": 210,
+            "TikTok": 101,
+            "Amplitude Mobile Analytics": 82,
+            "reo.dev": 36,
+            "Other Google APIs/SDKs": 32,
+            "vector.co": 22,
+            "Google Analytics": 21,
+            "Twitter Online Conversion Tracking": 13,
+            "cr-relay.com": 13,
+            "LinkedIn Ads": 11,
+            "Marketo": 5,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:23:51.338Z",
+          "score": 71,
+          "a11y": 98,
+          "fcp": 1201.0185503846142,
+          "lcp": 1201.0185503846142,
+          "tbt": 1144.5,
+          "cls": 0,
+          "si": 5966.97740603385,
+          "mainThread": 4461.699599999819,
+          "thirdPartyMainThread": 1810.7760033607483,
+          "bytes": 5237601,
+          "scriptBytes": 3759304,
+          "thirdPartyBytes": 2929027,
+          "requests": 191,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 966,
+          "thirdParties": {
+            "Google Tag Manager": 446,
+            "Google CDN": 368,
+            "reddit": 325,
+            "kapa.ai": 210,
+            "Facebook": 159,
+            "TikTok": 89,
+            "Amplitude Mobile Analytics": 70,
+            "reo.dev": 31,
+            "Other Google APIs/SDKs": 29,
+            "vector.co": 21,
+            "Google Analytics": 19,
+            "Twitter Online Conversion Tracking": 13,
+            "cr-relay.com": 11,
+            "LinkedIn Ads": 10,
+            "Marketo": 5,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:25:14.077Z",
+          "score": 66,
+          "a11y": 98,
+          "fcp": 1201.0290400734502,
+          "lcp": 1201.0290400734502,
+          "tbt": 2851.0000000000036,
+          "cls": 0,
+          "si": 5661.402098650403,
+          "mainThread": 7196.653200000032,
+          "thirdPartyMainThread": 2860.6780047416687,
+          "bytes": 5271909,
+          "scriptBytes": 3797413,
+          "thirdPartyBytes": 2965716,
+          "requests": 186,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 592.5,
+          "thirdParties": {
+            "Google Tag Manager": 1037,
+            "Google CDN": 499,
+            "kapa.ai": 376,
+            "Facebook": 274,
+            "TikTok": 166,
+            "Amplitude Mobile Analytics": 123,
+            "reddit": 71,
+            "reo.dev": 59,
+            "Other Google APIs/SDKs": 51,
+            "Google Analytics": 47,
+            "openai.com": 41,
+            "vector.co": 33,
+            "LinkedIn Ads": 23,
+            "Twitter Online Conversion Tracking": 22,
+            "cr-relay.com": 21,
+            "Marketo": 8,
+            "Google/Doubleclick Ads": 5,
+            "zi-scripts.com": 4,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0,
+            "zoominfo.com": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:26:37.954Z",
+          "score": 67,
+          "a11y": 98,
+          "fcp": 1201.0419591038049,
+          "lcp": 1201.0419591038049,
+          "tbt": 3715.999999999998,
+          "cls": 0,
+          "si": 4870.340722259445,
+          "mainThread": 9223.08480000031,
+          "thirdPartyMainThread": 3791.16300368309,
+          "bytes": 5392371,
+          "scriptBytes": 3760112,
+          "thirdPartyBytes": 2928581,
+          "requests": 197,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 541.5,
+          "thirdParties": {
+            "Google Tag Manager": 1174,
+            "Google CDN": 677,
+            "reddit": 488,
+            "kapa.ai": 464,
+            "Facebook": 332,
+            "TikTok": 196,
+            "Amplitude Mobile Analytics": 145,
+            "reo.dev": 73,
+            "Google Analytics": 56,
+            "Other Google APIs/SDKs": 54,
+            "vector.co": 40,
+            "Twitter Online Conversion Tracking": 29,
+            "LinkedIn Ads": 24,
+            "cr-relay.com": 23,
+            "Marketo": 7,
+            "Google/Doubleclick Ads": 5,
+            "zi-scripts.com": 4,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:27:39.052Z",
+          "score": 69,
+          "a11y": 98,
+          "fcp": 1201.0213659071428,
+          "lcp": 1201.0213659071428,
+          "tbt": 1302.5,
+          "cls": 0,
+          "si": 6689.945775306326,
+          "mainThread": 4451.301599999874,
+          "thirdPartyMainThread": 1815.7020120620728,
+          "bytes": 5237426,
+          "scriptBytes": 3759827,
+          "thirdPartyBytes": 2929087,
+          "requests": 190,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 1193.5,
+          "thirdParties": {
+            "Google Tag Manager": 512,
+            "Google CDN": 365,
+            "reddit": 277,
+            "kapa.ai": 199,
+            "Facebook": 155,
+            "TikTok": 93,
+            "Amplitude Mobile Analytics": 74,
+            "reo.dev": 30,
+            "Other Google APIs/SDKs": 29,
+            "vector.co": 20,
+            "Google Analytics": 20,
+            "Twitter Online Conversion Tracking": 13,
+            "LinkedIn Ads": 10,
+            "cr-relay.com": 10,
+            "Marketo": 4,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 0,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "url",
+        "metrics": {
+          "lcp": 1181,
+          "inp": 191,
+          "cls": 0,
+          "fcp": 1285,
+          "ttfb": 548
+        }
+      }
+    },
+    {
+      "path": "/",
+      "kind": "Home page",
+      "formFactor": "desktop",
+      "url": "https://docs.temporal.io/",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 66,
+        "a11y": 98,
+        "fcp": 281.02474170885563,
+        "lcp": 281.02474170885563,
+        "tbt": 2101.0000000000023,
+        "cls": 0.0001054486637101663,
+        "si": 2040.3517407999684,
+        "mainThread": 7046.997000000226,
+        "thirdPartyMainThread": 2695.7100015878677,
+        "bytes": 5402993,
+        "scriptBytes": 3844853,
+        "thirdPartyBytes": 3014636,
+        "requests": 194,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "Google Tag Manager": {
+          "mainThread": 782.9200015068054,
+          "bytes": 758325
+        },
+        "Google CDN": {
+          "mainThread": 456.7069981098175,
+          "bytes": 762549
+        },
+        "reddit": {
+          "mainThread": 338.39200019836426,
+          "bytes": 29978
+        },
+        "kapa.ai": {
+          "mainThread": 269.84499955177307,
+          "bytes": 455798
+        },
+        "Facebook": {
+          "mainThread": 237.47499990463257,
+          "bytes": 278453
+        },
+        "TikTok": {
+          "mainThread": 144.86600017547607,
+          "bytes": 162247
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 109.0809998512268,
+          "bytes": 163226
+        },
+        "reo.dev": {
+          "mainThread": 62.77000331878662,
+          "bytes": 111421
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 46.89800000190735,
+          "bytes": 35840
+        },
+        "Google Analytics": {
+          "mainThread": 38.883999824523926,
+          "bytes": 25040
+        },
+        "vector.co": {
+          "mainThread": 29.558000087738037,
+          "bytes": 73370
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 16.914000034332275,
+          "bytes": 20147
+        },
+        "cr-relay.com": {
+          "mainThread": 18.431999683380127,
+          "bytes": 7686
+        },
+        "LinkedIn Ads": {
+          "mainThread": 19.315999507904053,
+          "bytes": 24508
+        },
+        "Marketo": {
+          "mainThread": 7.078999996185303,
+          "bytes": 6892
+        },
+        "zi-scripts.com": {
+          "mainThread": 3.7740001678466797,
+          "bytes": 6877
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 3.4190001487731934,
+          "bytes": 11854
+        },
+        "zoominfo.com": {
+          "mainThread": 0.032000064849853516,
+          "bytes": 3348
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1765
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35480
+        },
+        "openai.com": {
+          "mainThread": 21.630000114440918,
+          "bytes": 40243
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:22:29.750Z",
+          "score": 66,
+          "a11y": 98,
+          "fcp": 281.03123925767966,
+          "lcp": 281.03123925767966,
+          "tbt": 1529.2319421351235,
+          "cls": 0.0001054486637101663,
+          "si": 2040.3517407999684,
+          "mainThread": 5488.601000000022,
+          "thirdPartyMainThread": 2437.4859993457794,
+          "bytes": 5285977,
+          "scriptBytes": 3808396,
+          "thirdPartyBytes": 2977645,
+          "requests": 191,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 874.5,
+          "thirdParties": {
+            "Google Tag Manager": 641,
+            "Google CDN": 457,
+            "reddit": 454,
+            "kapa.ai": 270,
+            "Facebook": 190,
+            "TikTok": 126,
+            "Amplitude Mobile Analytics": 102,
+            "reo.dev": 53,
+            "Other Google APIs/SDKs": 34,
+            "Google Analytics": 28,
+            "vector.co": 26,
+            "Twitter Online Conversion Tracking": 17,
+            "cr-relay.com": 16,
+            "LinkedIn Ads": 12,
+            "Marketo": 5,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:23:55.743Z",
+          "score": 65,
+          "a11y": 98,
+          "fcp": 282.017482484821,
+          "lcp": 282.017482484821,
+          "tbt": 2392.5,
+          "cls": 0.0001054486637101663,
+          "si": 2284.932016054773,
+          "mainThread": 7079.78400000011,
+          "thirdPartyMainThread": 3217.822006702423,
+          "bytes": 5366641,
+          "scriptBytes": 3806957,
+          "thirdPartyBytes": 2976123,
+          "requests": 194,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 730,
+          "thirdParties": {
+            "Google Tag Manager": 907,
+            "Google CDN": 595,
+            "reddit": 561,
+            "kapa.ai": 342,
+            "Facebook": 243,
+            "Amplitude Mobile Analytics": 172,
+            "TikTok": 148,
+            "reo.dev": 63,
+            "Other Google APIs/SDKs": 47,
+            "Google Analytics": 39,
+            "vector.co": 30,
+            "Twitter Online Conversion Tracking": 20,
+            "LinkedIn Ads": 19,
+            "cr-relay.com": 18,
+            "Marketo": 7,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:25:58.209Z",
+          "score": 69,
+          "a11y": 98,
+          "fcp": 281.0225623901376,
+          "lcp": 281.0225623901376,
+          "tbt": 939.9999999999991,
+          "cls": 0.0001054486637101663,
+          "si": 1861.9979984433562,
+          "mainThread": 4028.5539999999783,
+          "thirdPartyMainThread": 1961.516014099121,
+          "bytes": 5405965,
+          "scriptBytes": 3844853,
+          "thirdPartyBytes": 3016242,
+          "requests": 195,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 1175,
+          "thirdParties": {
+            "Google Tag Manager": 550,
+            "Google CDN": 370,
+            "reddit": 309,
+            "kapa.ai": 215,
+            "Facebook": 171,
+            "TikTok": 89,
+            "Amplitude Mobile Analytics": 79,
+            "reo.dev": 38,
+            "Other Google APIs/SDKs": 31,
+            "vector.co": 24,
+            "openai.com": 22,
+            "Google Analytics": 20,
+            "Twitter Online Conversion Tracking": 12,
+            "LinkedIn Ads": 12,
+            "cr-relay.com": 11,
+            "Marketo": 4,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "Google Fonts": 0,
+            "run.app": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:26:51.330Z",
+          "score": 65,
+          "a11y": 98,
+          "fcp": 281.02387797259115,
+          "lcp": 281.02387797259115,
+          "tbt": 3107.499999999999,
+          "cls": 0.0001054486637101663,
+          "si": 2416.9989614495657,
+          "mainThread": 7102.153999999962,
+          "thirdPartyMainThread": 3175.4479998350143,
+          "bytes": 5402993,
+          "scriptBytes": 3845385,
+          "thirdPartyBytes": 3014636,
+          "requests": 188,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 581.5,
+          "thirdParties": {
+            "Google Tag Manager": 1131,
+            "Google CDN": 612,
+            "kapa.ai": 366,
+            "Facebook": 329,
+            "TikTok": 193,
+            "Amplitude Mobile Analytics": 151,
+            "reo.dev": 72,
+            "Other Google APIs/SDKs": 58,
+            "reddit": 56,
+            "vector.co": 46,
+            "Google Analytics": 41,
+            "openai.com": 38,
+            "LinkedIn Ads": 23,
+            "cr-relay.com": 21,
+            "Twitter Online Conversion Tracking": 20,
+            "Marketo": 9,
+            "zi-scripts.com": 5,
+            "Google/Doubleclick Ads": 5,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0,
+            "zoominfo.com": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:28:39.159Z",
+          "score": 67,
+          "a11y": 98,
+          "fcp": 281.02474170885563,
+          "lcp": 281.02474170885563,
+          "tbt": 2101.0000000000023,
+          "cls": 0.0001054486637101663,
+          "si": 1805.8835016647147,
+          "mainThread": 7046.997000000226,
+          "thirdPartyMainThread": 2695.7100015878677,
+          "bytes": 5405737,
+          "scriptBytes": 3845345,
+          "thirdPartyBytes": 3016282,
+          "requests": 198,
+          "lcpElement": "Temporal is an open-source platform for building reliable applications. Tempora…",
+          "benchmarkIndex": 973,
+          "thirdParties": {
+            "Google Tag Manager": 783,
+            "Google CDN": 424,
+            "reddit": 338,
+            "kapa.ai": 249,
+            "Facebook": 237,
+            "reo.dev": 145,
+            "TikTok": 145,
+            "Amplitude Mobile Analytics": 109,
+            "Google Analytics": 59,
+            "Other Google APIs/SDKs": 47,
+            "cr-relay.com": 40,
+            "vector.co": 35,
+            "openai.com": 34,
+            "LinkedIn Ads": 20,
+            "Twitter Online Conversion Tracking": 13,
+            "Marketo": 10,
+            "Google/Doubleclick Ads": 4,
+            "zi-scripts.com": 3,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 0,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "url",
+        "metrics": {
+          "lcp": 880,
+          "inp": 126,
+          "cls": 0,
+          "fcp": 871,
+          "ttfb": 327
+        }
+      }
+    },
+    {
+      "path": "/workflows",
+      "kind": "Encyclopedia concept page",
+      "formFactor": "mobile",
+      "url": "https://docs.temporal.io/workflows",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 45,
+        "a11y": 100,
+        "fcp": 1052.0316370843202,
+        "lcp": 6689.1879380047685,
+        "tbt": 1734.5,
+        "cls": 0,
+        "si": 5998.0200883922425,
+        "mainThread": 6131.811599999939,
+        "thirdPartyMainThread": 2461.183000003919,
+        "bytes": 5434747,
+        "scriptBytes": 3761013,
+        "thirdPartyBytes": 2943632,
+        "requests": 177,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "Google Tag Manager": {
+          "mainThread": 705.4030000036582,
+          "bytes": 758308
+        },
+        "Google CDN": {
+          "mainThread": 385.3789978027344,
+          "bytes": 762549
+        },
+        "reddit": {
+          "mainThread": 522.2910000020638,
+          "bytes": 29978
+        },
+        "kapa.ai": {
+          "mainThread": 237.70599999744445,
+          "bytes": 455798
+        },
+        "Facebook": {
+          "mainThread": 186.8840000005439,
+          "bytes": 278453
+        },
+        "TikTok": {
+          "mainThread": 107.93499999959022,
+          "bytes": 162077
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 91.34200167655945,
+          "bytes": 163225
+        },
+        "reo.dev": {
+          "mainThread": 37.156999996863306,
+          "bytes": 63545
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 38.68599999975413,
+          "bytes": 35946
+        },
+        "vector.co": {
+          "mainThread": 22.197999954223633,
+          "bytes": 73370
+        },
+        "Google Analytics": {
+          "mainThread": 41.6739999987185,
+          "bytes": 25040
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 16.770000000484288,
+          "bytes": 20147
+        },
+        "LinkedIn Ads": {
+          "mainThread": 17.571999999694526,
+          "bytes": 23974
+        },
+        "cr-relay.com": {
+          "mainThread": 19.599000002257526,
+          "bytes": 7686
+        },
+        "Marketo": {
+          "mainThread": 7.716000000014901,
+          "bytes": 6892
+        },
+        "zi-scripts.com": {
+          "mainThread": 3.2939999997615814,
+          "bytes": 6875
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 2.7180000003427267,
+          "bytes": 11922
+        },
+        "zoominfo.com": {
+          "mainThread": 0.039999961853027344,
+          "bytes": 4336
+        },
+        "YouTube": {
+          "mainThread": 0,
+          "bytes": 15541
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1765
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35479
+        },
+        "openai.com": {
+          "mainThread": 0,
+          "bytes": 0
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:22:29.464Z",
+          "score": 46,
+          "a11y": 100,
+          "fcp": 1052.0316370843202,
+          "lcp": 6258.240441840834,
+          "tbt": 1286.5,
+          "cls": 0,
+          "si": 7315.785019510439,
+          "mainThread": 4577.638799999823,
+          "thirdPartyMainThread": 1999.3780047893524,
+          "bytes": 5357225,
+          "scriptBytes": 3761271,
+          "thirdPartyBytes": 2944275,
+          "requests": 172,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 1102,
+          "thirdParties": {
+            "Google Tag Manager": 529,
+            "Google CDN": 385,
+            "reddit": 380,
+            "kapa.ai": 221,
+            "Facebook": 162,
+            "TikTok": 90,
+            "Amplitude Mobile Analytics": 81,
+            "reo.dev": 32,
+            "Other Google APIs/SDKs": 31,
+            "vector.co": 22,
+            "Google Analytics": 22,
+            "Twitter Online Conversion Tracking": 13,
+            "LinkedIn Ads": 10,
+            "cr-relay.com": 10,
+            "Marketo": 5,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:23:55.061Z",
+          "score": 45,
+          "a11y": 100,
+          "fcp": 1052.0317233883595,
+          "lcp": 8119.991133572928,
+          "tbt": 1327.5,
+          "cls": 0,
+          "si": 5989.433038827504,
+          "mainThread": 5161.279199999966,
+          "thirdPartyMainThread": 2084.521999835968,
+          "bytes": 5434747,
+          "scriptBytes": 3799881,
+          "thirdPartyBytes": 3021260,
+          "requests": 177,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 993.5,
+          "thirdParties": {
+            "Google Tag Manager": 548,
+            "reddit": 410,
+            "Google CDN": 372,
+            "kapa.ai": 221,
+            "Facebook": 160,
+            "TikTok": 94,
+            "Amplitude Mobile Analytics": 91,
+            "Other Google APIs/SDKs": 35,
+            "reo.dev": 34,
+            "Google Analytics": 25,
+            "openai.com": 24,
+            "vector.co": 24,
+            "Twitter Online Conversion Tracking": 15,
+            "cr-relay.com": 12,
+            "LinkedIn Ads": 11,
+            "Marketo": 4,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "Google Fonts": 0,
+            "run.app": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:24:59.250Z",
+          "score": 30,
+          "a11y": 100,
+          "fcp": 3684.167095179722,
+          "lcp": 13104.52300568495,
+          "tbt": 3461.9999999999945,
+          "cls": 0,
+          "si": 9444.4549131981,
+          "mainThread": 9616.71600000025,
+          "thirdPartyMainThread": 3940.5600094795227,
+          "bytes": 5750997,
+          "scriptBytes": 3761013,
+          "thirdPartyBytes": 2942503,
+          "requests": 182,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 574,
+          "thirdParties": {
+            "Google Tag Manager": 1180,
+            "reddit": 721,
+            "Google CDN": 691,
+            "kapa.ai": 367,
+            "Facebook": 334,
+            "TikTok": 172,
+            "Amplitude Mobile Analytics": 149,
+            "Other Google APIs/SDKs": 65,
+            "reo.dev": 63,
+            "Google Analytics": 62,
+            "vector.co": 38,
+            "Twitter Online Conversion Tracking": 25,
+            "cr-relay.com": 23,
+            "LinkedIn Ads": 19,
+            "Marketo": 19,
+            "zi-scripts.com": 7,
+            "Google/Doubleclick Ads": 5,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:26:32.503Z",
+          "score": 65,
+          "a11y": 100,
+          "fcp": 1051.0316381109033,
+          "lcp": 2401.08858671053,
+          "tbt": 1734.5,
+          "cls": 0,
+          "si": 5998.0200883922425,
+          "mainThread": 6131.811599999939,
+          "thirdPartyMainThread": 2461.183000003919,
+          "bytes": 5107242,
+          "scriptBytes": 3761007,
+          "thirdPartyBytes": 2943413,
+          "requests": 168,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 1045.5,
+          "thirdParties": {
+            "Google Tag Manager": 705,
+            "reddit": 522,
+            "Google CDN": 405,
+            "kapa.ai": 238,
+            "Facebook": 190,
+            "TikTok": 108,
+            "Amplitude Mobile Analytics": 82,
+            "Google Analytics": 42,
+            "Other Google APIs/SDKs": 39,
+            "reo.dev": 37,
+            "vector.co": 22,
+            "cr-relay.com": 20,
+            "LinkedIn Ads": 18,
+            "Twitter Online Conversion Tracking": 17,
+            "Marketo": 8,
+            "zi-scripts.com": 7,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:28:48.696Z",
+          "score": 44,
+          "a11y": 100,
+          "fcp": 1052.023492250596,
+          "lcp": 6689.1879380047685,
+          "tbt": 2096.5,
+          "cls": 0,
+          "si": 5791.762339919002,
+          "mainThread": 6842.954399999995,
+          "thirdPartyMainThread": 2640.6630000062287,
+          "bytes": 5513085,
+          "scriptBytes": 3760999,
+          "thirdPartyBytes": 2943632,
+          "requests": 179,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 1068.5,
+          "thirdParties": {
+            "Google Tag Manager": 786,
+            "reddit": 550,
+            "Google CDN": 382,
+            "kapa.ai": 269,
+            "Facebook": 187,
+            "TikTok": 115,
+            "Amplitude Mobile Analytics": 98,
+            "Other Google APIs/SDKs": 64,
+            "Google Analytics": 59,
+            "reo.dev": 37,
+            "vector.co": 22,
+            "cr-relay.com": 21,
+            "LinkedIn Ads": 18,
+            "Twitter Online Conversion Tracking": 17,
+            "Marketo": 8,
+            "Google/Doubleclick Ads": 4,
+            "zi-scripts.com": 3,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 0,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "url",
+        "metrics": {
+          "lcp": 1445,
+          "cls": 0,
+          "fcp": 1114
+        }
+      }
+    },
+    {
+      "path": "/workflows",
+      "kind": "Encyclopedia concept page",
+      "formFactor": "desktop",
+      "url": "https://docs.temporal.io/workflows",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 59,
+        "a11y": 100,
+        "fcp": 281.06424250510037,
+        "lcp": 1614.0330946936654,
+        "tbt": 3477.9999999999995,
+        "cls": 0.0001054486637101663,
+        "si": 2275.617453743287,
+        "mainThread": 8883.0240000002,
+        "thirdPartyMainThread": 3761.9010026454926,
+        "bytes": 5977419,
+        "scriptBytes": 3809295,
+        "thirdPartyBytes": 2992839,
+        "requests": 196,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "Google Tag Manager": {
+          "mainThread": 1086.0410017967224,
+          "bytes": 758315
+        },
+        "Google CDN": {
+          "mainThread": 680.9030025005341,
+          "bytes": 762549
+        },
+        "reddit": {
+          "mainThread": 648.5999970436096,
+          "bytes": 29978
+        },
+        "kapa.ai": {
+          "mainThread": 450.37999987602234,
+          "bytes": 455823
+        },
+        "Facebook": {
+          "mainThread": 303.88199973106384,
+          "bytes": 278453
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 184.5240000486374,
+          "bytes": 164049
+        },
+        "TikTok": {
+          "mainThread": 176.98600029945374,
+          "bytes": 162307
+        },
+        "reo.dev": {
+          "mainThread": 73.39199590682983,
+          "bytes": 111421
+        },
+        "Google Analytics": {
+          "mainThread": 43.29600012302399,
+          "bytes": 25040
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 56.884000062942505,
+          "bytes": 35758
+        },
+        "vector.co": {
+          "mainThread": 36.668999910354614,
+          "bytes": 73370
+        },
+        "cr-relay.com": {
+          "mainThread": 26.1589994430542,
+          "bytes": 7686
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 24.003000259399414,
+          "bytes": 20147
+        },
+        "LinkedIn Ads": {
+          "mainThread": 20.492999792099,
+          "bytes": 23974
+        },
+        "Marketo": {
+          "mainThread": 10.048999786376953,
+          "bytes": 6892
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 4.419999837875366,
+          "bytes": 11847
+        },
+        "zi-scripts.com": {
+          "mainThread": 4.103999853134155,
+          "bytes": 6876
+        },
+        "zoominfo.com": {
+          "mainThread": 0.034000396728515625,
+          "bytes": 3350
+        },
+        "YouTube": {
+          "mainThread": 0,
+          "bytes": 15540
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1765
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35480
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:22:30.452Z",
+          "score": 59,
+          "a11y": 100,
+          "fcp": 281.55140086239385,
+          "lcp": 1617.2431283279573,
+          "tbt": 3502.9070913970977,
+          "cls": 0.0001054486637101663,
+          "si": 2275.617453743287,
+          "mainThread": 9160.163000000179,
+          "thirdPartyMainThread": 4090.4960041046143,
+          "bytes": 5977419,
+          "scriptBytes": 3809825,
+          "thirdPartyBytes": 2992839,
+          "requests": 197,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 556.5,
+          "thirdParties": {
+            "Google Tag Manager": 1196,
+            "Google CDN": 681,
+            "reddit": 649,
+            "kapa.ai": 461,
+            "Facebook": 326,
+            "Amplitude Mobile Analytics": 221,
+            "TikTok": 205,
+            "reo.dev": 83,
+            "Google Analytics": 67,
+            "Other Google APIs/SDKs": 64,
+            "vector.co": 41,
+            "cr-relay.com": 31,
+            "Twitter Online Conversion Tracking": 24,
+            "LinkedIn Ads": 19,
+            "Marketo": 13,
+            "Google/Doubleclick Ads": 4,
+            "zi-scripts.com": 4,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:23:36.154Z",
+          "score": 63,
+          "a11y": 100,
+          "fcp": 281.0314231512803,
+          "lcp": 1522.8750676600157,
+          "tbt": 1209.5000000000014,
+          "cls": 0.0001054486637101663,
+          "si": 1741.775400775839,
+          "mainThread": 5490.81500000003,
+          "thirdPartyMainThread": 2239.2270085811615,
+          "bytes": 5975307,
+          "scriptBytes": 3809073,
+          "thirdPartyBytes": 2990863,
+          "requests": 190,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 1210,
+          "thirdParties": {
+            "Google Tag Manager": 568,
+            "reddit": 544,
+            "Google CDN": 376,
+            "kapa.ai": 203,
+            "Facebook": 176,
+            "Amplitude Mobile Analytics": 98,
+            "TikTok": 92,
+            "reo.dev": 45,
+            "Other Google APIs/SDKs": 32,
+            "Google Analytics": 28,
+            "cr-relay.com": 18,
+            "vector.co": 16,
+            "Twitter Online Conversion Tracking": 14,
+            "LinkedIn Ads": 11,
+            "Marketo": 11,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:25:07.378Z",
+          "score": 59,
+          "a11y": 100,
+          "fcp": 281.0357540637506,
+          "lcp": 1621.7423054488884,
+          "tbt": 3572.089586829109,
+          "cls": 0.0001054486637101663,
+          "si": 2370.4451337644805,
+          "mainThread": 9287.701000000114,
+          "thirdPartyMainThread": 3950.590989589691,
+          "bytes": 5977112,
+          "scriptBytes": 3809535,
+          "thirdPartyBytes": 2992554,
+          "requests": 198,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 539,
+          "thirdParties": {
+            "Google Tag Manager": 1086,
+            "Google CDN": 738,
+            "reddit": 665,
+            "kapa.ai": 412,
+            "Facebook": 329,
+            "Amplitude Mobile Analytics": 201,
+            "TikTok": 193,
+            "reo.dev": 73,
+            "Other Google APIs/SDKs": 65,
+            "Google Analytics": 56,
+            "vector.co": 36,
+            "cr-relay.com": 31,
+            "Twitter Online Conversion Tracking": 25,
+            "LinkedIn Ads": 23,
+            "Marketo": 10,
+            "zi-scripts.com": 5,
+            "Google/Doubleclick Ads": 4,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:26:42.571Z",
+          "score": 64,
+          "a11y": 100,
+          "fcp": 286.0277097255336,
+          "lcp": 880.0313746216734,
+          "tbt": 3477.9999999999995,
+          "cls": 0.0001054486637101663,
+          "si": 2312.176119777036,
+          "mainThread": 8883.0240000002,
+          "thirdPartyMainThread": 3741.670997738838,
+          "bytes": 6012759,
+          "scriptBytes": 3809295,
+          "thirdPartyBytes": 3028890,
+          "requests": 192,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 649.5,
+          "thirdParties": {
+            "Google Tag Manager": 1110,
+            "reddit": 645,
+            "Google CDN": 593,
+            "kapa.ai": 450,
+            "Facebook": 304,
+            "Amplitude Mobile Analytics": 185,
+            "TikTok": 165,
+            "reo.dev": 72,
+            "Other Google APIs/SDKs": 53,
+            "Google Analytics": 43,
+            "vector.co": 37,
+            "Twitter Online Conversion Tracking": 25,
+            "LinkedIn Ads": 21,
+            "cr-relay.com": 21,
+            "Marketo": 9,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 4,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:27:56.636Z",
+          "score": 59,
+          "a11y": 100,
+          "fcp": 281.06424250510037,
+          "lcp": 1614.0330946936654,
+          "tbt": 2909.500000000001,
+          "cls": 0.0001054486637101663,
+          "si": 2231.9785093867977,
+          "mainThread": 8530.235000000064,
+          "thirdPartyMainThread": 3761.9010026454926,
+          "bytes": 6009581,
+          "scriptBytes": 3809142,
+          "thirdPartyBytes": 3025584,
+          "requests": 196,
+          "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
+          "benchmarkIndex": 724.5,
+          "thirdParties": {
+            "Google Tag Manager": 929,
+            "Google CDN": 769,
+            "reddit": 702,
+            "kapa.ai": 454,
+            "Facebook": 258,
+            "Amplitude Mobile Analytics": 179,
+            "TikTok": 177,
+            "reo.dev": 75,
+            "Other Google APIs/SDKs": 57,
+            "vector.co": 40,
+            "Google Analytics": 38,
+            "cr-relay.com": 26,
+            "LinkedIn Ads": 20,
+            "Twitter Online Conversion Tracking": 19,
+            "Marketo": 8,
+            "Google/Doubleclick Ads": 4,
+            "zi-scripts.com": 4,
+            "zoominfo.com": 0,
+            "YouTube": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 0,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "url",
+        "metrics": {
+          "lcp": 1091,
+          "inp": 136,
+          "cls": 0,
+          "fcp": 827,
+          "ttfb": 355
+        }
+      }
+    },
+    {
+      "path": "/develop/go/workflows/basics",
+      "kind": "Develop page, heavy on code",
+      "formFactor": "mobile",
+      "url": "https://docs.temporal.io/develop/go/workflows/basics",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 46,
+        "a11y": 96,
+        "fcp": 1201.0325912611752,
+        "lcp": 7610.172219770309,
+        "tbt": 1373.5,
+        "cls": 0.0003168924899140165,
+        "si": 6539.491583858815,
+        "mainThread": 6528.090000000067,
+        "thirdPartyMainThread": 2727.9620068073273,
+        "bytes": 4987606,
+        "scriptBytes": 3576973,
+        "thirdPartyBytes": 2928897,
+        "requests": 169,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "reddit": {
+          "mainThread": 1062.762003660202,
+          "bytes": 29978
+        },
+        "Google Tag Manager": {
+          "mainThread": 554.371001958847,
+          "bytes": 758315
+        },
+        "Google CDN": {
+          "mainThread": 378.217999458313,
+          "bytes": 762549
+        },
+        "kapa.ai": {
+          "mainThread": 213.7310004234314,
+          "bytes": 455798
+        },
+        "Facebook": {
+          "mainThread": 169.69500064849854,
+          "bytes": 278453
+        },
+        "TikTok": {
+          "mainThread": 101.9850025177002,
+          "bytes": 162288
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 82.42600059509277,
+          "bytes": 163225
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 33.39599943161011,
+          "bytes": 35887
+        },
+        "reo.dev": {
+          "mainThread": 38.15799808502197,
+          "bytes": 63545
+        },
+        "Google Analytics": {
+          "mainThread": 34.10400032997131,
+          "bytes": 25040
+        },
+        "vector.co": {
+          "mainThread": 20.854000091552734,
+          "bytes": 73371
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 14.289000034332275,
+          "bytes": 20146
+        },
+        "LinkedIn Ads": {
+          "mainThread": 11.758000373840332,
+          "bytes": 24347
+        },
+        "cr-relay.com": {
+          "mainThread": 13.556999444961548,
+          "bytes": 7686
+        },
+        "Marketo": {
+          "mainThread": 7.796000003814697,
+          "bytes": 6892
+        },
+        "zi-scripts.com": {
+          "mainThread": 4.31000018119812,
+          "bytes": 7153
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 2.3450000286102295,
+          "bytes": 12010
+        },
+        "zoominfo.com": {
+          "mainThread": 0.03299975395202637,
+          "bytes": 4335
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1765
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35480
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:22:29.552Z",
+          "score": 49,
+          "a11y": 96,
+          "fcp": 3686.5711287410645,
+          "lcp": 3686.5711287410645,
+          "tbt": 1285,
+          "cls": 0,
+          "si": 9139.191229738111,
+          "mainThread": 5393.5991999998605,
+          "thirdPartyMainThread": 2485.1430010795593,
+          "bytes": 4893560,
+          "scriptBytes": 3577206,
+          "thirdPartyBytes": 2929049,
+          "requests": 169,
+          "lcpElement": "We use necessary cookies to make our site work. With your permission, we also u…",
+          "benchmarkIndex": 1120,
+          "thirdParties": {
+            "reddit": 872,
+            "Google Tag Manager": 521,
+            "Google CDN": 379,
+            "kapa.ai": 214,
+            "Facebook": 170,
+            "TikTok": 102,
+            "Amplitude Mobile Analytics": 76,
+            "Other Google APIs/SDKs": 33,
+            "reo.dev": 31,
+            "Google Analytics": 22,
+            "vector.co": 21,
+            "Twitter Online Conversion Tracking": 14,
+            "LinkedIn Ads": 11,
+            "cr-relay.com": 10,
+            "Marketo": 4,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:24:14.771Z",
+          "score": 46,
+          "a11y": 96,
+          "fcp": 1201.0190437975343,
+          "lcp": 9918.198372890978,
+          "tbt": 1373.5,
+          "cls": 0.0003168924899140165,
+          "si": 5171.246625266152,
+          "mainThread": 6528.090000000067,
+          "thirdPartyMainThread": 2727.9620068073273,
+          "bytes": 5223830,
+          "scriptBytes": 3576973,
+          "thirdPartyBytes": 2928630,
+          "requests": 180,
+          "lcpElement": "We use necessary cookies to make our site work. With your permission, we also u…",
+          "benchmarkIndex": 1271.5,
+          "thirdParties": {
+            "reddit": 1063,
+            "Google Tag Manager": 554,
+            "Google CDN": 358,
+            "kapa.ai": 211,
+            "Facebook": 169,
+            "TikTok": 102,
+            "Amplitude Mobile Analytics": 82,
+            "reo.dev": 38,
+            "Google Analytics": 34,
+            "Other Google APIs/SDKs": 33,
+            "vector.co": 21,
+            "Marketo": 15,
+            "Twitter Online Conversion Tracking": 14,
+            "cr-relay.com": 14,
+            "LinkedIn Ads": 12,
+            "zi-scripts.com": 5,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:25:40.043Z",
+          "score": 46,
+          "a11y": 96,
+          "fcp": 1202.0224489093498,
+          "lcp": 9890.233842805726,
+          "tbt": 1103.5,
+          "cls": 0.0003168924899140165,
+          "si": 6539.491583858815,
+          "mainThread": 5654.240400000059,
+          "thirdPartyMainThread": 2421.4960079193115,
+          "bytes": 4893289,
+          "scriptBytes": 3576682,
+          "thirdPartyBytes": 2928757,
+          "requests": 164,
+          "lcpElement": "We use necessary cookies to make our site work. With your permission, we also u…",
+          "benchmarkIndex": 1313.5,
+          "thirdParties": {
+            "reddit": 969,
+            "Google Tag Manager": 496,
+            "Google CDN": 326,
+            "kapa.ai": 196,
+            "Facebook": 139,
+            "TikTok": 87,
+            "Amplitude Mobile Analytics": 61,
+            "reo.dev": 30,
+            "Other Google APIs/SDKs": 30,
+            "Google Analytics": 26,
+            "vector.co": 16,
+            "cr-relay.com": 12,
+            "Twitter Online Conversion Tracking": 11,
+            "LinkedIn Ads": 11,
+            "Marketo": 5,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "Google Fonts": 0,
+            "run.app": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:26:51.417Z",
+          "score": 62,
+          "a11y": 96,
+          "fcp": 1201.0325912611752,
+          "lcp": 1201.0325912611752,
+          "tbt": 4429.500000000002,
+          "cls": 0.0003168924899140165,
+          "si": 8754.847013589599,
+          "mainThread": 12791.013599999973,
+          "thirdPartyMainThread": 5387.037004947662,
+          "bytes": 5225468,
+          "scriptBytes": 3576930,
+          "thirdPartyBytes": 2929910,
+          "requests": 187,
+          "lcpElement": "We use necessary cookies to make our site work. With your permission, we also u…",
+          "benchmarkIndex": 514.5,
+          "thirdParties": {
+            "reddit": 1733,
+            "Google Tag Manager": 1289,
+            "Google CDN": 765,
+            "kapa.ai": 484,
+            "Facebook": 321,
+            "TikTok": 244,
+            "Amplitude Mobile Analytics": 194,
+            "reo.dev": 87,
+            "Other Google APIs/SDKs": 68,
+            "Google Analytics": 53,
+            "vector.co": 41,
+            "cr-relay.com": 35,
+            "Twitter Online Conversion Tracking": 32,
+            "LinkedIn Ads": 21,
+            "Marketo": 9,
+            "zi-scripts.com": 6,
+            "Google/Doubleclick Ads": 5,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:27:56.290Z",
+          "score": 44,
+          "a11y": 96,
+          "fcp": 1201.0219855025925,
+          "lcp": 7610.172219770309,
+          "tbt": 2005.9999999999982,
+          "cls": 0.0003168924899140165,
+          "si": 4840.397591039274,
+          "mainThread": 7876.899600000186,
+          "thirdPartyMainThread": 3055.02299785614,
+          "bytes": 4987606,
+          "scriptBytes": 3577200,
+          "thirdPartyBytes": 2928897,
+          "requests": 169,
+          "lcpElement": "We use necessary cookies to make our site work. With your permission, we also u…",
+          "benchmarkIndex": 1169.5,
+          "thirdParties": {
+            "reddit": 1144,
+            "Google Tag Manager": 660,
+            "Google CDN": 378,
+            "kapa.ai": 235,
+            "Facebook": 172,
+            "TikTok": 155,
+            "Amplitude Mobile Analytics": 97,
+            "Google Analytics": 46,
+            "reo.dev": 41,
+            "Other Google APIs/SDKs": 33,
+            "cr-relay.com": 25,
+            "vector.co": 21,
+            "Twitter Online Conversion Tracking": 19,
+            "LinkedIn Ads": 12,
+            "Marketo": 8,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 4,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "Google Fonts": 0,
+            "run.app": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 5,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "origin",
+        "metrics": {
+          "lcp": 1297,
+          "inp": 357,
+          "cls": 0,
+          "fcp": 1255,
+          "ttfb": 442
+        }
+      }
+    },
+    {
+      "path": "/develop/go/workflows/basics",
+      "kind": "Develop page, heavy on code",
+      "formFactor": "desktop",
+      "url": "https://docs.temporal.io/develop/go/workflows/basics",
+      "runs": 5,
+      "failures": 0,
+      "median": {
+        "score": 66,
+        "a11y": 96,
+        "fcp": 281.0348352673268,
+        "lcp": 281.0348352673268,
+        "tbt": 2147.5000000000014,
+        "cls": 0.0001054486637101663,
+        "si": 1980.9283989342107,
+        "mainThread": 6443.133000000166,
+        "thirdPartyMainThread": 3084.2380006313324,
+        "bytes": 5605801,
+        "scriptBytes": 3624865,
+        "thirdPartyBytes": 2977295,
+        "requests": 188,
+        "bestPractices": 96,
+        "seo": 100
+      },
+      "thirdParties": {
+        "reddit": {
+          "mainThread": 996.2709937095642,
+          "bytes": 29978
+        },
+        "Google Tag Manager": {
+          "mainThread": 851.8430007696152,
+          "bytes": 758838
+        },
+        "Google CDN": {
+          "mainThread": 414.4210000038147,
+          "bytes": 762549
+        },
+        "kapa.ai": {
+          "mainThread": 402.44599997997284,
+          "bytes": 455823
+        },
+        "Facebook": {
+          "mainThread": 230.25199949741364,
+          "bytes": 278453
+        },
+        "Amplitude Mobile Analytics": {
+          "mainThread": 110.4010009765625,
+          "bytes": 163226
+        },
+        "TikTok": {
+          "mainThread": 129.04899966716766,
+          "bytes": 162266
+        },
+        "reo.dev": {
+          "mainThread": 59.0059996843338,
+          "bytes": 111421
+        },
+        "Other Google APIs/SDKs": {
+          "mainThread": 44.007000207901,
+          "bytes": 35941
+        },
+        "Google Analytics": {
+          "mainThread": 35.76800000667572,
+          "bytes": 25040
+        },
+        "vector.co": {
+          "mainThread": 29.771000027656555,
+          "bytes": 73370
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 19.544999837875366,
+          "bytes": 20147
+        },
+        "cr-relay.com": {
+          "mainThread": 16.71200132369995,
+          "bytes": 7686
+        },
+        "LinkedIn Ads": {
+          "mainThread": 13.464999914169312,
+          "bytes": 23974
+        },
+        "Marketo": {
+          "mainThread": 8.924000263214111,
+          "bytes": 6892
+        },
+        "zi-scripts.com": {
+          "mainThread": 3.5080000162124634,
+          "bytes": 6875
+        },
+        "Google/Doubleclick Ads": {
+          "mainThread": 3.0940001010894775,
+          "bytes": 11972
+        },
+        "zoominfo.com": {
+          "mainThread": 0.023999929428100586,
+          "bytes": 3346
+        },
+        "scarf.sh": {
+          "mainThread": 0,
+          "bytes": 280
+        },
+        "Twitter Short URL": {
+          "mainThread": 0,
+          "bytes": 1438
+        },
+        "run.app": {
+          "mainThread": 0,
+          "bytes": 473
+        },
+        "Google Fonts": {
+          "mainThread": 0,
+          "bytes": 35480
+        },
+        "openai.com": {
+          "mainThread": 0,
+          "bytes": 0
+        }
+      },
+      "samples": [
+        {
+          "fetchTime": "2026-12-02T23:23:21.107Z",
+          "score": 67,
+          "a11y": 96,
+          "fcp": 281.02077449266267,
+          "lcp": 281.02077449266267,
+          "tbt": 1367.0000000000005,
+          "cls": 0.0001054486637101663,
+          "si": 1876.871908463445,
+          "mainThread": 6271.161000000148,
+          "thirdPartyMainThread": 2690.3639900684357,
+          "bytes": 5642304,
+          "scriptBytes": 3624865,
+          "thirdPartyBytes": 3013795,
+          "requests": 189,
+          "lcpElement": "The first parameter of a Go-based Workflow Definition must be of the workflow.C…",
+          "benchmarkIndex": 1207.5,
+          "thirdParties": {
+            "reddit": 996,
+            "Google Tag Manager": 597,
+            "Google CDN": 331,
+            "kapa.ai": 213,
+            "Facebook": 159,
+            "Amplitude Mobile Analytics": 100,
+            "TikTok": 91,
+            "reo.dev": 49,
+            "Other Google APIs/SDKs": 41,
+            "Google Analytics": 31,
+            "vector.co": 21,
+            "Twitter Online Conversion Tracking": 20,
+            "cr-relay.com": 15,
+            "LinkedIn Ads": 12,
+            "Marketo": 9,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 2,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:24:30.468Z",
+          "score": 65,
+          "a11y": 96,
+          "fcp": 281.02354545891404,
+          "lcp": 281.02354545891404,
+          "tbt": 3291.499999999999,
+          "cls": 0.0001054486637101663,
+          "si": 2375.3142536419223,
+          "mainThread": 7555.257000000161,
+          "thirdPartyMainThread": 3084.2380006313324,
+          "bytes": 5639391,
+          "scriptBytes": 3662858,
+          "thirdPartyBytes": 3013280,
+          "requests": 182,
+          "lcpElement": "The first parameter of a Go-based Workflow Definition must be of the workflow.C…",
+          "benchmarkIndex": 564,
+          "thirdParties": {
+            "Google Tag Manager": 934,
+            "Google CDN": 587,
+            "kapa.ai": 449,
+            "Facebook": 319,
+            "TikTok": 198,
+            "Amplitude Mobile Analytics": 169,
+            "reddit": 84,
+            "reo.dev": 72,
+            "Other Google APIs/SDKs": 58,
+            "Google Analytics": 46,
+            "vector.co": 38,
+            "openai.com": 37,
+            "cr-relay.com": 28,
+            "Twitter Online Conversion Tracking": 24,
+            "LinkedIn Ads": 18,
+            "Marketo": 14,
+            "Google/Doubleclick Ads": 5,
+            "zi-scripts.com": 4,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0,
+            "zoominfo.com": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:25:48.050Z",
+          "score": 68,
+          "a11y": 96,
+          "fcp": 282.0158701387827,
+          "lcp": 282.0158701387827,
+          "tbt": 1432.9999999999998,
+          "cls": 0.0001054486637101663,
+          "si": 1710.9015164836396,
+          "mainThread": 6443.133000000166,
+          "thirdPartyMainThread": 3108.650993824005,
+          "bytes": 5605801,
+          "scriptBytes": 3625078,
+          "thirdPartyBytes": 2976662,
+          "requests": 188,
+          "lcpElement": "The first parameter of a Go-based Workflow Definition must be of the workflow.C…",
+          "benchmarkIndex": 1006.5,
+          "thirdParties": {
+            "reddit": 1292,
+            "Google Tag Manager": 627,
+            "Google CDN": 385,
+            "kapa.ai": 227,
+            "Facebook": 182,
+            "TikTok": 108,
+            "Amplitude Mobile Analytics": 95,
+            "reo.dev": 44,
+            "Other Google APIs/SDKs": 37,
+            "Google Analytics": 36,
+            "vector.co": 20,
+            "cr-relay.com": 17,
+            "Twitter Online Conversion Tracking": 15,
+            "LinkedIn Ads": 13,
+            "Marketo": 6,
+            "zi-scripts.com": 3,
+            "Google/Doubleclick Ads": 3,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:27:25.427Z",
+          "score": 66,
+          "a11y": 96,
+          "fcp": 282.0229014448943,
+          "lcp": 282.0229014448943,
+          "tbt": 2147.5000000000014,
+          "cls": 0.0001054486637101663,
+          "si": 1980.9283989342107,
+          "mainThread": 5604.637000000176,
+          "thirdPartyMainThread": 2423.5460003614426,
+          "bytes": 5598672,
+          "scriptBytes": 3624507,
+          "thirdPartyBytes": 2972570,
+          "requests": 179,
+          "lcpElement": "The first parameter of a Go-based Workflow Definition must be of the workflow.C…",
+          "benchmarkIndex": 692.5,
+          "thirdParties": {
+            "Google Tag Manager": 852,
+            "Google CDN": 414,
+            "kapa.ai": 402,
+            "Facebook": 230,
+            "TikTok": 129,
+            "Amplitude Mobile Analytics": 110,
+            "reddit": 63,
+            "reo.dev": 59,
+            "Other Google APIs/SDKs": 44,
+            "Google Analytics": 36,
+            "vector.co": 30,
+            "Twitter Online Conversion Tracking": 14,
+            "cr-relay.com": 13,
+            "LinkedIn Ads": 13,
+            "Marketo": 6,
+            "zi-scripts.com": 4,
+            "Google/Doubleclick Ads": 3,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0,
+            "zoominfo.com": 0
+          }
+        },
+        {
+          "fetchTime": "2026-12-02T23:28:32.540Z",
+          "score": 64,
+          "a11y": 96,
+          "fcp": 281.0348352673268,
+          "lcp": 281.0348352673268,
+          "tbt": 3600.000000000002,
+          "cls": 0.0001054486637101663,
+          "si": 2488.1502613878083,
+          "mainThread": 9966.24800000036,
+          "thirdPartyMainThread": 4707.463005781174,
+          "bytes": 5604152,
+          "scriptBytes": 3624783,
+          "thirdPartyBytes": 2977295,
+          "requests": 191,
+          "lcpElement": "The first parameter of a Go-based Workflow Definition must be of the workflow.C…",
+          "benchmarkIndex": 545,
+          "thirdParties": {
+            "reddit": 1333,
+            "Google Tag Manager": 1161,
+            "Google CDN": 733,
+            "kapa.ai": 442,
+            "Facebook": 315,
+            "TikTok": 189,
+            "Amplitude Mobile Analytics": 163,
+            "reo.dev": 107,
+            "Other Google APIs/SDKs": 60,
+            "vector.co": 47,
+            "Google Analytics": 43,
+            "cr-relay.com": 35,
+            "Marketo": 28,
+            "Twitter Online Conversion Tracking": 24,
+            "LinkedIn Ads": 22,
+            "Google/Doubleclick Ads": 4,
+            "zi-scripts.com": 4,
+            "zoominfo.com": 0,
+            "scarf.sh": 0,
+            "Twitter Short URL": 0,
+            "run.app": 0,
+            "Google Fonts": 0
+          }
+        }
+      ],
+      "lcpInConsentBanner": 0,
+      "lighthouseVersions": [
+        "13.6.0"
+      ],
+      "warnings": [
+        "The page loaded too slowly to finish within the time limit. Results may be incomplete."
+      ],
+      "field": {
+        "scope": "origin",
+        "metrics": {
+          "lcp": 881,
+          "inp": 125,
+          "cls": 0,
+          "fcp": 817,
+          "ttfb": 313
+        }
+      }
+    }
+  ]
+}
