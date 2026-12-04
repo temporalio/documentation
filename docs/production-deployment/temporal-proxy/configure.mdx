@@ -263,7 +263,8 @@ Before v1.1.1, a Cloud `suffix` had to be exactly `.<account-id>`.
 
 The proxy recognizes Cloud from the address: any `.tmprl.cloud` host, templated ones included. A `tls.serverName` on the
 Cloud domain counts too, since a private-link upstream reaches Cloud through a per-VPC hostname but still pins Cloud's
-certificate. When neither names the Cloud domain, declare it:
+certificate. When neither the address nor `tls.serverName` is on the Cloud domain, as with a
+[regional endpoint](/cloud/namespaces#access-namespaces) such as `us-east-1.aws.api.temporal.io:7233`, declare it:
 
 ```yaml
 upstreams:

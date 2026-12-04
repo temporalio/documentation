@@ -1,0 +1,65 @@
+{
+  "guide": "docs/guides/entity-pattern-loyalty-points.mdx",
+  "_notes": "Runtime claims are proved by the guide's own starter.py output. General Temporal behavior (Event History limits, the Continue-As-New suggestion threshold) is out of scope.",
+  "claims": [
+    {
+      "id": "signal-adds-query-reads",
+      "where": "Introduction",
+      "quote": "When a purchase happens, a Signal adds the points.",
+      "method": "runtime",
+      "expect": "Query result: 1250 points, tier=Silver, lifetime=1250",
+      "_notes": "starter.py signals +500 and +750, then queries."
+    },
+    {
+      "id": "update-redeems",
+      "where": "Introduction",
+      "quote": "When a customer redeems at checkout, an Update validates and applies the redemption synchronously.",
+      "method": "runtime",
+      "expect": "Redemption successful: 200 points for free_shipping, remaining: 1050"
+    },
+    {
+      "id": "tier-upgrades-in-workflow",
+      "where": "Introduction",
+      "quote": "Tier upgrades happen as part of normal business logic, not from a nightly job.",
+      "method": "runtime",
+      "expect": "Query result: 1250 points, tier=Silver, lifetime=1250",
+      "_notes": "Lifetime points cross the Silver threshold (1000) during the Signals, and the next Query already shows Silver."
+    },
+    {
+      "id": "duplicate-events-skipped",
+      "where": "Implement the Entity Workflow",
+      "quote": "First it checks for duplicate event IDs and skips the transaction if one is found.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "_process_points_event returns early, after logging, when event_id is already in processed_event_ids.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "d99d96a4561e"
+    },
+    {
+      "id": "record-before-state-update",
+      "where": "Implement the Entity Workflow",
+      "quote": "Recording the transaction before updating the state means that it won't be double-counted if the Activity retries.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "_process_points_event awaits record_points_transaction and returns on ActivityError before it changes points_balance or lifetime_points.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "d99d96a4561e"
+    },
+    {
+      "id": "tier-notification-non-fatal",
+      "where": "Implement the Entity Workflow",
+      "quote": "If the notification fails repeatedly, the Workflow logs the error and continues, rather than failing.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "_evaluate_tier wraps send_tier_change_notification in try/except Exception and logs a warning; the tier change is already applied.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "d99d96a4561e"
+    }
+  ]
+}

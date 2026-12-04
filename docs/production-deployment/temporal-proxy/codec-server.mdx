@@ -25,9 +25,11 @@ without passing through the gateway sees only ciphertext. That includes the Temp
 pointed at the Temporal Service directly. The proxy can serve the [codec server](/production-deployment/data-encryption)
 HTTP contract with the same keys the gateway uses, so those clients can decode and encode payloads themselves.
 
-The codec server answers `POST /encode`, `POST /decode`, and `POST /download`. Each route is also served under a
-Namespace path segment, such as `/{namespace}/decode`, for the CLI's `--codec-endpoint` templating. An unknown path
-answers `404`, and a known path called with any method but `POST` answers `405`.
+The codec server answers `POST /encode`, `POST /decode`, and `POST /download`. `/download` answers every request with
+`400`, because the proxy doesn't configure [External Storage](/external-storage) and never writes storage references.
+Each route is also served under a Namespace path segment, such as `/{namespace}/decode`, for the CLI's
+`--codec-endpoint` templating. An unknown path answers `404`, and a known path called with any method but `POST`
+answers `405`.
 
 ## Configure the HTTP listener
 
@@ -201,8 +203,9 @@ client certificate from every caller, including the health check.
 
 `/healthz` keeps answering `200` until the listener closes. On shutdown the proxy closes the listener before draining
 in-flight requests, so a health check never sees a failing status, only a refused connection. To take a replica out of
-rotation before it stops accepting requests, keep it running while the balancer deregisters it, for example with a
-Kubernetes `preStop` sleep.
+rotation before it stops accepting requests, keep it running while the balancer deregisters it. The Helm chart does
+this with a `preStop` sleep. See
+[Shut down cleanly](/production-deployment/temporal-proxy/deploy-kubernetes#shut-down-cleanly).
 
 :::note Version note
 
