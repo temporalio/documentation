@@ -215,6 +215,14 @@ An append-only log of Events that represents the full state a Workflow Execution
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
+#### [Export](/cloud/export)
+
+<a id="workflow-history-export"></a>
+
+Temporal Cloud can export closed Workflow Executions and closed Standalone Activity Executions to a cloud storage sink.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
+
 #### [Failback](/cloud/high-availability)
 
 After Temporal Cloud has resolved an outage or incident involving a failover, a failback process shifts Workflow
@@ -877,12 +885,6 @@ A Workflow Execution Timeout is the maximum time that a Workflow Execution can b
 including retries and any usage of Continue As New.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [timeouts](/tags/timeouts)_ -->
-
-#### [Workflow History Export](/cloud/export)
-
-Workflow History export allows users to export Closed Workflow Histories to a user's Cloud Storage Sink.
-
-<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
 
 #### [Workflow ID](/workflow-execution/workflowid-runid#workflow-id)
 

@@ -1,8 +1,8 @@
 ---
 id: gcp-export-gcs
-title: Exporting Workflow Event History to GCS
-sidebar_label: GCP Export to GCS
-description: Export Workflow History to GCS
+title: Export to GCS
+sidebar_label: GCP export to GCS
+description: Export closed Workflow and Standalone Activity Executions from a Temporal Cloud Namespace to a GCS bucket.
 slug: /cloud/export/gcp-export-gcs
 toc_max_heading_level: 4
 tags:
@@ -14,10 +14,11 @@ tags:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import * as Components from '@site/src/components';
+import { ReleaseNoteHeader } from '@site/src/components';
 
 ## Prerequisites {/* #prerequisites */}
 
-Before configuring the Export sink, complete the following steps in Google Cloud.
+Before configuring the export sink, complete the following steps in Google Cloud.
 
 1. Create a GCS bucket and take note of its bucket name, for example, "test-export"
 
@@ -34,14 +35,26 @@ Before configuring the Export sink, complete the following steps in Google Cloud
    - Automated Setup:
      - Use the [Terraform template](https://github.com/temporalio/terraform-modules/tree/main/modules/export-sa) to create the service account.
 
-## Configure Workflow History export
+## Configure an export sink {/* #configure-export */}
 
-There are multiple ways to configure export: through the [Temporal Cloud UI](#using-temporal-cloud-ui), the [CLI](#using-the-cli), or [`terraform`](#using-terraform).
+<a id="configure-workflow-history-export"></a>
+
+There are multiple ways to configure an export sink: through the [Temporal Cloud UI](#using-temporal-cloud-ui), the [CLI](#using-the-cli), or [`terraform`](#using-terraform).
 
 See [export timing and delivery guarantees](/cloud/export#timing-and-delivery-guarantees).
 
+An export sink exports closed Workflow Executions and closed [Standalone Activity](/standalone-activity) Executions by default.
+To export Workflow Executions only, disable Standalone Activity export on the sink.
+See [Choose which Executions to export](/cloud/export#execution-types).
 
-:::note Why does Temporal Cloud provision multiple service accounts for Export?
+<ReleaseNoteHeader type="prerelease">
+  Exporting Standalone Activity Executions is in Pre-release.
+  It's on by default for every export sink and isn't billed during Pre-release.
+  Billing starts February 1, 2027 at 0.25 Actions per exported Standalone Activity Execution.
+  To export Workflow Executions only, see [Choose which Executions to export](/cloud/export#execution-types).
+</ReleaseNoteHeader>
+
+:::note Why does Temporal Cloud provision multiple service accounts for exports?
 
 Temporal Cloud creates multiple intermediary service accounts for export operations primarily for security purposes. The system randomly selects from these accounts when writing to your storage sink, which provides several benefits:
 
@@ -55,31 +68,34 @@ This approach prioritizes security and availability, ensuring robust export oper
 
 ### Using Temporal Cloud UI
 
-The following steps guide you through setting up Workflow History Export using the Temporal Cloud UI.
+The following steps guide you through setting up an export sink using the Temporal Cloud UI.
 
 ![](/img/cloud/gcp/export-sink-ui-gcp.png)
 
-1. In the Cloud UI, navigate to the Namespaces section. Confirm that the Export feature is visible and properly displayed.
-2. Configure the Export sink for a Namespace:
+1. In the Cloud UI, navigate to the Namespaces section. Confirm that the **Export** card is visible.
+2. Configure the export sink for a Namespace:
    1. Choose GCS as the sink type.
    2. Provide the following information:
       1. Name
       2. Service account ID
       3. GCP Project ID
       4. GCS bucket name
+      5. Select Executions to export: **Standalone Activities** is selected by default. Clear it to export Workflow Executions only.
 3. After inputting the necessary values, click on **Verify**.
    You should be able to write to the sink successfully.
    If not, please fix any errors or reach out to support for help.
    - If you just created the GCS bucket and granted permission for your service account, it may take some time for the permission to propagate. You may need to wait up to 5 minutes before clicking the **Verify** button to verify the connection.
-4. Clicking **Create** will complete the Export sink setup.
+4. Click **Save** to complete the export sink setup.
 5. The page will auto-refresh and you should see the status “Enabled” on the Export screen.
-   You are now ready to export Workflow histories.
-6. You can toggle the enable button if you want to stop export and resume in the future.
-7. You can also delete export by clicking **Delete**.
+   You are now ready to export closed Workflow Executions and, unless you turned it off, closed Standalone Activity Executions.
+6. You can toggle the enable button if you want to stop exporting and resume in the future.
+7. To change Standalone Activity export on an existing sink, edit the sink and select or clear **Standalone Activities**.
+   Workflow export continues either way.
+8. To delete the export sink, click **Delete**.
 
 :::tip
 
-Don't forget to click Create at the end of your setup to confirm your export.
+Don't forget to click **Save** at the end of your setup to create the export sink.
 
 :::
 
@@ -90,11 +106,12 @@ Don't forget to click Create at the end of your setup to confirm your export.
 
 1. [Install the Temporal Cloud extension](/cli/setup-cli#install-the-temporal-cloud-extension) for the Temporal CLI.
 2. Run the `temporal cloud namespace export gcs create` command and provide the following information:
-   - `--namespace`: The Namespace to configure export for.
+   - `--namespace`: The Namespace to configure the export sink for.
    - `--sink-name`: The name of the export sink.
    - `--service-account-email`: The service account that has access to the sink.
    - `--bucket-name`: The name of the GCP GCS bucket.
    - `--region`: The region the GCS bucket is in.
+   - `--disable-standalone-activity-export`: (optional) Export Workflow Executions only. Standalone Activity Executions are exported by default.
 
    For example:
 
@@ -107,15 +124,28 @@ Don't forget to click Create at the end of your setup to confirm your export.
      --region us-central1
    ```
 
-3. Check the status of this command by either viewing the Namespace Export status in the Temporal Cloud UI or by
+3. Check the status of this command by either viewing the export sink status in the Temporal Cloud UI or by
    retrieving the sink and looking for the state of "Active":
 
    ```bash
    temporal cloud namespace export get --namespace test.ns --sink-name test-sink
    ```
 
+To stop exporting Standalone Activity Executions from an existing sink, update the sink:
+
+```bash
+temporal cloud namespace export gcs update \
+  --namespace test.ns \
+  --sink-name test-sink \
+  --disable-standalone-activity-export
+```
+
+To resume, run the same command with `--disable-standalone-activity-export=false`.
+
 </TabItem>
 <TabItem value="tcld" label="tcld">
+
+`tcld` doesn't support disabling Standalone Activity export. Use the Temporal CLI instead.
 
 To access export-related commands in tcld, please follow these steps:
 
@@ -143,7 +173,7 @@ To access export-related commands in tcld, please follow these steps:
    ```
 
 4. Run the `tcld n export gcs create` command and provide the following information:
-   - `--namespace`: The Namespace to configure export for.
+   - `--namespace`: The Namespace to configure the export sink for.
    - `--sink-name`: The name of the export sink.
    - `--service-account-email`: The service account that has access to the sink.
    - `--gcs-bucket`: The name of the GCP GCS bucket.
@@ -153,7 +183,7 @@ To access export-related commands in tcld, please follow these steps:
    ```bash
    tcld n export gcs create -n test.ns --sink-name test-sink --service-account-email test-sink@test-export-sink.iam.gserviceaccount.com --gcs-bucket test-export-validation
    ```
-5. Check the status of this command by either viewing the Namespace Export status in the Temporal Cloud UI or using the following command and looking for the state of "Active":
+5. Check the status of this command by either viewing the export sink status in the Temporal Cloud UI or using the following command and looking for the state of "Active":
 
 ```bash
 tcld n export gcs g -n test.ns --sink-name test-sink
@@ -185,6 +215,7 @@ tcld n export gcs g -n test.ns --sink-name test-sink
 ### Using `terraform`
 
 See the [Terraform export support](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/namespace_export_sink) for setup instructions.
+To export Workflow Executions only, set `filter.disable_standalone_activity_export = true` on the `temporalcloud_namespace_export_sink` resource.
 
 
 ### Next steps
