@@ -15,7 +15,7 @@ source_synced: 2026-12-04
 
 import { Video, ViewSourceCodeNotice } from '@site/src/components';
 
-<Video videoId="JxvKyH3pNK0" title="Agent Long-Term Memory & State ft. AgentCore | Temporal + AI" />
+<Video videoId="JxvKyH3pNK0" title="Agent Long-Term Memory & State ft. AgentCore | Temporal + AI" priority />
 
 <ViewSourceCodeNotice href="https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore" />
 
@@ -25,12 +25,33 @@ step. The agent uses Amazon Bedrock AgentCore Memory to recall film preferences 
 
 ## What the demo shows
 
-Nicole remembers a favorite film across visits but keeps a constraint like tonight's runtime limit with the
-current visit. When the Worker stops before saving the film selection, a new Worker resumes the same conversation
-and finishes saving the pick.
+- **Application state** tracks the current visit. A request for a film under two hours stays with that visit,
+  along with the shortlist, the selected film, and the next step. Temporal preserves this progress across Worker
+  stops.
+- **Long-term memory** carries preferences across visits. A favorite film can inform later recommendations.
+  The deployed agent stores preferences in AgentCore Memory.
+- **Context** is what Nicole supplies to the model for each call. It can include your latest message, the current
+  visit's constraints, and preferences retrieved from memory.
 
-## Run the demo
+## Run the offline demo
 
-Follow the [project README](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/main/README.md#how-to-run-nicole)
-to try the offline demo without AWS credentials or model API keys. It uses sample dialogue and film data with a
-local Temporal Service. The README also links to instructions for deploying Nicole to AgentCore.
+Install Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and the [Temporal CLI](/cli).
+The offline demo uses scripted dialogue, sample film data, and a local taste notebook. A local Temporal Service
+runs the Workflow and handles recovery. You can run it without AWS credentials or a model API key.
+
+```sh
+git clone https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore.git
+cd temporal-ai-long-term-memory-agentcore
+uv sync --group dev
+uv run nicole stage
+```
+
+Use a terminal at least 100 columns wide and 44 rows tall. Press Enter at each prompt and watch for these moments:
+
+1. A new Worker starts the second visit, and Nicole recalls the favorite films saved in the local notebook.
+2. An answer about tonight updates the current visit without adding a preference to the notebook.
+3. The Worker stops before saving the film selection. A replacement Worker resumes the visit and saves the
+   selection.
+
+The [project README](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/main/README.md#how-to-run-nicole)
+covers the interactive local demo, deploying to AgentCore, and troubleshooting.

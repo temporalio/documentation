@@ -15,7 +15,7 @@ source_synced: 2026-12-04
 
 import { Video, ViewSourceCodeNotice } from '@site/src/components';
 
-<Video videoId="emAjjoT_liY" title="Temporal & AI | MCP Gateway & Code Mode" />
+<Video videoId="emAjjoT_liY" title="Temporal & AI | MCP Gateway & Code Mode" priority />
 
 <ViewSourceCodeNotice href="https://github.com/temporal-community/temporal-ai-mcp-gateway" />
 
@@ -26,12 +26,62 @@ script's output.
 
 ## What the demo shows
 
-The gateway runs the script in a Temporal Workflow and each Notion tool call in an Activity. The video compares a
-scan that returns every page to the model with one that returns only the matches. It then stops and restarts the
-Worker during a longer scan. The Workflow resumes and reuses the results of completed Activities.
+The video makes two comparisons. First, scanning 30 Notion pages takes about 142,000 tokens of context with
+direct tool calls and 68,000 with code mode. Code mode returns matching links and keeps the full page bodies in
+the script's sandbox.
+
+Then the video interrupts two longer code-mode scans. The scan that runs in the gateway process starts over
+after that process stops. The scan that runs as a Temporal Workflow keeps the results of completed Activities in
+Event History. A replacement Worker continues the scan. Tool calls that were in flight can retry.
 
 ## Run the demo
 
-Follow the [project README](https://github.com/temporal-community/temporal-ai-mcp-gateway/blob/main/README.md#run-it)
-to connect the gateway to Notion and scan a database. The README shows how to run the Temporal Service and Worker
-separately so you can stop the Worker mid-scan and see the Workflow resume.
+Use the included Python script to try the scan. You need macOS or Linux, Python 3.12 or later,
+[uv](https://docs.astral.sh/uv/), and a Notion account with access to the database. The script runs from the
+shell and needs no model API key or MCP client. Run the commands from the project directory after cloning.
+
+1. Clone the project and install its dependencies.
+
+   ```sh
+   git clone https://github.com/temporal-community/temporal-ai-mcp-gateway.git
+   cd temporal-ai-mcp-gateway
+   uv sync
+   ```
+
+2. Configure the gateway's Notion upstream. For a fresh setup, create `~/.durable-mcp-gateway` and copy
+   `examples/upstreams.json` into it. If you already have an `upstreams.json`, add the Notion entry from the
+   example to your existing configuration. Authorize Notion in your browser.
+
+   ```sh
+   uv run durable-mcp-gateway connect notion
+   ```
+
+3. Set `DS` in `examples/notion_find_1pagers_mentioning_ai.py` to the `collection://` data source URL for a
+   Notion database with a `Name` title column.
+4. Start the local Temporal Service in one terminal and leave it running.
+
+   ```sh
+   uv run durable-mcp-gateway server
+   ```
+
+5. Start the Worker in a second terminal.
+
+   ```sh
+   uv run durable-mcp-gateway worker
+   ```
+
+6. Run the scan from a third terminal.
+
+   ```sh
+   uv run durable-mcp-gateway call-tool run_script examples/notion_find_1pagers_mentioning_ai.py
+   ```
+
+For a longer scan, the command can return a `live progress:` link while the Workflow is still running. Follow
+that link or open the latest `RunScriptWorkflow` in the [Temporal Web UI](http://localhost:8677) to see the Notion
+tool calls. To try recovery, stop the Worker with Ctrl+C while the scan is running and restart it with the same
+command. The Workflow stays open while the Worker is stopped. After the restart, watch the remaining Activities
+finish. Completed fetches stay in Event History. When the Workflow completes, its result contains the matching
+page links.
+
+The [project README](https://github.com/temporal-community/temporal-ai-mcp-gateway/blob/main/README.md#run-it)
+covers recreating the video's Notion database, running through an MCP client, and troubleshooting setup.
