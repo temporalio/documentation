@@ -35,7 +35,7 @@ These patterns control how fast work executes, protect downstream services from 
 
 ## Choosing a pattern
 
-**A downstream dependency has a fixed rate limit**: use [Downstream Rate Limiting](/design-patterns/downstream-rate-limiting) to cap throughput at the Worker.
+**A downstream dependency has a fixed rate limit**: use [Downstream Rate Limiting](/design-patterns/downstream-rate-limiting) to cap the Task Queue's Activity dispatch rate.
 
 **Urgent work should move ahead of bulk work**: use [Priority](/design-patterns/priority-task-queues).
 
