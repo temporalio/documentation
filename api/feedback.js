@@ -121,6 +121,9 @@ module.exports = async (request, response) => {
 
   const { kind, fields } = parsed;
   line.kind = kind;
+  // Which surface the report came from (llms, docs-page, webmcp, ...), so reports
+  // can be counted per surface from the runtime logs. It's cut to 32 characters.
+  if (fields.src) line.src = fields.src;
   const meta = {
     ua: header(request, 'user-agent'),
     country: header(request, 'x-vercel-ip-country'),
