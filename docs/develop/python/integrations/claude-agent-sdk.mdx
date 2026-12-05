@@ -16,10 +16,12 @@ Temporal's integration with the [Claude Agent SDK](https://code.claude.com/docs/
 tools, agent loop, and context management that power Claude Code, programmable in a Temporal Workflow.
 
 The Claude Agent SDK allows you to drive the Claude Code agent from your own application, in a process you operate.
-Temporal provides the durable execution of the hooks, tools, and prompts to steer the agent.
+Temporal provides the durable execution of the hooks, tools, and prompts to steer the agent, and the integration
+restarts Claude Code and repeats the turn in progress if Claude Code or its Worker is lost.
 
-Code snippets on this page come from the
-[Claude Agent SDK samples directory](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin).
+Code snippets on this page are based on the
+[Claude Agent SDK samples directory](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin),
+which runs each feature end to end.
 
 <ReleaseNoteHeader type="prerelease" />
 
@@ -51,44 +53,61 @@ The Claude Agent SDK communicates with Claude Code through a
 [`Transport`](https://code.claude.com/docs/en/agent-sdk/python#transport). Its default transport starts a subprocess and
 communicates with it over standard input and output (stdio). Those operations aren't safe to perform in a Workflow.
 
-To drive Claude Code from a Workflow, use `TemporalTransport`. It performs the process communication through Activities,
-so the Workflow can replay safely. Pass it as the `transport` argument to `query()` or the `ClaudeSDKClient` constructor,
-using the same options for both the transport and the SDK call.
+To drive Claude Code from a Workflow, use `TemporalClaudeSDKClient` in place of `ClaudeSDKClient`. It's a
+`ClaudeSDKClient` that communicates with Claude Code through `TemporalTransport`, which performs the process
+communication through Activities, so the Workflow can replay safely. If Claude Code or its Worker is lost,
+`TemporalClaudeSDKClient` starts Claude Code again and repeats the turn in progress. See
+[Recover from losing Claude Code](#recover-from-losing-claude-code).
 
-<!--SNIPSTART python-claude-agent-sdk-structured-output-transport-->
-[claude_agent_sdk_plugin/structured_output/workflow.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/structured_output/workflow.py)
+<!--SNIPSTART python-claude-agent-sdk-client-->
+[python-sandbox/integrations/claude_agent_sdk/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/workflows.py)
 ```py
-transport = TemporalTransport(options)
-async with ClaudeSDKClient(
-    options=options, transport=transport
-) as client:
-    await client.query(query_prompt)
+client = TemporalClaudeSDKClient(options)
+async with client:
+    await client.query(prompt)
 ```
 <!--SNIPEND-->
+
+`TemporalClaudeSDKClient` accepts prompts as strings. Streamed prompts aren't supported and fail the Workflow.
+
+`TemporalClaudeSDKClient` runs one turn at a time: call `query()`, then read the reply with `receive_response()` before
+the next `query()`. Calling `query()` while another task is still reading the reply isn't supported.
+
+If you don't need recovery, you can pass a `TemporalTransport` as the `transport` argument to `query()` or the
+`ClaudeSDKClient` constructor, using the same options for both the transport and the Claude Agent SDK call. Then a lost
+connection to Claude Code raises an `ActivityError` in the Workflow, and handling it is up to you. Errors from Claude
+Code also arrive as Temporal's `ActivityError`, not as the Claude Agent SDK's `ProcessError` or `CLIJSONDecodeError`.
 
 :::warning
 
 Don't pass secrets in `ClaudeAgentOptions.env`. Those values are recorded in Workflow Event History as Activity input.
-Set secrets in the environment where Claude Code runs, or use a credential proxy to keep them out of the sandbox.
+Set secrets in the environment where Claude Code runs, or use a credential proxy to keep them away from Claude Code.
 
 :::
 
-Register `ClaudeAgentSDKPlugin` on the Worker. The plugin registers the Activities that `TemporalTransport` uses.
+Register a `ClaudeAgentSDKPlugin` on the Worker. The plugin registers the Activities that `TemporalTransport` uses.
+`ClaudeAgentSDKPlugin()` with no arguments runs Claude Code as a subprocess of the Worker. The plugin in this example
+also uses a [custom connector](#configure-a-custom-connector) and
+[connection hooks](#stream-output-from-a-workflow).
 
-<!--SNIPSTART python-claude-agent-sdk-tools-worker-->
-[claude_agent_sdk_plugin/tools/run_worker.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/tools/run_worker.py)
+<!--SNIPSTART python-claude-agent-sdk-worker-->
+[python-sandbox/integrations/claude_agent_sdk/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/worker.py)
 ```py
 worker = Worker(
     client,
-    task_queue="claude-agent-sdk-tools",
-    workflows=[ToolsWorkflow],
-    activities=[fetch_weather],
-    plugins=[ClaudeAgentSDKPlugin()],
+    task_queue=TASK_QUEUE,
+    workflows=[AskWorkflow, StreamingWorkflow],
+    plugins=[plugin],
 )
 ```
 <!--SNIPEND-->
 
-Import `ClaudeAgentSDKPlugin`, `TemporalTransport`, and the connector APIs from `temporalio.claude_agent_sdk`.
+Import `TemporalClaudeSDKClient`, `ClaudeAgentSDKPlugin`, `TemporalTransport`, and the connector and hook APIs from
+`temporalio.claude_agent_sdk`.
+
+Claude Code's standard error (stderr) output is available on the Worker, not in the Workflow. Leave
+`ClaudeAgentOptions.stderr` unset, and pass a callback to the connector instead, such as
+`ClaudeAgentSDKPlugin(connector=SubprocessConnector(stderr=logger.info))`.
 
 ## Provide custom tools
 
@@ -131,146 +150,181 @@ non-deterministic work.
 In the [human-in-the-loop sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/human_in_the_loop),
 the `can_use_tool` callback waits for a person's decision and returns the corresponding permission result. The sample is
 designed for one pending approval at a time. A Query shows the pending tool call, and an Update approves or denies it.
+The Workflow remembers each decision, so a turn repeated after Claude Code is lost doesn't ask again for a tool call a
+person already decided.
 
 ## Stream output from a Workflow
 
 The Claude Agent SDK can stream a reply as it's generated. Set `include_partial_messages=True` in the options, as in the
 Claude Agent SDK, and the Workflow receives each `StreamEvent` along with the complete messages.
 
-To show tokens to clients as they arrive, also pass a topic of a [Workflow Stream](/develop/python/workflows/workflow-streams)
-to `TemporalTransport` as `stream`. The Workflow publishes each `StreamEvent` to the topic, and any client can subscribe
-to it by Workflow ID.
+To show tokens to clients as they arrive, publish the stream events from the Worker, where they arrive first. Subclass
+`ConnectionHooks` and pass the class to `ClaudeAgentSDKPlugin` as `connection_hooks`. The plugin creates one instance
+for each Claude Code connection and calls its `on_message` method on the Worker for each message from Claude Code,
+before the Workflow receives it. `on_message` also gets the context you pass to `TemporalClaudeSDKClient.query()` as
+`query_context`.
 
-In the [streaming sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/streaming),
-a client subscribes to the topic and receives `stream_event` messages from Claude Code. For details on event delivery
-and stream completion, see [Workflow Streams](/develop/python/workflows/workflow-streams#subscribe).
+The query context is sent to the Worker as Activity input, so it must survive the
+[payload converter](/develop/python/data-handling/data-conversion) like any Activity input. For example, a `datetime`
+arrives as a string and `bytes` as a list of integers.
+
+In this example, the Workflow names a [Workflow Stream](/develop/python/workflows/workflow-streams) topic in the query
+context.
+
+<!--SNIPSTART python-claude-agent-sdk-streaming-query-->
+[python-sandbox/integrations/claude_agent_sdk/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/workflows.py)
+```py
+await client.query(prompt, query_context="events")
+```
+<!--SNIPEND-->
+
+The connection hooks publish each `stream_event` message to that topic, and a client subscribes to it by Workflow ID.
+
+<!--SNIPSTART python-claude-agent-sdk-streaming-connection-hooks-->
+[python-sandbox/integrations/claude_agent_sdk/connection_hooks.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/connection_hooks.py)
+```py
+class PublishStreamEvents(ConnectionHooks):
+    async def on_message(self, message: Output, query_context: Any) -> None:
+        if message.get("type") != "stream_event" or query_context is None:
+            return
+
+        async with WorkflowStreamClient.from_within_activity() as stream:
+            stream.topic(query_context).publish(message)
+```
+<!--SNIPEND-->
+
+For details on event delivery and stream completion, see
+[Workflow Streams](/develop/python/workflows/workflow-streams#subscribe). The
+[streaming sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/streaming) runs this
+end to end.
 
 ## Configure a custom connector
 
-By default, Claude Code runs in a separate subprocess started by the Worker, with the Worker's user, environment, and files. The Claude
-Agent SDK documents this as its
+By default, Claude Code runs in a separate subprocess started by the Worker, with the Worker's user, environment, and
+files. The Claude Agent SDK documents this as its
 [subprocess model](https://code.claude.com/docs/en/agent-sdk/hosting#the-subprocess-model). To run Claude Code somewhere
-else, such as a container, a VM, or a remote host, provide a custom connector to the plugin. Your connector provides access to the Claude Code process, and `TemporalTransport` uses Activities to manage communication
-between the Worker and the process.
+else, such as a container, a VM, or a remote host, provide a custom connector to the plugin. Your connector starts Claude
+Code and connects to it, and `TemporalTransport` uses Activities to manage communication between the Workflow and the
+connection.
 
-A custom connector implements the [`Connector`](https://github.com/temporalio/ai-integrations/blob/main/python/claude_agent_sdk/src/temporalio/claude_agent_sdk/_types.py#L133) protocol. Its `connect` method starts Claude Code and returns a
-[`ClaudeCodeProcess`](https://github.com/temporalio/ai-integrations/blob/main/python/claude_agent_sdk/src/temporalio/claude_agent_sdk/_types.py#L99), which provides the methods for communicating with the process. The default
+A custom connector implements the
+[`Connector`](https://github.com/temporalio/ai-integrations/blob/main/python/claude_agent_sdk/src/temporalio/claude_agent_sdk/_types.py)
+protocol. Its `connect` method receives a `ConnectActivityInput` with the command-line arguments and environment that
+the Workflow built from the Claude Agent SDK options. It starts Claude Code and returns a connected Claude Agent SDK
+[`Transport`](https://code.claude.com/docs/en/agent-sdk/python#transport) to it. The default
 [`SubprocessConnector`](https://github.com/temporalio/ai-integrations/blob/main/python/claude_agent_sdk/src/temporalio/claude_agent_sdk/_subprocess.py)
-implements this protocol for a local subprocess.
+implements this protocol with the Claude Agent SDK's own subprocess transport.
 
-For example, the [custom connector sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/plugin_with_custom_transport)
-runs Claude Code in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), providing an isolation boundary between
-the Worker and Claude Code. Its connector sets up the sandbox and uses `SubprocessConnector` to run `sbx` as the local
-process.
+For example, the following connector gives each Workflow's Claude Code a working directory of its own on the Worker. It
+sets `cwd` in the request and passes it to `SubprocessConnector`.
 
-The Workflow continues to use `TemporalTransport` as before, while you pass your custom connector to
+<!--SNIPSTART python-claude-agent-sdk-custom-connector-->
+[python-sandbox/integrations/claude_agent_sdk/connector.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/connector.py)
+```py
+class WorkspaceConnector:
+    def __init__(self, root: str) -> None:
+        self.root = root
+        self.subprocess = SubprocessConnector()
+
+    async def connect(self, request: ConnectActivityInput) -> Transport:
+        workspace = os.path.join(self.root, str(activity.info().workflow_id))
+        os.makedirs(workspace, exist_ok=True)
+
+        return await self.subprocess.connect(
+            dataclasses.replace(request, cwd=workspace)
+        )
+```
+<!--SNIPEND-->
+
+The Workflow continues to use `TemporalClaudeSDKClient` as before, while you pass your custom connector to
 `ClaudeAgentSDKPlugin` on the Worker.
 
-<!--SNIPSTART python-claude-agent-sdk-custom-connector-worker-->
-[claude_agent_sdk_plugin/plugin_with_custom_transport/run_worker.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/plugin_with_custom_transport/run_worker.py)
+<!--SNIPSTART python-claude-agent-sdk-plugin-->
+[python-sandbox/integrations/claude_agent_sdk/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/worker.py)
 ```py
 plugin = ClaudeAgentSDKPlugin(
-    connector=SandboxConnector(uploads={PLUGIN_DIR: LOCAL_PLUGIN_DIR})
+    connector=WorkspaceConnector(os.path.join(tempfile.gettempdir(), "agents")),
+    connection_hooks=PublishStreamEvents,
 )
 ```
 <!--SNIPEND-->
 
-**Copy files in.** A sandbox starts with a clean filesystem, and paths in `ClaudeAgentOptions`, such as `cwd` and plugin directories, are
-paths on Claude Code's host. Anything Claude Code needs must be copied there before it starts. The [sample connector](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/plugin_with_custom_transport/connector.py) copies the configured directories from the Worker host to their paths in the sandbox.
+The [custom connector sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/plugin_with_custom_transport)
+goes further and runs Claude Code in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), providing an isolation
+boundary between the Worker and Claude Code. Its connector sets up the Docker Sandbox and uses `SubprocessConnector` to
+run `sbx` as the local process.
 
-**Keep secrets out of the sandbox.** Use the Docker Sandbox credential proxy to keep the real API key outside the
-sandbox. The [sample connector](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/plugin_with_custom_transport/connector.py)
+**Copy files in.** A Docker Sandbox starts with a clean filesystem, and paths in `ClaudeAgentOptions`, such as `cwd` and
+plugin directories, are paths on Claude Code's host. Anything Claude Code needs must be copied there before it starts.
+The [sample connector](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/plugin_with_custom_transport/connector.py)
+copies the configured directories from the Worker host to their paths in the Docker Sandbox.
+
+**Keep secrets away from Claude Code.** Use the Docker Sandbox credential proxy to keep the real API key outside the
+Docker Sandbox. The [sample connector](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/plugin_with_custom_transport/connector.py)
 registers the key with the proxy, which adds it to requests to Anthropic API hosts. Claude Code only sees a placeholder.
 See [Manage credentials](https://docs.docker.com/ai/sandboxes/configuration/credentials) in the Docker Sandbox docs.
 
+**Close safely.** The plugin retries the close Activity, so the returned transport's `close()` must be safe to call
+again. To stop retrying when closing fails for good, raise `ApplicationError(non_retryable=True)`. An exception from
+reading the transport ends the read Activity without a retry.
 
+## Recover from losing Claude Code
 
+**How a Worker holds the connection**
 
-## Manage the Worker connection to Claude Code
+A connection to Claude Code is held by one Worker. Alongside each Worker, `ClaudeAgentSDKPlugin` runs a private Worker on
+a private Task Queue of its own. When the Workflow connects, it reserves a slot on one of these private Task Queues, and
+every Activity that communicates with that Claude Code process runs on that private Task Queue. Each private Worker runs
+up to `max_connections` connections at once, 10 by default. When it's full, the Workflow tries again on another one.
 
-A connection to the Claude Code process can be held by only one Worker. Any eligible Worker can establish the
-connection, but once established, that Worker handles all Activities that communicate with the process. If the connection
-is lost, the Workflow can create a new `ClaudeSDKClient` and resume the Claude Code session. When a Worker fails, Temporal
-replays the Workflow on another Worker, where it can establish a new connection.
+Starting Claude Code is tried up to three times, 30 seconds apart. If every attempt fails, the Workflow gets a
+non-retryable `ApplicationError`.
 
-To resume the session, Claude Code needs access to its session files. With the default connector, these files are stored
-on the Worker host. Use shared storage or set `activity_options={"connect": {"task_queue": ...}}` on
-`TemporalTransport` to route connections to a Task Queue polled by a Worker that can access the session files.
+**How the client recovers**
 
-To resume the interrupted turn, configure these Claude Agent SDK options.
+If an Activity fails while `TemporalClaudeSDKClient` sends a prompt or reads the reply, for example because Claude Code
+exited or its Worker stopped, the client treats Claude Code as lost. It closes the connection, starts Claude Code
+again, and sends the prompt of the turn in progress again. The new Claude Code process resumes the session after the
+last top-level reply of the last finished turn, set through the Claude Agent SDK's `resume` and `resume_session_at`
+options. If no turn has finished yet, it starts a new session.
 
-- `resume` selects the Claude Code session.
-- `resume_session_at` resumes from the interrupted prompt.
-- `extra_args={"replay-user-messages": None}` makes the prompt identifier available in the response stream.
+Recovery relies on two things.
 
-On a lost connection, create a new client with these options to resume the same session. If the prompt identifier
-arrived, resume at the prompt and send `Continue from where you left off.` Otherwise, resume at the last reply and send
-the prompt again. See the
-[agent chat sample](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/agent_chat/workflow.py).
-
-The sample sets these options in `ClaudeAgentOptions`.
-
-<!--SNIPSTART python-claude-agent-sdk-session-options-->
-[claude_agent_sdk_plugin/tools/workflow.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/tools/workflow.py)
-```py
-extra_args={"replay-user-messages": None},
-resume=session_id if prompt_id else None,
-resume_session_at=prompt_id,
-```
-<!--SNIPEND-->
-
-The following loop uses those options to resume the session after a lost connection.
-
-<!--SNIPSTART python-claude-agent-sdk-tools-ask-->
-[claude_agent_sdk_plugin/tools/workflow.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/tools/workflow.py)
-```py
-async def ask(self, prompt: str) -> str:
-    """Answer the prompt, redoing the turn if the connection is lost."""
-    CONTINUE = "Continue from where you left off."
-    session_id = None  # Claude Code's, once it started
-    prompt_id = None  # The prompt's, once Claude Code saved it
-
-    while True:
-        try:
-            options = self.options(session_id, prompt_id)
-            transport = TemporalTransport(options)
-            async with ClaudeSDKClient(
-                options=options, transport=transport
-            ) as client:
-                await client.query(CONTINUE if prompt_id else prompt)
-
-                async for message in client.receive_response():
-                    if (
-                        isinstance(message, SystemMessage)
-                        and message.subtype == "init"
-                    ):
-                        session_id = message.data["session_id"]
-                    elif (
-                        isinstance(message, UserMessage)
-                        and message.uuid
-                        and not prompt_id
-                    ):
-                        prompt_id = message.uuid
-                    elif isinstance(message, ResultMessage):
-                        return message.result or "\n".join(message.errors or [])
-
-            raise RuntimeError("Claude Code ended the turn without a result")
-
-        except CLIConnectionError:
-            # Redo the turn from the prompt if Claude Code saved it, or start again.
-            pass
-```
-<!--SNIPEND-->
+- **Claude Code's session files are available.** After a finished turn, Claude Code resumes from its session transcript
+  on disk, so the Worker that starts it again must have access to the transcript. With the default connector, the
+  transcript is stored on the Worker host. Use a shared Claude Code configuration directory, route connections to
+  Workers that can access the files with `activity_options={"reserve": {"task_queue": ...}}`, or restore the files in a
+  `before_connect` [transport hook](#run-setup-with-transport-hooks).
+- **Transport hooks handle their own failures.** An `ActivityError` that escapes a transport hook is treated as losing
+  Claude Code, and the turn is repeated. To stop the Workflow instead, raise a non-retryable `ApplicationError` from any
+  hook other than `before_connect`. Raising it from `before_connect` leaks the reserved connection slot.
 
 :::note
 
 Claude Code repeats the interrupted turn, so tools and hooks may run again and previously approved tool calls may require
-approval again. Make your tools and hooks safe to run more than once.
+approval again. Make your tools and hooks safe to run more than once, and remember approval decisions in the Workflow,
+as the [human-in-the-loop sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/human_in_the_loop)
+does.
 
 :::
 
-The communication Activities use a 30-second schedule-to-start timeout by default. You can change it with
-`activity_options` as shown in [the configuration reference](#reference-and-troubleshooting).
+The Workflow notices that Claude Code's Worker is gone when an Activity misses its heartbeat or isn't started in time.
+The communication Activities use a 10-second heartbeat timeout and a 10-second schedule-to-start timeout by default. You
+can change them with `activity_options` as shown in [the configuration reference](#reference-and-troubleshooting).
+
+## Run setup with transport hooks
+
+Pass `hooks` to `TemporalClaudeSDKClient` or `TemporalTransport` to run Workflow callbacks at points in Claude Code's
+lifecycle: `before_connect`, `before_write`, `on_message`, `after_turn`, and `after_close`. Each callback receives the
+reserved private Task Queue, so it can run Activities on the same host as Claude Code. For example, `before_connect` can
+download Claude Code's session files from object storage, and `after_turn` can upload them. Register those Activities on
+the plugin with `hook_activities`, so the private Worker runs them.
+
+Hook Activities must be `async def`. The private Worker has no `activity_executor`, so a synchronous Activity in
+`hook_activities` stops it from starting.
+
+Hooks must handle their own failures, and only some hooks can stop the Workflow. See
+[How the client recovers](#recover-from-losing-claude-code).
 
 ## Reference and troubleshooting
 
@@ -283,12 +337,14 @@ Other Claude Agent SDK features that need no changes for Temporal can be used as
 | Custom tools | Supported | In-process MCP tool functions run in the Workflow and must be deterministic. |
 | Hooks | Supported | Hook callbacks run in the Workflow and must be deterministic. |
 | Tool approvals | Supported | The `can_use_tool` callback runs in the Workflow and must be deterministic. |
-| Streaming | Supported | Enable partial messages to receive them in the Workflow. Pass a Workflow Stream topic to `TemporalTransport` to also publish them to clients. Retried turns can produce repeated output. |
-| Session recovery | Supported | A new connection needs access to the Claude Code session files. Resuming an interrupted turn can repeat tool calls and approvals. |
-| Custom connectors | Supported | `write`, `end_input`, and `close` must be safe to retry and call concurrently. |
+| Streaming | Supported | Enable partial messages to receive them in the Workflow. Publish them to clients from the Worker with `ConnectionHooks`. Repeated turns can produce repeated output. |
+| Session recovery | Supported | `TemporalClaudeSDKClient` repeats the turn in progress. A new connection needs access to the Claude Code session files. Repeated turns can repeat tool calls and approvals. |
+| Custom connectors | Supported | The returned transport's `close()` must be safe to call again. |
 | Remote connections | Supported | Use a custom connector. For OpenTelemetry, pass `TRACEPARENT` and `TRACESTATE` in the Claude Code process environment when starting it. |
 | OpenTelemetry | Supported | Register `OpenTelemetryPlugin` before `ClaudeAgentSDKPlugin` and enable [Claude Code tracing](https://code.claude.com/docs/en/agent-sdk/observability) where it runs. See the [sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/open_telemetry). |
-| Default Claude Agent SDK transport | Not supported in Workflows | Use `TemporalTransport` for Workflow-safe process communication. |
+| Default Claude Agent SDK transport | Not supported in Workflows | Use `TemporalClaudeSDKClient` or `TemporalTransport` for Workflow-safe process communication. |
+| Streamed prompts | Not supported by `TemporalClaudeSDKClient` | Pass the prompt as a string. |
+| `ClaudeAgentOptions.stderr` | Not supported in Workflows | Pass `stderr` to `SubprocessConnector` on the Worker. |
 | `settings` as a file path | Not supported | Pass a JSON object string instead of a file path. |
 
 **Composing with other plugins**
@@ -303,35 +359,53 @@ Workflow's Event History and uses those results during replay. Custom tool funct
 run in the Workflow and must be deterministic.
 
 Each turn adds to the Workflow's Event History. For a long conversation, finish the turn, disconnect, and
-[Continue-As-New](/develop/python/workflows/continue-as-new) with the session identifier. In the new Workflow run, set `resume` to that session identifier. See the [agent chat sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/agent_chat).
+[Continue-As-New](/develop/python/workflows/continue-as-new) with the session identifier from the turn's `ResultMessage`.
+In the new Workflow run, set `resume` to that session identifier in the options you pass to `TemporalClaudeSDKClient`.
+See the [agent chat sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/agent_chat).
 
 **Session recovery**
 
-When the prompt identifier never arrived, resume at the last reply rather than at the end of the session. Claude Code
-may have saved the prompt before the connection was lost. Resuming the whole session and sending the prompt again would
-leave it in the session twice. Before the session's first reply there is nothing to resume at, so start a new session.
+`TemporalClaudeSDKClient` resumes at the last reply of the last finished turn rather than at the end of the session.
+Claude Code may have saved the prompt of the interrupted turn before it was lost. Resuming the whole session and sending
+the prompt again would leave it in the session twice.
 
 **Configuration**
 
 | API | Option | Default | Behavior |
 | --- | --- | --- | --- |
 | `ClaudeAgentSDKPlugin` | `connector` | `SubprocessConnector()` | Starts and connects to Claude Code. Provide a custom connector to run it in another environment. |
+| `ClaudeAgentSDKPlugin` | `max_connections` | `10` | The most Claude Code connections each private Worker runs at once. |
+| `ClaudeAgentSDKPlugin` | `connection_hooks` | None | A `ConnectionHooks` subclass whose `on_message` runs on the Worker for each message from Claude Code. |
+| `ClaudeAgentSDKPlugin` | `hook_activities` | None | `async def` Activities that transport hooks run on the private Task Queue. |
+| `SubprocessConnector` | `stderr` | None | A callback for each line of Claude Code's stderr output on the Worker. |
+| `TemporalClaudeSDKClient` | `options` | `ClaudeAgentOptions()` | Claude Agent SDK options. Other keyword arguments, such as `hooks` and `activity_options`, are passed to `TemporalTransport`. |
+| `TemporalClaudeSDKClient.query()` | `query_context` | None | Context passed to `ConnectionHooks.on_message` for the messages of this turn. It must survive the payload converter. |
 | `TemporalTransport` | `options` | Required | Claude Agent SDK options. Pass the same options to the transport and the client. |
-| `TemporalTransport` | `activity_options` | None | Configures Activity options for `connect`, `write`, `read`, `end_input`, or `close`. Use `schedule_to_start_timeout` to detect a lost Worker sooner. |
-| `TemporalTransport` | `stream` | None | A Workflow Stream topic that also gets each partial message. Takes effect with `include_partial_messages=True` in the Claude Agent SDK options. |
+| `TemporalTransport` | `hooks` | None | Workflow callbacks: `before_connect`, `before_write`, `on_message`, `after_turn`, and `after_close`. |
+| `TemporalTransport` | `activity_options` | None | Configures Activity options for `reserve`, `connect`, `write`, `read`, `end_input`, or `close`. Set `task_queue` in `reserve` to choose where connections run. Use `schedule_to_start_timeout` to detect a lost Worker sooner or later. |
 
 **Failure behavior**
 
-The transport raises Claude Agent SDK errors in the Workflow. The plugin treats these errors as Workflow failures if
-left unhandled. Other Activity errors are retried according to the Activity retry policy.
+The transport raises Activity failures in the Workflow as `ActivityError`. `TemporalClaudeSDKClient` handles them by
+starting Claude Code again and repeating the turn. With `ClaudeSDKClient` and `TemporalTransport`, handle them yourself.
 
 | Error | Meaning |
 | --- | --- |
-| `CLIConnectionError` | The connection to Claude Code is unavailable. After a Worker is lost, create a new client and resume the session as described in [Manage the Worker connection to Claude Code](#manage-the-worker-connection-to-claude-code). |
-| `CLINotFoundError` | The Claude Code executable could not be found where the connector runs it. |
-| `ProcessError` | Claude Code exited with an error. |
-| `CLIJSONDecodeError` | Output from Claude Code could not be decoded as JSON. |
-| `ValueError` | The transport configuration is invalid. Pass `settings` as a JSON object string instead of a file path. |
+| `ActivityError` | An Activity that communicates with Claude Code failed, for example because Claude Code exited, its output couldn't be decoded, or its Worker was lost. The Claude Agent SDK's `ProcessError` and `CLIJSONDecodeError` aren't raised in the Workflow. |
+| `ApplicationError` `Could not connect to Claude Code after 3 attempts.` | Claude Code didn't start on any attempt. Check that the Claude Code executable is available where the connector runs it, and the connector's logs. |
+| `ApplicationError` `Streamed prompts are not currently supported.` | `TemporalClaudeSDKClient` received a prompt that isn't a string. |
+| `ValueError` | The transport configuration is invalid. Pass `settings` as a JSON object string instead of a file path, and leave `ClaudeAgentOptions.stderr` unset. |
+
+**Upgrade from 0.0.3 or earlier**
+
+The integration is pre-release. Workflow Executions started on 0.0.3 or earlier won't replay on this release.
+
+Some settings moved:
+
+- Claude Code's stderr output goes to `SubprocessConnector(stderr=...)` on the Worker. `TemporalTransport` rejects
+  options that set `ClaudeAgentOptions.stderr`.
+- `TemporalTransport(stream=...)` was removed. To publish stream events, use `ConnectionHooks.on_message`, as described
+  in [Stream output from a Workflow](#stream-output-from-a-workflow).
 
 ## Resources
 
