@@ -2,6 +2,33 @@
 
 This file documents utilities meant to support repository health. These utilities are not meant for use by contributors.
 
+## sync-navigation
+
+`bin/sync-navigation.js` fetches `https://temporal.io/api/navigation` before a production build and saves the validated
+response to `src/data/navigation.json`. Commit the snapshot so offline builds have a fallback. Fetches time out after 10
+seconds. Network failures, HTTP errors, and invalid responses produce a warning and leave the saved snapshot unchanged.
+If that snapshot is missing or invalid too, the build fails. Local write failures also fail the build.
+
+Run `yarn sync:navigation` to refresh the snapshot independently. A new production build fetches the latest navigation;
+there is no scheduled sync or browser-side fetch. The dev server uses the saved snapshot.
+
+`src/utils/navigation.js` adapts the shared logo, groups, section titles, links, and CTAs to the Docusaurus navbar.
+Top-level links come only from the API. Search, the theme toggle, Ask AI, and the documentation sidebar keep their
+existing implementations. `src/theme/NavbarItem/UniversalGroup` renders shared submenus in both the desktop bar and
+mobile primary menu. The navbar consumes the API's light and dark color tokens; layout and interaction styling are local
+to docs. Local styles follow temporal.io's Aeonik navigation text, monospace labels, square gradient CTAs, and
+translucent dropdowns.
+
+Follow-up considerations for the PoC:
+
+- Add upstream active-route metadata; docs currently identifies its own links by URL.
+- Consider an API extension slot if property-specific navigation is needed later; docs currently adds no local links.
+- Consider upstream spacing, typography, breakpoint, and interaction tokens to replace the locally maintained styles.
+- Version the API schema so incompatible contract changes can be handled explicitly.
+- Consider bundling logo assets locally; the current logo URLs load from temporal.io.
+
+Validate changes with `node --test bin/sync-navigation.test.js` and the navigation Playwright tests.
+
 ## check-orphan-pages
 
 [**Docusaurus**](https://docusaurus.io) serves all files, whether they are mentioned in sidebars.js or not.
@@ -45,8 +72,8 @@ recorded in `bin/orphan-pages-baseline.json` with a note explaining why.
    doc id referenced by a plain string, a `{type: 'doc', id}` item, or a category's own `link.id` plus its nested
    `items` (recursively).
 2. **Walks every `.md`/`.mdx` file under `docs/`**, skipping anything the docs build itself would exclude.
-3. For each remaining file, computes its doc id from directory + frontmatter `id` override (or filename), and checks
-   it against the collected set of sidebar ids.
+3. For each remaining file, computes its doc id from directory + frontmatter `id` override (or filename), and checks it
+   against the collected set of sidebar ids.
 4. Anything not covered, not `draft`, and not `unlisted` is compared against `bin/orphan-pages-baseline.json`. New
    orphans not in the baseline fail the check (exit code 2); baseline entries that are no longer orphaned are reported
    as stale so the baseline doesn't accumulate exceptions nobody needs anymore.
@@ -63,8 +90,8 @@ node ./bin/check-orphan-pages.js --update-baseline      # accept all current gap
 
 After running the check, review each newly flagged file carefully.
 
-- Some files may be intentionally excluded from the sidebar, such as deprecated pages or internal partials — mark
-  those `unlisted: true` in frontmatter, which needs no baseline entry.
+- Some files may be intentionally excluded from the sidebar, such as deprecated pages or internal partials — mark those
+  `unlisted: true` in frontmatter, which needs no baseline entry.
 - Others may be unintentional omissions that should be added to `sidebars.js`.
 - Others are known, accepted exceptions for now — add them to `bin/orphan-pages-baseline.json` with a note explaining
   why (an empty note means "not yet reviewed").
@@ -120,16 +147,16 @@ code can share it.
 
 `bin/report-callouts.js` (run via `yarn report:callouts`) reports how `docs/` uses callouts: admonitions such as
 `:::note` and `:::caution[Title]`, and the `<ReleaseNoteHeader>` component. It counts admonitions by keyword and by
-keyword and title, and counts which `ReleaseNoteHeader` props pages set and which release stage each one renders. Use
-it to find every instance of a callout before changing how it renders, and to confirm a migration moved all of them.
+keyword and title, and counts which `ReleaseNoteHeader` props pages set and which release stage each one renders. Use it
+to find every instance of a callout before changing how it renders, and to confirm a migration moved all of them.
 
 Counts are source-level: an admonition in a partial counts once, however many pages import it. Callouts inside fenced
-code blocks and comments aren't counted. Pages under `docs/internal/` aren't counted either, because they exist to
-show how callouts render. Update them by hand when a migration changes callout syntax.
+code blocks and comments aren't counted. Pages under `docs/internal/` aren't counted either, because they exist to show
+how callouts render. Update them by hand when a migration changes callout syntax.
 
 The report reads only `docs/`. Two components in `src/` render admonitions through `<Admonition>` and need checking by
-hand when admonition styles change:
-`src/components/elements/Tables/JsonTable.js` and `src/components/Demos/ServerlessWorker/ServerlessWorkerDemo.js`.
+hand when admonition styles change: `src/components/elements/Tables/JsonTable.js` and
+`src/components/Demos/ServerlessWorker/ServerlessWorkerDemo.js`.
 
 ```bash
 yarn report:callouts                                         # the working tree
@@ -156,20 +183,20 @@ same library, installed as the `vercel-path-to-regexp` dependency, so a rule mat
 matches in production. It builds the set of URLs the site serves from `docs/`, `src/pages/`, and `static/` (using the
 same URL resolution as the `markdown-pages` plugin), not from `build/`.
 
-| Check                     | What it finds                                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `invalid-pattern`         | A source that doesn't compile.                                                                         |
-| `source-no-leading-slash` | A source that doesn't start with `/`.                                                                  |
-| `source-trailing-slash`   | A source ending in `/`. Vercel redirects `/x/` to `/x` before matching, so it never matches.           |
-| `source-fragment`         | A source containing `#`. Browsers never send the fragment.                                             |
-| `glued-param`             | `/foo:path*` instead of `/foo/:path*`, which matches only text appended to `foo`, never `/foo/bar`.    |
-| `relative-destination`    | A destination with no leading `/` or scheme, which resolves against the requested URL.                 |
-| `undefined-param`         | A destination that uses a `:name` the source doesn't define.                                           |
-| `duplicate-source`        | The same source twice. The later rule never runs.                                                      |
+| Check                     | What it finds                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `invalid-pattern`         | A source that doesn't compile.                                                                                |
+| `source-no-leading-slash` | A source that doesn't start with `/`.                                                                         |
+| `source-trailing-slash`   | A source ending in `/`. Vercel redirects `/x/` to `/x` before matching, so it never matches.                  |
+| `source-fragment`         | A source containing `#`. Browsers never send the fragment.                                                    |
+| `glued-param`             | `/foo:path*` instead of `/foo/:path*`, which matches only text appended to `foo`, never `/foo/bar`.           |
+| `relative-destination`    | A destination with no leading `/` or scheme, which resolves against the requested URL.                        |
+| `undefined-param`         | A destination that uses a `:name` the source doesn't define.                                                  |
+| `duplicate-source`        | The same source twice. The later rule never runs.                                                             |
 | `shadowed`                | A rule whose every match is already claimed by an earlier rule, such as `/cookbook` after `/cookbook/:path*`. |
-| `redirect-loop`           | A rule that loops back on itself or takes more than 10 hops.                                           |
-| `hides-live-page`         | A source that is a page the site serves, which makes the page unreachable.                             |
-| `broken-destination`      | A destination that, after following further redirects, isn't a page the site serves.                   |
+| `redirect-loop`           | A rule that loops back on itself or takes more than 10 hops.                                                  |
+| `hides-live-page`         | A source that is a page the site serves, which makes the page unreachable.                                    |
+| `broken-destination`      | A destination that, after following further redirects, isn't a page the site serves.                          |
 
 A parameterized rule such as `/foo/:path*` also matches `/foo`, so it shadows any later rule for `/foo`. Put the more
 specific rule first.
@@ -179,9 +206,8 @@ Vercel functions are treated as served without being verified. The script does n
 exists on the page.
 
 Known, accepted findings are recorded with a note in `bin/redirect-baseline.json`. The check also fails on baseline
-entries that no longer match a finding. Regenerate the baseline with
-`node bin/validate-redirects.js --update-baseline`, then fill in the note for each new entry. `--json` prints the
-findings as JSON.
+entries that no longer match a finding. Regenerate the baseline with `node bin/validate-redirects.js --update-baseline`,
+then fill in the note for each new entry. `--json` prints the findings as JSON.
 
 `bin/check-redirects-for-moved-pages.js` is a separate check: it uses the same matcher to fail a pull request that moves
 or deletes a docs page without adding a redirect.
@@ -206,12 +232,12 @@ writes the page to the same `<path>/index.html` file either way, so the URL the 
 redirect is needed.
 
 The script computes each URL with Docusaurus's own slug function, so it matches the build, including number prefixes and
-relative slugs. There's no baseline file, because Vercel redirects every trailing-slash URL and no page should have
-one. Two pages keep the slash:
+relative slugs. There's no baseline file, because Vercel redirects every trailing-slash URL and no page should have one.
+Two pages keep the slash:
 
 - `docs/index.mdx`, served at `/`.
-- `/ai/cookbook/`, the root page of the `ai-cookbook` docs instance. A `slug` can't remove the slash from the root of
-  a docs instance, and the files are synced from another repository, so the check skips `ai-cookbook/`.
+- `/ai/cookbook/`, the root page of the `ai-cookbook` docs instance. A `slug` can't remove the slash from the root of a
+  docs instance, and the files are synced from another repository, so the check skips `ai-cookbook/`.
 
 ```bash
 yarn check:index-slugs                       # report
