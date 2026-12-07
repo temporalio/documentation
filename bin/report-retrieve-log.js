@@ -492,12 +492,12 @@ function parseArgs(argv) {
   return opts;
 }
 
-async function readRecords(days, { list, get }) {
+async function readRecords(days, { list, get }, prefix = 'retrieve-log') {
   const pathnames = [];
   for (const day of days) {
     let cursor;
     do {
-      const page = await list({ prefix: `retrieve-log/${day}/`, cursor, limit: 1000 });
+      const page = await list({ prefix: `${prefix}/${day}/`, cursor, limit: 1000 });
       pathnames.push(...page.blobs.map((b) => b.pathname));
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);

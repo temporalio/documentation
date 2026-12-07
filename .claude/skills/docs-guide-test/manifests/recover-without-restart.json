@@ -1,0 +1,51 @@
+{
+  "guide": "docs/guides/recover-without-restart.mdx",
+  "language": "typescript",
+  "extract": {
+    "mode": "comment-header"
+  },
+  "npm": {
+    "@temporalio/activity": "^1.13.0",
+    "@temporalio/client": "^1.13.0",
+    "@temporalio/common": "^1.13.0",
+    "@temporalio/worker": "^1.13.0",
+    "@temporalio/workflow": "^1.13.0",
+    "express": "^4.21.2",
+    "@types/express": "^5.0.3"
+  },
+  "npm_dev": {
+    "@types/node": "^22.9.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  },
+  "driver_files": {
+    "src/check.ts": "drivers/recover-without-restart/check.ts"
+  },
+  "setup": [
+    "temporal operator search-attribute create --name LoanStatus --type Keyword",
+    "temporal operator search-attribute create --name FailedActivity --type Keyword"
+  ],
+  "worker": "ts-node src/worker.ts",
+  "driver": [
+    "ts-node src/client.ts",
+    "ts-node src/check.ts"
+  ],
+  "startup_wait_seconds": 15,
+  "driver_timeout_seconds": 120,
+  "assert": {
+    "stdout_contains": [
+      "Started: LOAN-001 — Clean — all activities pass",
+      "Started: LOAN-002 — Bad SSN — credit check fails",
+      "Started: LOAN-003 — Invalid address — appraisal fails",
+      "Started: LOAN-009 — Multi-issue — bad employer + bad SSN + invalid address + high DTI",
+      "LOAN-001 result status=CLOSED fixes=0",
+      "LOAN-002 paused status=PENDING_FIX failedActivity=runCreditCheck",
+      "LOAN-003 paused status=PENDING_FIX failedActivity=orderAppraisal",
+      "LOAN-009 paused status=PENDING_FIX failedActivity=verifyIncome",
+      "visibility PENDING_FIX runCreditCheck: LOAN-002",
+      "LOAN-002 result status=CLOSED fixes=1 completed=verifyIncome,runCreditCheck,orderAppraisal,performTitleSearch,underwrite,closeLoan"
+    ],
+    "driver_exit_zero": true
+  },
+  "_notes": "Tests the published guide, whose files are complete blocks with `// src/...` headers (comment-header mode). The Step 'Add saga compensation' snippets have no header and aren't part of any file, so they're skipped. The guide never shows package.json or tsconfig.json; the harness scaffolds them, with dependencies taken from the source repo (temporal-sa/validated-pattern-keep-business-moving). The source repo doesn't list @temporalio/common, which client.ts, web-service.ts, and workflows.ts import; it's listed here explicitly. web-service.ts is extracted and type-checked but not run; the dashboard it serves lives only in the source repo. src/check.ts is harness-owned: it checks the guide's claims about each scenario (LOAN-001 completes, LOAN-002/003/009 pause at the stated Activity, the List Filter finds LOAN-002, a corrective Signal resumes LOAN-002, and a duplicate Signal id is dropped)."
+}

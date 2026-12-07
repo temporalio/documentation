@@ -61,6 +61,9 @@ than that to say what happened.
 
 A stored report returns `202 { id, message }`. The message tells the agent it doesn't need to send the report again.
 
+The [MCP endpoint](./AGENT-RETRIEVE.md#mcp-endpoint-apimcp) has a `give_feedback` tool that stores the same report through
+`api/_feedback-core.js`, with `src` set to `mcp`.
+
 ### Where agents find it
 
 | Surface | `src` | Where it lives |
