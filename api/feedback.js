@@ -6,8 +6,8 @@ const { USAGE, amendToken, checkAmendment, entryPath, newId, parseSubmission } =
 const { storeRecord } = require('./_feedback-core');
 
 // Public, no-auth feedback intake for agents and for the page feedback widget.
-// Each accepted submission is stored as one private Blob, and a daily digest
-// reads them. See readme/FEEDBACK.md.
+// Each accepted submission is stored as one private Blob, and the digest
+// (api/feedback-digest.js) reads them. See readme/FEEDBACK.md.
 
 // Compiled once per function instance.
 const compiledRedirects = compileRedirects(redirects);
