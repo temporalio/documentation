@@ -33,10 +33,11 @@ Every provider follows the same overall shape:
    signals the WCI when a Task arrives with no Worker free to take it.
 5. Work arrives, the WCI starts compute, and the Worker processes Tasks.
 
-How the WCI starts compute is where providers differ, and so is most of the diagnosis. On AWS Lambda the WCI invokes a
-function per unit of work. On GCP Cloud Run it resizes a long-lived Worker Pool. Pick your provider:
+The WCI invokes functions on AWS Lambda and Modal. On GCP Cloud Run it resizes a long-lived Worker Pool.
+Use the guide for your compute provider.
 
 - [**AWS Lambda**](/troubleshooting/serverless-workers/aws-lambda) - Diagnose functions that are never invoked,
   invocation loops, and timeouts that cut Workers short.
 - [**GCP Cloud Run**](/troubleshooting/serverless-workers/cloud-run) - Diagnose Worker Pools that never scale up,
   impersonation and IAM failures, and instances stopped mid-Activity.
+- [**Modal** (Pre-release)](/troubleshooting/serverless-workers/modal) - Check function invocations, workspace access, and Worker logs.

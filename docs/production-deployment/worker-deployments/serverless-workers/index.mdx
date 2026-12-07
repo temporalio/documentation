@@ -62,11 +62,11 @@ AgentCore for the Worker also means maintaining a Runtime handler and its shutdo
 Narrow your options to providers available in your Namespace and compute region. If a provider runs in a different
 cloud from your Activity dependencies, factor in network access and data transfer costs.
 
-:::caution Multi-cloud Replication for AWS and GCP compute
+:::caution Namespace failover
 
-AWS Lambda, AgentCore Runtime, and GCP Cloud Run require the Namespace to be active in the same cloud provider as the
-compute. With [Multi-cloud Replication](/cloud/high-availability#multi-cloud-replication), a failover to a different
-cloud provider prevents Temporal from starting new Workers on the original provider.
+After a failover to a different cloud provider, Temporal Cloud cannot start new Workers on the original AWS or GCP
+compute provider. Modal failover behavior is unverified during Pre-release.
+See [Serverless Workers and High Availability](/cloud/high-availability#serverless-workers).
 
 :::
 

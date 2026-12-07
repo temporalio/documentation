@@ -141,20 +141,13 @@ A few other Temporal features interact with High Availability in ways worth unde
 
 ### Serverless Workers
 
-[Serverless Workers](/serverless-workers) do not support Multi-cloud Replication. Serverless Workers must be invoked
-from the same cloud provider where the Namespace is currently active. After a failover to a different cloud provider,
-Serverless Workers can no longer be invoked. This is a temporary restriction during Public Preview.
+If a Namespace with [Multi-cloud Replication](#multi-cloud-replication) fails over to another cloud provider, Temporal
+Cloud cannot start new AWS Lambda, Amazon Bedrock AgentCore Runtime, or GCP Cloud Run Workers on the original provider.
 
-You can use Serverless Workers with a Namespace that has Multi-region Replication within the same cloud provider,
-but without manual intervention, the workloads that failed over to the new region will keep invoking Workers in the old
-region. If the compute provider's region is experiencing degraded performance, this may impact your workloads even
-though your Temporal Cloud Namespace has failed over successfully.
+After a failover within the same cloud provider, Temporal Cloud continues to use the original compute region for those
+providers. To start Workers in the newly active region, reconfigure the Worker Deployment Version to use compute there.
 
-This is because each compute provider configuration (for example, a Lambda ARN) is scoped to a single region. The
-[Worker Controller Instance](/serverless-workers#worker-controller-instance) has no mechanism to detect a failover or
-redirect invocations to a Worker in the new active region. To keep processing Workflows after a failover, you must
-manually reconfigure the Worker Deployment Version's compute provider to point at a Worker in the new region. See
-[Constraints - Serverless Workers](/serverless-workers#constraints).
+Failover behavior for [Modal Serverless Workers](/serverless-workers/modal) is unverified during Pre-release.
 
 ### External Storage
 
