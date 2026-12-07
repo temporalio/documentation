@@ -1,0 +1,50 @@
+{
+  "guide": "docs/guides/rate-limit-downstream-apis.mdx",
+  "_notes": "Claims about what this guide's code does. General Temporal behavior (for example, that each retry counts as a new dispatch) is out of scope.",
+  "claims": [
+    {
+      "id": "retry-total-time",
+      "where": "Retry Policy: Understanding the retry cadence",
+      "quote": "Total time before failure: ~31 seconds across 5 attempts.",
+      "method": "code",
+      "verdict": "false",
+      "reason": "maximum_attempts=5 counts the first attempt, so there are 4 retries. With initial_interval=1s and backoff_coefficient=2.0 the waits are 1, 2, 4, and 8 seconds: about 15 seconds of waiting before the Activity fails, not 31. The list above it adds a fifth wait of 16 seconds that never happens.",
+      "code_files": [
+        "notification_workflow.py"
+      ],
+      "code_hash": "d875a98f4dac"
+    },
+    {
+      "id": "retry-after-header",
+      "where": "Retry Policy: recommended practice",
+      "quote": "If present, raise an `ApplicationError` with `next_retry_delay` set to the header value",
+      "method": "code",
+      "verdict": "true",
+      "reason": "All three Activities read Retry-After on a 429 and raise ApplicationError(non_retryable=False, next_retry_delay=timedelta(seconds=int(retry_after))); without the header they re-raise so the Retry Policy applies.",
+      "code_files": [
+        "activities.py"
+      ],
+      "code_hash": "bdf00a2ee41b"
+    },
+    {
+      "id": "outcome-rates",
+      "where": "Outcomes",
+      "quote": "Activities respect API rate limits (for example, SendGrid 1.5/sec, OpenAI 0.9/sec)",
+      "method": "code",
+      "verdict": "true",
+      "reason": "worker_sendgrid.py sets max_task_queue_activities_per_second=1.5 and worker_openai.py sets 0.9. (The SendGrid Worker also sets max_activities_per_second=0.5 per Worker, which the sentence doesn't mention but doesn't contradict.)",
+      "code_files": [
+        "worker_sendgrid.py",
+        "worker_openai.py"
+      ],
+      "code_hash": "b9abf12b273a"
+    },
+    {
+      "id": "outcome-no-429s",
+      "where": "Outcomes",
+      "quote": "eliminating 429 errors and preventing account suspension",
+      "method": "unverifiable",
+      "reason": "Needs the live SendGrid, OpenAI, and Stripe APIs and their actual account limits."
+    }
+  ]
+}

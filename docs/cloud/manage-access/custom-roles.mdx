@@ -24,8 +24,9 @@ perform specific actions within your account.
 
 Custom Roles are user-defined collections of permissions that grant access to specific Temporal Cloud resources
 ([Account](/cloud/manage-access#temporal-cloud-accounts), [Namespace](/namespaces), [Nexus Endpoint](/nexus/endpoints),
-or [Connectivity Rule](/cloud/connectivity#connectivity-rules)). They allow you to define custom permission sets that
-are more granular than the predefined roles, and assign them to any principal (user, group, service account).
+[Connectivity Rule](/cloud/connectivity#connectivity-rules), or [Service Account](/cloud/manage-access/service-accounts)).
+They allow you to define custom permission sets that are more granular than the predefined roles, and assign them to any
+principal (user, group, Service Account).
 
 ## Why use Custom Roles?
 
@@ -78,7 +79,7 @@ The following operations present privilege escalation risk when delegated:
 
 Receiving `cloud.customrole.assign` alone does not grant the ability to update a principal's access on its own.
 Assigning a Custom Role to a user, group, or service account also requires the relevant principal-update permission such
-as [update a user's access](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/users/POST/cloud/users/{userId}).
+as [update a user's access](https://cloud-api.docs.temporal.io/http/#tag/users/POST/cloud/users/{userId}).
 Developer and Read-only predefined roles do not include those permissions.
 Global Admin can perform full Custom Role delegation after receiving `cloud.customrole.assign` because it has the
 required principal-update permissions by default.
@@ -86,14 +87,14 @@ required principal-update permissions by default.
 ## Available permissions
 
 Most of the operations listed in the Cloud Ops API references
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#description/introduction),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/)) can be assigned to a Custom Role. For the operations that are
+([HTTP](https://cloud-api.docs.temporal.io/http/#description/introduction),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/)) can be assigned to a Custom Role. For the operations that are
 supported by Custom Roles, see
 [the Custom Role Permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
 
 ## Create Custom Roles
 
-<Tabs groupID="create-custom-roles">
+<Tabs groupId="create-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
 To create a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
@@ -169,20 +170,25 @@ Each permission has two parts: actions and resources.
 
 | **Resource Type**  | **Scoping Behavior**                                                                      |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
+| Account            | Account-level; no specific resource ID needed                                             |
 | Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
+| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
+| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
+| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
 Either `allow_all: true` or `resource_ids` must be set, not both.
 
 For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules")
+[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
+`resource_type` to the value for the resource the action applies to:
+
+- Account-scoped actions use `"accounts"`.
+- Namespace-scoped actions use `"namespaces"`.
+- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
+- Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Service Account-scoped actions use `"service-accounts"`.
 
 The following example allows read access to specific Namespaces. The action is `cloud.namespace.get`, the resource type
 is `namespaces`, and the list of resource IDs is specified.
@@ -220,8 +226,8 @@ action `cloud.namespace.get` granted for all Namespaces, and `cloud.user.list` g
 ```
 
 For more information about the `Custom Role` and `CustomRoleSpec` definitions, see the
-[HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles) and/or
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/) API reference doc.
+[HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles) and/or
+[GRPC](https://cloud-api.docs.temporal.io/grpc/) API reference doc.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -275,20 +281,25 @@ Each permission has two parts: actions and resources.
 
 | **Resource Type**  | **Scoping Behavior**                                                                      |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
+| Account            | Account-level; no specific resource ID needed                                             |
 | Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
+| Nexus Endpoints    | Scoped to specific Nexus Endpoint IDs, or `allow_all: true` for all Nexus Endpoints       |
+| Connectivity Rules | Scoped to specific Connectivity Rule IDs, or `allow_all: true` for all Connectivity Rules |
+| Service Accounts   | `allow_all: true` only, for all Service Accounts                                          |
 
 Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
 
 Either `allow_all: true` or `resource_ids` must be set, not both.
 
 For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules")
+[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). Set
+`resource_type` to the value for the resource the action applies to:
+
+- Account-scoped actions use `"accounts"`.
+- Namespace-scoped actions use `"namespaces"`.
+- Nexus Endpoint-scoped actions use `"nexus-endpoints"`.
+- Connectivity Rule-scoped actions use `"connectivity-rules"`.
+- Service Account-scoped actions use `"service-accounts"`.
 
 To create a custom role:
 
@@ -307,7 +318,7 @@ the pre-defined Temporal permissions. See
 
 ## Modifying a Custom Role
 
-<Tabs groupID="modify-custom-roles">
+<Tabs groupId="modify-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
 To modify a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
@@ -324,8 +335,8 @@ When finished, click Update Custom Role.
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the UpdateCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#updatecustomrole))to modify the Custom Role.
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/#updatecustomrole))to modify the Custom Role.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -354,7 +365,7 @@ used.
 
 ## Delete a Custom Role
 
-<Tabs groupID="delete-custom-roles">
+<Tabs groupId="delete-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
 To delete a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
@@ -367,8 +378,8 @@ know that the Custom Role has been deleted.
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the DeleteCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#deletecustomrole))to delete the Custom Role.
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/#deletecustomrole))to delete the Custom Role.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -402,7 +413,7 @@ For more information about the limits of Custom Roles, such as the maximum numbe
 ## Control which Namespaces appear in the list
 
 `cloud.namespace.list` authorizes the
-[GetNamespaces](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/GET/cloud/namespaces) call. The response
+[GetNamespaces](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces) call. The response
 includes a Namespace only when the caller also has `cloud.namespace.get` on it. To show Namespaces where the caller has
 no Namespace-level permission, grant both, as in the `NamespaceGlobalReadOnly` example in
 [Defining Custom Roles](#defining-custom-roles). The same pair controls the Namespace list in the Cloud UI and in
@@ -415,3 +426,15 @@ To read which users have access to each Namespace, grant `cloud.namespace.getUse
 `cloud.namespace.get` on those Namespaces. The assignments permission alone doesn't add Namespaces to the list. For
 groups and service accounts, use `cloud.namespace.getUserGroupNamespaceAssignments` and
 `cloud.namespace.getServiceAccountNamespaceAssignments`.
+
+## Control which Service Accounts appear in the list
+
+To list Service Accounts, a principal needs two permissions:
+
+- `cloud.serviceaccount.list` on the Account, Project, or Namespace whose Service Accounts you want to list
+- `cloud.serviceaccount.get` on all Service Accounts
+
+With `cloud.serviceaccount.list` alone, the list comes back empty.
+
+Granting `cloud.serviceaccount.list` on a Project doesn't let the principal list the Service Accounts in that
+Project's Namespaces. To list those, grant it on each Namespace as well.

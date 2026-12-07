@@ -25,15 +25,17 @@ without passing through the gateway sees only ciphertext. That includes the Temp
 pointed at the Temporal Service directly. The proxy can serve the [codec server](/production-deployment/data-encryption)
 HTTP contract with the same keys the gateway uses, so those clients can decode and encode payloads themselves.
 
-The codec server answers `POST /encode`, `POST /decode`, and `POST /download`. Each route is also served under a
-Namespace path segment, such as `/{namespace}/decode`, for the CLI's `--codec-endpoint` templating. An unknown path
-answers `404`, and a known path called with any method but `POST` answers `405`.
+The codec server answers `POST /encode`, `POST /decode`, and `POST /download`. `/download` answers every request with
+`400`, because the proxy doesn't configure [External Storage](/external-storage) and never writes storage references.
+Each route is also served under a Namespace path segment, such as `/{namespace}/decode`, for the CLI's
+`--codec-endpoint` templating. An unknown path answers `404`, and a known path called with any method but `POST`
+answers `405`.
 
 ## Configure the HTTP listener
 
 The codec server runs on the proxy's HTTP listener, on its own port separate from the gateway. Configure the listener
-under the top-level `http` block and the codec server under `http.codecServer`. Nothing binds unless a route group,
-the codec server or the [profiling routes](#profile-the-proxy), is enabled.
+under the top-level `http` block and the codec server under `http.codecServer`. Nothing binds unless a route group (the codec
+server or the [profiling routes](#profile-the-proxy)) is enabled.
 
 This configuration, from the proxy's
 [codec server example](https://github.com/temporalio/temporal-proxy/tree/main/examples/codecserver), serves the codec
@@ -132,7 +134,7 @@ temporal workflow show --namespace orders.acct --workflow-id wf-1 \
 
 Add `--codec-auth "Bearer $TOKEN"` when the codec server requires a token. A client that sends neither the header nor
 the path segment can add the header itself, for example with `--codec-header X-Namespace=orders.acct`. The proxy's
-documentation records this behavior against Temporal CLI 1.9.1.
+maintainers verified this behavior with Temporal CLI 1.9.1.
 
 Under `strict`, a request that names no Namespace answers `400`, and `/decode` refuses a payload labeled for a
 different Namespace with the same `400`. That includes the results of Nexus Operations handled in another Namespace,
@@ -185,8 +187,34 @@ go tool pprof -http=: heap.pb.gz
 without `auth`, open a tunnel first, such as `ssh -L 8080:localhost:8080 <host>`, then run the same command against
 `localhost`.
 
+## Check the HTTP listener's health {/* #http-health-check */}
+
+Whenever a route group is enabled, the HTTP listener answers `GET /healthz` with `200 OK` and the body `ok`. Point a
+load balancer's health check at it when the balancer sits in front of the codec server and holds no credential for it.
+`/healthz` never requires authentication, whatever a route group's `auth` says. `HEAD` gets the same answer without a
+body, and any other method gets `405`.
+
+A `200` means only that the HTTP listener accepted the connection and served the request. Don't rely on `/healthz` to
+detect a gateway or KMS failure. It checks neither on purpose, so one failing dependency can't fail every replica's
+health check at once. The gateway reports through the gRPC health service on its own port.
+
+Off loopback the listener serves TLS, so the health check must use HTTPS. A listener with `http.tls.ca` set requires a
+client certificate from every caller, including the health check.
+
+`/healthz` keeps answering `200` until the listener closes. On shutdown the proxy closes the listener before draining
+in-flight requests, so a health check never sees a failing status, only a refused connection. To take a replica out of
+rotation before it stops accepting requests, keep it running while the balancer deregisters it. The Helm chart does
+this with a `preStop` sleep. See
+[Shut down cleanly](/production-deployment/temporal-proxy/deploy-kubernetes#shut-down-cleanly).
+
+:::note Version note
+
+`/healthz` is new in v1.2.0.
+
+:::
+
 ## Monitor the codec server
 
 The codec server reports `codec_server_requests_total` and `codec_server_request_duration_seconds`, by matched route.
-Payloads it decodes and encodes also count toward the `encryption` metrics. See
+Payloads it decodes and encodes also count toward the `encryption` and `compression` metrics. See
 [Observability](/production-deployment/temporal-proxy#observability).
