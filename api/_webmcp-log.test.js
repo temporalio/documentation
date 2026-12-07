@@ -25,7 +25,10 @@ describe('parseBeacon', () => {
   });
 
   it('rejects unknown tools, a missing ok, bad JSON, and oversized bodies', () => {
-    assert.deepStrictEqual(parseBeacon({ tool: 'drop_tables', ok: true }), { error: 'unknown_tool' });
+    assert.deepStrictEqual(parseBeacon({ tool: 'drop_tables', ok: true }), { error: 'unknown_tool', tool: 'drop_tables' });
+    assert.deepStrictEqual(parseBeacon({ tool: 'a\nb', ok: true }), { error: 'unknown_tool', tool: null });
+    assert.deepStrictEqual(parseBeacon({ tool: 42, ok: true }), { error: 'unknown_tool', tool: null });
+    assert.strictEqual(parseBeacon({ tool: 'x'.repeat(100), ok: true }).tool.length, 64);
     assert.deepStrictEqual(parseBeacon({ tool: 'get_page_markdown' }), { error: 'invalid_ok' });
     assert.deepStrictEqual(parseBeacon('{nope'), { error: 'invalid_json' });
     assert.deepStrictEqual(parseBeacon('x'.repeat(MAX_BODY_BYTES + 1)), { error: 'too_large' });
@@ -65,7 +68,7 @@ describe('webmcp-log handler', () => {
     else process.env.BLOB_READ_WRITE_TOKEN = originalToken;
   });
 
-  async function call(method, body) {
+  async function call(method, body, headers = {}) {
     const handler = require('./webmcp-log');
     const response = {
       statusCode: null,
@@ -74,7 +77,7 @@ describe('webmcp-log handler', () => {
       status(code) { this.statusCode = code; return this; },
       end() { return this; },
     };
-    await handler({ method, body, headers: {} }, response);
+    await handler({ method, body, headers }, response);
     // Let the Blob put() promise run.
     await new Promise((resolve) => setImmediate(resolve));
     return response;
@@ -95,8 +98,24 @@ describe('webmcp-log handler', () => {
     );
   });
 
-  it('writes nothing for an invalid beacon or a GET', async () => {
-    assert.strictEqual((await call('POST', '{"tool":"nope","ok":true}')).statusCode, 400);
+  it('logs why it rejected a beacon, and stores nothing', async () => {
+    const headers = { origin: 'https://docs.temporal.io', 'user-agent': 'test-agent' };
+    assert.strictEqual((await call('POST', '{"tool":"nope","ok":true}', headers)).statusCode, 400);
+    assert.strictEqual(blobPuts.length, 0);
+    assert.strictEqual(logged.length, 1);
+    const { ts, ...line } = JSON.parse(logged[0]);
+    assert.ok(ts);
+    assert.deepStrictEqual(line, {
+      event: 'webmcp_rejected',
+      reason: 'unknown_tool',
+      tool: 'nope',
+      origin: 'https://docs.temporal.io',
+      ua: 'test-agent',
+      deployment: process.env.VERCEL_ENV || 'development',
+    });
+  });
+
+  it('logs and stores nothing for a GET', async () => {
     assert.strictEqual((await call('GET')).statusCode, 405);
     assert.strictEqual(logged.length, 0);
     assert.strictEqual(blobPuts.length, 0);

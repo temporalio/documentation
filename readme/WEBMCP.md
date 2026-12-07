@@ -75,6 +75,11 @@ BLOB_READ_WRITE_TOKEN=... yarn report:webmcp-log --since 2026-12-05
 The report counts production calls only, unless you pass `--include-preview`. It breaks them down by tool, with
 failed calls, by day, and by page.
 
+The endpoint returns 400 for a beacon it rejects and writes a runtime log line (`"event":"webmcp_rejected"`) with the
+reason, the tool name it claimed, and the request's `Origin` and `User-Agent` headers. It stores no Blob record for
+it. If a rejected tool name comes from a docs page, add it to `KNOWN_TOOLS` in `api/_webmcp-log-lib.js`. Find the lines
+in the project's runtime logs by searching for `webmcp_rejected`.
+
 Feedback reports from `report_docs_problem` also have `src: webmcp`, and the `/api/feedback` runtime log line
 includes `src`. Count them the same way as the other surfaces in [FEEDBACK.md](./FEEDBACK.md#where-agents-find-it).
 
