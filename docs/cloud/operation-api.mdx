@@ -9,13 +9,13 @@ tags:
   - Temporal Cloud
 ---
 
-The Temporal Cloud Operations API, or the Cloud Ops API, is an open source, public [HTTP API](https://saas-api.tmprl.cloud/docs/httpapi.html#description/introduction) and [gRPC API](https://github.com/temporalio/cloud-api/tree/main) for programmatically managing Temporal Cloud Control Plane resources, including [Namespaces](/cloud/namespaces), [Users](/cloud/manage-access/users), [Service Accounts](/cloud/manage-access/service-accounts), [API keys](/cloud/api-keys), and others. The Temporal Cloud [Terraform Provider](/cloud/terraform-provider), [tcld CLI](/cloud/tcld), and Web UI all use the Cloud Ops API.
+The Temporal Cloud Operations API, or the Cloud Ops API, is an open source, public [HTTP API](https://cloud-api.docs.temporal.io/http/#description/introduction) and [gRPC API](https://github.com/temporalio/cloud-api/tree/main) for programmatically managing Temporal Cloud Control Plane resources, including [Namespaces](/cloud/namespaces), [Users](/cloud/manage-access/users), [Service Accounts](/cloud/manage-access/service-accounts), [API keys](/cloud/api-keys), and others. The Temporal Cloud [Terraform Provider](/cloud/terraform-provider), [tcld CLI](/cloud/tcld), and Web UI all use the Cloud Ops API.
 
 ## Develop applications with the Cloud Ops API
 
 You can use the HTTP API or the gRPC API depending on how you need to integrate with your platform.
-For every operation and message, see the [HTTP API reference](https://saas-api.tmprl.cloud/docs/httpapi.html) and the
-[gRPC API reference](https://saas-api.tmprl.cloud/docs/grpcapi/).
+For every operation and message, see the [HTTP API reference](https://cloud-api.docs.temporal.io/http/) and the
+[gRPC API reference](https://cloud-api.docs.temporal.io/grpc/).
 
 - HTTP: `https://saas-api.tmprl.cloud`
 - gRPC: `saas-api.tmprl.cloud:443`
@@ -42,7 +42,7 @@ Some common reasons you might use the API are to:
 
 ### Using HTTP
 
-[The HTTP API](https://saas-api.tmprl.cloud/docs/httpapi.html#description/introduction) supports the same operations as the [gRPC API](#using-grpc), but it's usable via standard HTTP methods and authentication. This may be a more convenient option if you are writing automation scripts for CI/CD or you can't use gRPC due to network policies, proxies, tooling gaps, or language/runtime constraints. Since it's standard HTTP, it's language agnostic giving you the ability to run cloud operations consistently.
+[The HTTP API](https://cloud-api.docs.temporal.io/http/#description/introduction) supports the same operations as the [gRPC API](#using-grpc), but it's usable via standard HTTP methods and authentication. This may be a more convenient option if you are writing automation scripts for CI/CD or you can't use gRPC due to network policies, proxies, tooling gaps, or language/runtime constraints. Since it's standard HTTP, it's language agnostic giving you the ability to run cloud operations consistently.
 
 :::note
 This *does not* allow interaction with individual Workflows or Activities via HTTP.
