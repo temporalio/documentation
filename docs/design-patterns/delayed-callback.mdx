@@ -134,10 +134,10 @@ The following examples show an `OrderWorkflow` that waits for a `payment_receive
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-delayed-callback-order-workflow-->
+[python-sandbox/design-patterns/delayed-callback/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-callback/workflows.py)
+```py
 import asyncio
-from dataclasses import dataclass
 from datetime import timedelta
 from typing import Optional
 
@@ -158,12 +158,12 @@ class OrderWorkflow:
         workflow.logger.info(f"Order {order.order_id}: waiting for payment webhook")
 
         # Block until the inbound webhook signal arrives (or timeout after 24 hours)
-        await workflow.wait_condition(
-            lambda: self._payment is not None,
-            timeout=timedelta(hours=24),
-        )
-
-        if self._payment is None:
+        try:
+            await workflow.wait_condition(
+                lambda: self._payment is not None,
+                timeout=timedelta(hours=24),
+            )
+        except asyncio.TimeoutError:
             return f"Order {order.order_id}: timed out waiting for payment"
 
         result = await workflow.execute_activity(
@@ -178,66 +178,66 @@ class OrderWorkflow:
         workflow.logger.info(f"Payment signal received: {payload.payment_id}")
         self._payment = payload
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-callback-order-workflow-->
+[java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/OrderWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/OrderWorkflow.java)
 ```java
-// OrderWorkflow.java
 import io.temporal.activity.ActivityOptions;
 import io.temporal.workflow.SignalMethod;
 import io.temporal.workflow.Workflow;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
-
 import java.time.Duration;
 
 @WorkflowInterface
 public interface OrderWorkflow {
-    @WorkflowMethod
-    String run(Shared.OrderInput order);
+  @WorkflowMethod
+  String run(Shared.OrderInput order);
 
-    @SignalMethod
-    void paymentReceived(Shared.PaymentPayload payload);
+  @SignalMethod
+  void paymentReceived(Shared.PaymentPayload payload);
 
-    final class Impl implements OrderWorkflow {
-        private final Activities activities = Workflow.newActivityStub(
-                Activities.class,
-                ActivityOptions.newBuilder()
-                        .setStartToCloseTimeout(Duration.ofSeconds(30))
-                        .build());
+  final class Impl implements OrderWorkflow {
+    private final Activities activities =
+        Workflow.newActivityStub(
+            Activities.class,
+            ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30)).build());
 
-        private Shared.PaymentPayload payment = null;
+    private Shared.PaymentPayload payment = null;
 
-        @Override
-        public String run(Shared.OrderInput order) {
-            System.out.println("Order " + order.orderId() + ": waiting for payment webhook");
+    @Override
+    public String run(Shared.OrderInput order) {
+      System.out.println("Order " + order.orderId() + ": waiting for payment webhook");
 
-            // Block until the inbound webhook signal arrives (or timeout after 24 hours)
-            boolean received = Workflow.await(Duration.ofHours(24), () -> payment != null);
-            if (!received) {
-                return "Order " + order.orderId() + ": timed out waiting for payment";
-            }
+      // Block until the inbound webhook signal arrives (or timeout after 24 hours)
+      boolean received = Workflow.await(Duration.ofHours(24), () -> payment != null);
+      if (!received) {
+        return "Order " + order.orderId() + ": timed out waiting for payment";
+      }
 
-            return activities.processPayment(payment);
-        }
-
-        @Override
-        public void paymentReceived(Shared.PaymentPayload payload) {
-            System.out.println("Payment signal received: " + payload.paymentId());
-            this.payment = payload;
-        }
+      return activities.processPayment(payment);
     }
+
+    @Override
+    public void paymentReceived(Shared.PaymentPayload payload) {
+      System.out.println("Payment signal received: " + payload.paymentId());
+      this.payment = payload;
+    }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-callback-order-workflow-->
+[go-sandbox/design-patterns/delayed-callback/workflows.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-callback/workflows.go)
 ```go
-// workflows.go
-package main
-
 import (
 	"time"
 
@@ -281,7 +281,9 @@ func OrderWorkflow(ctx workflow.Context, order OrderInput) (string, error) {
 	err := workflow.ExecuteActivity(ao, ProcessPayment, payment).Get(ao, &result)
 	return result, err
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -291,8 +293,9 @@ The Starter uses Signal-with-Start to atomically create the Workflow (if needed)
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# starter.py
+<!--SNIPSTART python-pattern-delayed-callback-starter-->
+[python-sandbox/design-patterns/delayed-callback/starter.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-callback/starter.py)
+```py
 import asyncio
 import time
 
@@ -302,9 +305,7 @@ from shared import TASK_QUEUE, OrderInput, PaymentPayload
 from workflows import OrderWorkflow
 
 
-async def main() -> None:
-    client = await Client.connect("localhost:7233")
-
+async def send_webhook(client: Client) -> str:
     order_id = f"order-{int(time.time() * 1000)}"
     order = OrderInput(order_id=order_id, amount=99.99)
     payment = PaymentPayload(payment_id=f"pay-{int(time.time() * 1000)}", amount=99.99)
@@ -325,17 +326,25 @@ async def main() -> None:
 
     result = await handle.result()
     print(f"Order completed: {result}")
+    return result
+
+
+async def main() -> None:
+    client = await Client.connect("localhost:7233")
+    await send_webhook(client)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-callback-starter-->
+[java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/Starter.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/Starter.java)
 ```java
-// Starter.java
 import io.temporal.client.BatchRequest;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
@@ -343,45 +352,51 @@ import io.temporal.client.WorkflowStub;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 
 public class Starter {
-    public static void main(String[] args) throws Exception {
-        WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
-        WorkflowClient client = WorkflowClient.newInstance(service);
+  public static String sendWebhook(WorkflowClient client) {
+    String orderId = "order-" + System.currentTimeMillis();
+    Shared.PaymentPayload payment =
+        new Shared.PaymentPayload("pay-" + System.currentTimeMillis(), 99.99);
 
-        String orderId = "order-" + System.currentTimeMillis();
-        Shared.PaymentPayload payment = new Shared.PaymentPayload(
-                "pay-" + System.currentTimeMillis(), 99.99);
+    OrderWorkflow workflow =
+        client.newWorkflowStub(
+            OrderWorkflow.class,
+            WorkflowOptions.newBuilder()
+                .setTaskQueue(Shared.TASK_QUEUE)
+                .setWorkflowId("order-" + orderId)
+                .build());
 
-        OrderWorkflow workflow = client.newWorkflowStub(
-                OrderWorkflow.class,
-                WorkflowOptions.newBuilder()
-                        .setTaskQueue(Shared.TASK_QUEUE)
-                        .setWorkflowId("order-" + orderId)
-                        .build());
+    System.out.println("Sending webhook for order " + orderId);
 
-        System.out.println("Sending webhook for order " + orderId);
+    // Signal-with-Start: atomically starts the workflow (if not running) and
+    // delivers the payment signal — this is exactly what your HTTP handler would do.
+    BatchRequest request = client.newSignalWithStartRequest();
+    request.add(workflow::run, new Shared.OrderInput(orderId, 99.99));
+    request.add(workflow::paymentReceived, payment);
+    client.signalWithStart(request);
+    System.out.println("Webhook signal sent: " + payment.paymentId());
 
-        // Signal-with-Start: atomically starts the workflow (if not running) and
-        // delivers the payment signal — this is exactly what your HTTP handler would do.
-        BatchRequest request = client.newSignalWithStartRequest();
-        request.add(workflow::run, new Shared.OrderInput(orderId, 99.99));
-        request.add(workflow::paymentReceived, payment);
-        client.signalWithStart(request);
-        System.out.println("Webhook signal sent: " + payment.paymentId());
+    // Wait for the workflow to complete
+    String result = WorkflowStub.fromTyped(workflow).getResult(String.class);
+    System.out.println("Order completed: " + result);
+    return result;
+  }
 
-        // Wait for the workflow to complete
-        String result = WorkflowStub.fromTyped(workflow).getResult(String.class);
-        System.out.println("Order completed: " + result);
-
-        System.exit(0);
-    }
+  public static void main(String[] args) {
+    WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
+    WorkflowClient client = WorkflowClient.newInstance(service);
+    sendWebhook(client);
+    System.exit(0);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-callback-starter-->
+[go-sandbox/design-patterns/delayed-callback/starter/main.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-callback/starter/main.go)
 ```go
-// starter.go
 package main
 
 import (
@@ -391,6 +406,8 @@ import (
 	"time"
 
 	"go.temporal.io/sdk/client"
+
+	dc "my-org/quickstart/design-patterns/delayed-callback"
 )
 
 func main() {
@@ -400,12 +417,19 @@ func main() {
 	}
 	defer c.Close()
 
-	ctx := context.Background()
+	result, err := sendWebhook(context.Background(), c)
+	if err != nil {
+		log.Fatalln(err)
+	}
+	fmt.Printf("Order completed: %s\n", result)
+}
+
+func sendWebhook(ctx context.Context, c client.Client) (string, error) {
 	orderID := fmt.Sprintf("order-%d", time.Now().UnixMilli())
 	workflowID := "order-" + orderID
 
-	order := OrderInput{OrderID: orderID, Amount: 99.99}
-	payment := PaymentPayload{
+	order := dc.OrderInput{OrderID: orderID, Amount: 99.99}
+	payment := dc.PaymentPayload{
 		PaymentID: fmt.Sprintf("pay-%d", time.Now().UnixMilli()),
 		Amount:    99.99,
 	}
@@ -417,27 +441,28 @@ func main() {
 	we, err := c.SignalWithStartWorkflow(
 		ctx,
 		workflowID,
-		SignalName,
+		dc.SignalName,
 		payment,
 		client.StartWorkflowOptions{
-			ID:        workflowID,
-			TaskQueue: TaskQueue,
+			TaskQueue: dc.TaskQueue,
 		},
-		OrderWorkflow,
+		dc.OrderWorkflow,
 		order,
 	)
 	if err != nil {
-		log.Fatalln("SignalWithStart failed:", err)
+		return "", fmt.Errorf("SignalWithStart failed: %w", err)
 	}
 	fmt.Printf("Webhook signal sent: %s\n", payment.PaymentID)
 
 	var result string
 	if err := we.Get(ctx, &result); err != nil {
-		log.Fatalln("Workflow result failed:", err)
+		return "", fmt.Errorf("Workflow result failed: %w", err)
 	}
-	fmt.Printf("Order completed: %s\n", result)
+	return result, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -449,8 +474,9 @@ Use a durable `workflow.sleep()` before the outbound activity. The timer is stor
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# delayed_callback_workflow.py
+<!--SNIPSTART python-pattern-delayed-callback-outbound-->
+[python-sandbox/design-patterns/delayed-callback/delayed_callback_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-callback/delayed_callback_workflow.py)
+```py
 from datetime import timedelta
 
 from temporalio import workflow
@@ -480,53 +506,54 @@ class DelayedCallbackWorkflow:
         workflow.logger.info(f"Callback delivered to {input.callback_url}")
         return result
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-callback-outbound-->
+[java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/DelayedCallbackWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/DelayedCallbackWorkflow.java)
 ```java
-// DelayedCallbackWorkflow.java
 import io.temporal.activity.ActivityOptions;
 import io.temporal.workflow.Workflow;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
-
 import java.time.Duration;
 
 @WorkflowInterface
 public interface DelayedCallbackWorkflow {
-    @WorkflowMethod
-    void run(Shared.CallbackInput input);
+  @WorkflowMethod
+  void run(Shared.CallbackInput input);
 
-    final class Impl implements DelayedCallbackWorkflow {
-        private final Activities activities = Workflow.newActivityStub(
-                Activities.class,
-                ActivityOptions.newBuilder()
-                        .setStartToCloseTimeout(Duration.ofMinutes(5))
-                        .build());
+  final class Impl implements DelayedCallbackWorkflow {
+    private final Activities activities =
+        Workflow.newActivityStub(
+            Activities.class,
+            ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofMinutes(5)).build());
 
-        @Override
-        public void run(Shared.CallbackInput input) {
-            System.out.println("Sleeping " + input.delaySeconds() + "s before calling " + input.callbackUrl());
+    @Override
+    public void run(Shared.CallbackInput input) {
+      System.out.println(
+          "Sleeping " + input.delaySeconds() + "s before calling " + input.callbackUrl());
 
-            // Durable sleep — survives worker restarts, server restarts, everything
-            Workflow.sleep(Duration.ofSeconds(input.delaySeconds()));
+      // Durable sleep — survives worker restarts, server restarts, everything
+      Workflow.sleep(Duration.ofSeconds(input.delaySeconds()));
 
-            // Fire the outbound callback; Temporal retries on HTTP failure
-            activities.sendWebhookCallback(input);
-            System.out.println("Callback delivered to " + input.callbackUrl());
-        }
+      // Fire the outbound callback; Temporal retries on HTTP failure
+      activities.sendWebhookCallback(input);
+      System.out.println("Callback delivered to " + input.callbackUrl());
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-callback-outbound-->
+[go-sandbox/design-patterns/delayed-callback/delayed_callback.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-callback/delayed_callback.go)
 ```go
-// delayed_callback.go (add to workflows.go)
-package main
-
 import (
 	"time"
 
@@ -548,7 +575,9 @@ func DelayedCallbackWorkflow(ctx workflow.Context, input CallbackInput) error {
 	})
 	return workflow.ExecuteActivity(ao, SendWebhookCallback, input).Get(ao, nil)
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -560,13 +589,14 @@ The activity records a task token before returning. Your callback endpoint later
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# async_completion_activities.py
-import asyncio
+<!--SNIPSTART python-pattern-delayed-callback-async-completion-->
+[python-sandbox/design-patterns/delayed-callback/async_completion_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-callback/async_completion_activities.py)
+```py
 from temporalio import activity
 from temporalio.client import Client
 
-from shared import JobInput, JobResult
+import external_service
+from shared import JobInput
 
 
 @activity.defn
@@ -581,7 +611,7 @@ async def submit_job(input: JobInput) -> str:
     # so your callback handler can retrieve it later
     job_id = await external_service.submit(
         payload=input.payload,
-        callback_url=f"https://your-api.example.com/callback",
+        callback_url="https://your-api.example.com/callback",
         task_token_hex=task_token.hex(),  # store alongside job_id
     )
     activity.logger.info(f"Job {job_id} submitted; waiting for async callback")
@@ -592,66 +622,67 @@ async def submit_job(input: JobInput) -> str:
 
 
 # In your webhook callback handler (e.g., FastAPI route):
-async def handle_callback(result: str, task_token_hex: str) -> None:
+async def handle_callback(client: Client, result: str, task_token_hex: str) -> None:
     token = bytes.fromhex(task_token_hex)
-    client = await Client.connect("localhost:7233")
     handle = client.get_async_activity_handle(task_token=token)
     await handle.complete(result)
     # Workflow resumes with `result` immediately
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-callback-async-completion-interface-->
+[java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/AsyncJobActivity.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/AsyncJobActivity.java)
 ```java
-// AsyncCompletionActivity.java — submit side
-import io.temporal.activity.Activity;
-import io.temporal.activity.ActivityExecutionContext;
 import io.temporal.activity.ActivityInterface;
 import io.temporal.activity.ActivityMethod;
-import io.temporal.client.ActivityCompletionClient;
 
 @ActivityInterface
 public interface AsyncJobActivity {
-    @ActivityMethod
-    String submitJob(Shared.JobInput input);
+  @ActivityMethod
+  String submitJob(Shared.JobInput input);
 }
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-delayed-callback-async-completion-->
+[java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/AsyncJobActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-callback/src/main/java/io/temporal/docs/designpatterns/delayedcallback/AsyncJobActivityImpl.java)
+```java
+import io.temporal.activity.Activity;
+import io.temporal.activity.ActivityExecutionContext;
 
 public class AsyncJobActivityImpl implements AsyncJobActivity {
-    private final ActivityCompletionClient completionClient;
+  @Override
+  public String submitJob(Shared.JobInput input) {
+    ActivityExecutionContext context = Activity.getExecutionContext();
 
-    public AsyncJobActivityImpl(ActivityCompletionClient completionClient) {
-        this.completionClient = completionClient;
-    }
+    // Get the task token — this is the claim ticket
+    byte[] taskToken = context.getTaskToken();
 
-    @Override
-    public String submitJob(Shared.JobInput input) {
-        ActivityExecutionContext context = Activity.getExecutionContext();
+    // Submit to external system, persisting the task token so the callback can retrieve it
+    String jobId = ExternalService.submit(input.payload(), taskToken);
+    System.out.println("Job " + jobId + " submitted; waiting for async callback");
 
-        // Get the task token — this is the claim ticket
-        byte[] taskToken = context.getTaskToken();
-
-        // Submit to external system, persisting the task token so the callback can retrieve it
-        String jobId = ExternalService.submit(input.payload(), taskToken);
-        System.out.println("Job " + jobId + " submitted; waiting for async callback");
-
-        // Tell Temporal not to mark the activity complete yet
-        context.doNotCompleteOnReturn();
-        return null; // ignored
-    }
+    // Tell Temporal not to mark the activity complete yet
+    context.doNotCompleteOnReturn();
+    return null; // ignored
+  }
 }
 
-// In your callback handler:
+// In your callback handler, with an ActivityCompletionClient from
+// workflowClient.newActivityCompletionClient():
 // completionClient.complete(taskToken, result);
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-callback-async-completion-->
+[go-sandbox/design-patterns/delayed-callback/async_completion.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-callback/async_completion.go)
 ```go
-// async_completion.go
-package main
-
 import (
 	"context"
 	"encoding/hex"
@@ -686,10 +717,15 @@ func CompleteJob(ctx context.Context, c client.Client, jobID string, result stri
 	if err != nil {
 		return err
 	}
-	taskToken, _ := hex.DecodeString(tokenHex)
+	taskToken, err := hex.DecodeString(tokenHex)
+	if err != nil {
+		return err
+	}
 	return c.CompleteActivity(ctx, taskToken, result, nil)
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
