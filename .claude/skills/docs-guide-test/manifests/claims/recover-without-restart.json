@@ -11,8 +11,8 @@
     },
     {
       "id": "loan-002-pauses",
-      "where": "Test the Workflow execution",
-      "quote": "`LOAN-002` pauses at `runCreditCheck` because of the invalid Social Security number (SSN).",
+      "where": "Step 9: Start loan applications that fail",
+      "quote": "`LOAN-002` pauses at `runCreditCheck` because of the invalid SSN.",
       "method": "runtime",
       "expect": "LOAN-002 paused status=PENDING_FIX failedActivity=runCreditCheck"
     },
@@ -32,15 +32,15 @@
     },
     {
       "id": "list-filter-finds-credit-check",
-      "where": "Create custom Search Attributes",
-      "quote": "Together, these two attributes allow you to write queries like `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to find every application blocked on a credit check.",
+      "where": "Step 1: Create custom Search Attributes",
+      "quote": "an operations dashboard can filter for `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to show every application that needs a credit-related data correction.",
       "method": "runtime",
       "expect": "visibility PENDING_FIX runCreditCheck: LOAN-002"
     },
     {
       "id": "signal-resumes-in-place",
-      "where": "Implement the Workflow with the recoverableStep pattern",
-      "quote": "The loop then retries the Activity with the patched data. If the Activity succeeds, the loop exits and the pipeline advances.",
+      "where": "Step 4: Implement the Workflow with the recoverableStep pattern",
+      "quote": "When the Signal arrives, the loop retries the Activity with the patched data. If the Activity succeeds, the loop exits and the pipeline advances.",
       "method": "runtime",
       "expect": "LOAN-002 result status=CLOSED fixes=1 completed=verifyIncome,runCreditCheck,orderAppraisal,performTitleSearch,underwrite,closeLoan"
     },
@@ -61,7 +61,7 @@
     },
     {
       "id": "dashboard-id-reaches-workflow",
-      "where": "Implement the Workflow with the recoverableStep pattern",
+      "where": "Step 4: Implement the Workflow with the recoverableStep pattern",
       "quote": "typically a UUID minted when the operator clicks **Patch and Retry**, reused across any retries of that same submission.",
       "method": "code",
       "verdict": "false",
@@ -69,7 +69,7 @@
       "code_files": [
         "src/web-service.ts"
       ],
-      "code_hash": "cbb7c83bdc97"
+      "code_hash": "88bf1a81bba6"
     },
     {
       "id": "saga-unwinds-lifo",
