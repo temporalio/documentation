@@ -64,10 +64,13 @@ In the Workflow, run the agent with `TemporalOpenAIRunner` instead of the OpenAI
 <!--SNIPSTART typescript-openai-agents-hello-world-workflow-->
 [openai-agents/src/basic/workflows.ts](https://github.com/temporalio/samples-typescript/blob/main/openai-agents/src/basic/workflows.ts)
 ```ts
-export async function helloWorld(prompt: string): Promise<string> {
+type HelloWorldInput = { prompt: string };
+type HelloWorldResult = { text: string };
+
+export async function helloWorld({ prompt }: HelloWorldInput): Promise<HelloWorldResult> {
   const agent = new Agent({ name: 'HelloAgent', instructions: 'You are a helpful assistant.' });
   const result = await new TemporalOpenAIRunner().run(agent, prompt);
-  return result.finalOutput ?? '';
+  return { text: result.finalOutput ?? '' };
 }
 ```
 <!--SNIPEND-->
@@ -174,7 +177,10 @@ Wrap an Activity as a tool with `activityAsTool`:
 <!--SNIPSTART typescript-openai-agents-activity-tool-workflow-->
 [openai-agents/src/basic/workflows.ts](https://github.com/temporalio/samples-typescript/blob/main/openai-agents/src/basic/workflows.ts)
 ```ts
-export async function tools(prompt: string): Promise<string> {
+type ToolsInput = { prompt: string };
+type ToolsResult = { text: string };
+
+export async function tools({ prompt }: ToolsInput): Promise<ToolsResult> {
   const weatherTool = activityAsTool<typeof activities.getWeather>(
     {
       name: 'getWeather',
@@ -195,7 +201,7 @@ export async function tools(prompt: string): Promise<string> {
     tools: [weatherTool],
   });
   const result = await new TemporalOpenAIRunner().run(agent, prompt);
-  return result.finalOutput ?? '';
+  return { text: result.finalOutput ?? '' };
 }
 ```
 <!--SNIPEND-->
@@ -323,7 +329,10 @@ import { Manifest, SandboxAgent } from '@openai/agents-core/sandbox';
 import { TemporalOpenAIRunner, temporalSandboxClient, workerEnvValue } from '@temporalio/openai-agents/workflow';
 import { ApplicationFailure } from '@temporalio/workflow';
 
-export async function sandboxWorkflow(prompt: string): Promise<string> {
+type SandboxWorkflowInput = { prompt: string };
+type SandboxWorkflowResult = { text: string };
+
+export async function sandboxWorkflow({ prompt }: SandboxWorkflowInput): Promise<SandboxWorkflowResult> {
   const agent = new SandboxAgent({
     name: 'SandboxAgent',
     instructions:
@@ -340,7 +349,7 @@ export async function sandboxWorkflow(prompt: string): Promise<string> {
   if (typeof result.finalOutput !== 'string') {
     throw ApplicationFailure.nonRetryable('SandboxAgent returned no final output');
   }
-  return result.finalOutput;
+  return { text: result.finalOutput };
 }
 ```
 <!--SNIPEND-->

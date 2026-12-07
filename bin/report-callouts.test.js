@@ -47,9 +47,9 @@ describe('scanSource admonitions', () => {
   });
 
   it('reads a bracketed title', () => {
-    const [admonition] = scanSource(':::info[TLDR]\nShort version.\n:::\n').admonitions;
+    const [admonition] = scanSource(':::info[Summary]\nShort version.\n:::\n').admonitions;
     assert.strictEqual(admonition.keyword, 'info');
-    assert.strictEqual(admonition.title, 'TLDR');
+    assert.strictEqual(admonition.title, 'Summary');
   });
 
   it('reads a title with a colon and spaces', () => {
@@ -247,7 +247,7 @@ describe('maskCodeFences', () => {
 
 describe('tally', () => {
   const files = [
-    page('docs/a.mdx', ':::note\nA.\n:::\n\n:::info[TLDR]\nB.\n:::\n'),
+    page('docs/a.mdx', ':::note\nA.\n:::\n\n:::info[Summary]\nB.\n:::\n'),
     page('docs/b.mdx', '<ReleaseNoteHeader type="publicPreview" languages={["Go"]}>\nC.\n</ReleaseNoteHeader>\n'),
     page('docs/c.mdx', 'No callouts.\n'),
   ];
@@ -257,7 +257,7 @@ describe('tally', () => {
     assert.strictEqual(report.pages, 3);
     assert.strictEqual(report.pagesWithCallouts, 2);
     assert.deepStrictEqual(report.keywords, { info: 1, note: 1 });
-    assert.deepStrictEqual(report.titles, { 'info[TLDR]': 1 });
+    assert.deepStrictEqual(report.titles, { 'info[Summary]': 1 });
   });
 
   it('counts ReleaseNoteHeader props', () => {
@@ -276,7 +276,7 @@ describe('tally', () => {
 
 describe('where', () => {
   const files = [
-    page('docs/a.mdx', ':::info[TLDR]\nA.\n:::\n:::info\nB.\n:::\n'),
+    page('docs/a.mdx', ':::info[Summary]\nA.\n:::\n:::info\nB.\n:::\n'),
     page('docs/b.mdx', '<ReleaseNoteHeader featureName="azure" />\n'),
   ];
 
@@ -285,7 +285,7 @@ describe('where', () => {
   });
 
   it('lists only the matching title, ignoring case', () => {
-    assert.deepStrictEqual(where(files, 'INFO[tldr]'), ['docs/a.mdx:1']);
+    assert.deepStrictEqual(where(files, 'INFO[summary]'), ['docs/a.mdx:1']);
   });
 
   it('lists ReleaseNoteHeader uses, ignoring case', () => {
@@ -296,14 +296,14 @@ describe('where', () => {
 
 describe('compare', () => {
   it('reports only the counts that changed, including ones that went to zero', () => {
-    const base = tally([page('docs/a.mdx', ':::info[TLDR]\n:::\n:::note\n:::\n')]);
+    const base = tally([page('docs/a.mdx', ':::info[Summary]\n:::\n:::note\n:::\n')]);
     const head = tally([page('docs/a.mdx', ':::summary\n:::\n:::note\n:::\n')]);
     const changes = compare(base, head);
     assert.deepStrictEqual(changes.keywords, [
       ['info', 1, 0],
       ['summary', 0, 1],
     ]);
-    assert.deepStrictEqual(changes.titles, [['info[TLDR]', 1, 0]]);
+    assert.deepStrictEqual(changes.titles, [['info[Summary]', 1, 0]]);
     assert.deepStrictEqual(changes.releaseNoteHeader, []);
   });
 
@@ -328,7 +328,7 @@ describe('parseArgs', () => {
       ref: 'abc',
       base: 'main',
     });
-    assert.strictEqual(parseArgs(['--where', 'info[TLDR]']).where, 'info[TLDR]');
+    assert.strictEqual(parseArgs(['--where', 'info[Summary]']).where, 'info[Summary]');
   });
 
   it('rejects unknown arguments, missing values, and --where with --base', () => {

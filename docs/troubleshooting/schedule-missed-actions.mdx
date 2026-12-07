@@ -12,6 +12,7 @@ tags:
 ---
 
 When a [Schedule](/schedule) does not start a Workflow Execution at its expected time, check whether the Schedule is paused or its end time has passed.
+If `temporal schedule describe` can't find the Schedule, the Temporal Service might have [deleted it automatically](/schedule#automatic-deletion) after it stopped taking scheduled Actions.
 An [Overlap Policy](/schedule#overlap-policy) can also skip or delay an Action, and a delayed Action can expire outside the [Catchup Window](/schedule#catchup-window).
 Use the [common pitfalls](#common-pitfalls) below to recognize these behaviors, and use metrics and Schedule state to investigate missed Actions.
 

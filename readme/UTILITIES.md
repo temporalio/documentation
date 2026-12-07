@@ -138,7 +138,7 @@ yarn report:callouts --base origin/main                      # what this branch 
 yarn report:callouts --where 'caution[Currently in: Pre-release]'   # file:line of every match
 ```
 
-Add `--json` to any of them. `--where` takes a keyword (`note`), a keyword and title (`info[TLDR]`, matched without
+Add `--json` to any of them. `--where` takes a keyword (`note`), a keyword and title (`info[Summary]`, matched without
 regard to case), or `ReleaseNoteHeader`. It's a report, not a check: it always exits 0 unless it can't run, and nothing
 is stored.
 

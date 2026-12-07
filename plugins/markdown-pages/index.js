@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const matter = require('gray-matter');
 const { absolutizeImageUrls } = require('./image-urls');
+const { buildFrontmatter, canonicalUrl } = require('./frontmatter');
 const { walkDir, resolveUrlPath: resolveUrlPathShared } = require('../shared/docsRouting');
 const { applyDefaults } = require('../shared/frontmatterDefaults');
 const { titleWithSection } = require('../../src/utils/sectionTitle');
@@ -112,13 +113,11 @@ module.exports = function markdownPagesPlugin(context, options = {}) {
   // undecorated markdown and carries the same pointer once in its own header,
   // rather than repeating it 720 times.
   //
-  // `lastUpdated` (YYYY-MM-DD or null) leads the block so an agent can judge
-  // freshness before reading on. It's the page's last significant change, the
-  // same date as the sitemap's <lastmod>; see plugins/shared/lastModified.js.
-  function withAgentDirective(markdown, siteUrl, urlPath, lastUpdated) {
+  // The page's last-updated date used to lead this block; it's now in the
+  // frontmatter (see frontmatter.js).
+  function withAgentDirective(markdown, siteUrl, urlPath) {
     const pagePath = urlPath === 'index' ? '/' : `/${urlPath}`;
     const directive =
-      (lastUpdated ? `> Last updated: ${lastUpdated}.\n` : '') +
       `> For the complete documentation index, see [llms.txt](${siteUrl}/llms.txt).\n` +
       '> Any documentation page is available as raw Markdown by appending `.md` to its URL.\n' +
       // Agent search endpoint experiment. src=md-page tells the request log
@@ -133,8 +132,9 @@ module.exports = function markdownPagesPlugin(context, options = {}) {
       '(use `category=product` when the product, not the page, is wrong). ' +
       "Report only a specific problem you hit, send it once, and don't include personal data or credentials.";
 
-    // Keep the H1 as the first line so title extraction keeps working; the
-    // directive slots in just below it. Pages without an H1 get it up top.
+    // Keep the H1 as the first body line (after the frontmatter) so title
+    // extraction keeps working; the directive slots in just below it. Pages
+    // without an H1 get it up top.
     const match = markdown.match(/^(#[^\n]*\n)/);
     if (!match) {
       return `${directive}\n\n${markdown}`;
@@ -175,7 +175,11 @@ module.exports = function markdownPagesPlugin(context, options = {}) {
       // transformMdx already emits an H1 from the page title; drop it so the
       // heading and its Source line stay adjacent and every entry looks the same.
       const body = page.body.replace(/^#\s+.*\n+/, '').trim();
-      out.push('---', '', `# ${page.title}`, '', `Source: ${siteUrl}/${page.urlPath}`, '', body, '');
+      out.push('---', '', `# ${page.title}`, '', `Source: ${siteUrl}/${page.urlPath}`, '');
+      // The per-page .md carries the description in its frontmatter; here it
+      // stays a blockquote under the Source line.
+      if (page.description) out.push(`> ${page.description}`, '');
+      out.push(body, '');
     }
 
     const outputPath = path.join(outDir, 'llms-full.txt');
@@ -403,16 +407,28 @@ module.exports = function markdownPagesPlugin(context, options = {}) {
                 fs.copyFileSync(from, dest);
               },
             });
+            // The page's last significant change, the same date as the
+            // sitemap's <lastmod>; see plugins/shared/lastModified.js.
             const lastUpdate = await vcs.getFileLastUpdateInfo(filePath);
             const lastUpdated = lastUpdate ? new Date(lastUpdate.timestamp).toISOString().split('T')[0] : null;
-            fs.writeFileSync(outputPath, withAgentDirective(withImages, siteUrl, urlPath, lastUpdated) + '\n');
+            const title = titleWithSection(frontmatter.title, frontmatter.section_title);
+            const header = buildFrontmatter({
+              title,
+              description: frontmatter.description,
+              canonical: canonicalUrl(siteUrl, urlPath),
+              lastUpdated,
+            });
+            fs.writeFileSync(
+              outputPath,
+              (header ? header + '\n' : '') + withAgentDirective(withImages, siteUrl, urlPath) + '\n'
+            );
             totalWarnings += warnings.length;
             generated++;
 
             if (llmsTxt && frontmatter.title) {
               pages.push({
                 urlPath,
-                title: titleWithSection(frontmatter.title, frontmatter.section_title),
+                title,
                 sidebarLabel: frontmatter.sidebar_label || '',
                 description: frontmatter.description || '',
                 relPath: path.relative(docsDir, filePath).replace(/\\/g, '/'),
