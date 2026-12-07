@@ -93,7 +93,7 @@ worker = Worker(
 
 In addition to Claude Code's built-in tools, the Claude Agent SDK lets you define
 [custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools) through an in-process MCP server. With the Temporal
-integration, custom tools you define in the Workflow execute in Workflow context and benefit from durable execution.
+integration, custom tools you define in the Workflow benefit from durable execution.
 
 The [tools sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/tools) shows how to
 define custom tools and provide them to Claude Code. Tool functions run in the Workflow, so the sample's `get_weather`
@@ -111,8 +111,8 @@ When you configure permissions for your tools, such as `allowed_tools`, use each
 **Intercept agent behavior with hooks**
 
 The Claude Agent SDK lets you intercept and customize agent behavior at key execution points with
-[hooks](https://code.claude.com/docs/en/agent-sdk/hooks#available-hooks). With the Temporal integration, hooks you define
-in the Workflow execute in Workflow context and benefit from durable execution.
+[hooks](https://code.claude.com/docs/en/agent-sdk/hooks#available-hooks). With the Temporal integration, hooks you
+define in the Workflow benefit from durable execution.
 
 The [hooks sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/hooks) shows how to
 define a hook and provide it to Claude Code. Hook callbacks run in the Workflow, so the sample's `PreToolUse` hook
@@ -126,8 +126,7 @@ Claude Code invokes when it needs your application to approve or deny a tool cal
 [last step](https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated) in how Claude Code
 evaluates permissions, so it only runs when hooks, permission rules, and the permission mode haven't already decided.
 Unlike hooks, which have a time limit, the callback can run as long as it needs. It can wait for a person to approve
-through a Signal or Update, or run a Child Workflow to evaluate the tool. With the Temporal integration, the callback
-runs in the Workflow, so Temporal keeps its progress durable the whole time.
+through a Signal or Update, or run a Child Workflow to evaluate the tool.
 
 The [human-in-the-loop sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/human_in_the_loop)
 shows how to provide a `can_use_tool` callback to Claude Code that waits for a person's decision. A Query shows the
@@ -196,10 +195,10 @@ see the [streaming sample](https://github.com/temporalio/samples-python/tree/mai
 
 ### Manage the connection to Claude Code
 
-A connection to Claude Code is held by one Worker, so every Activity that communicates with that Claude Code process has
-to run on that Worker. `ClaudeAgentSDKPlugin` handles the routing for you. Alongside each Worker, it runs a private Worker
-on a private Task Queue of its own, and when the Workflow connects, it reserves a slot on one of them. Every Activity for
-that connection then runs on that private Task Queue.
+`ClaudeAgentSDKPlugin` routes Activities for you. A Worker holds each connection to Claude Code, so every Activity for
+that connection has to run on that Worker. The plugin starts a private Worker with its own Task Queue next to each
+Worker. When the Workflow connects, it reserves a slot on one private Worker, and every Activity for that connection runs
+on that Worker's Task Queue.
 
 **TemporalTransport**
 
@@ -294,6 +293,17 @@ Import `TemporalClaudeSDKClient`, `ClaudeAgentSDKPlugin`, `TemporalTransport`, a
 | `TemporalClaudeSDKClient.query()` | `query_context` | None | Context passed to `ConnectionHooks.on_message`. |
 | `TemporalClaudeSDKClient` and `TemporalTransport` | `hooks` | None | Hooks that run at different points in Claude Code's lifecycle. |
 | `TemporalClaudeSDKClient` and `TemporalTransport` | `activity_options` | None | Configures Activity options for the Activities that manage the connection to Claude Code. |
+
+### Troubleshoot errors
+
+The integration raises these errors in the Workflow.
+
+| Error | Meaning |
+| --- | --- |
+| `ApplicationError` `Could not connect to Claude Code after 3 attempts.` | Claude Code didn't start on any of three attempts, 30 seconds apart, so the Workflow fails. Check that the Claude Code executable is available where the connector runs it, and the connector's logs. |
+| `ApplicationError` `Configure stderr through the plugin's connector.` | `ClaudeAgentOptions.stderr` is set. Leave it unset and pass a callback to the connector. |
+| `ApplicationError` `needs options.settings to be a JSON object, not a file path` | `settings` is a file path. Pass a JSON object string instead. |
+| `ApplicationError` `Streamed prompts are not currently supported.` | `TemporalClaudeSDKClient` received a prompt that isn't a string. Pass the prompt as a string. |
 
 ## Resources
 
