@@ -2,20 +2,300 @@
 id: feature-guide
 title: Nexus feature guide
 sidebar_label: Feature guide
-description: Use Temporal Nexus within the Rust SDK to connect Durable Executions within and across Namespaces using a Nexus Endpoint, a Nexus Service contract, and Nexus Operations.
-toc_max_heading_level: 3
+description: Use a typed Nexus Service to return a result or start a backing Workflow in Rust, then call both Operations across Namespaces.
+toc_max_heading_level: 4
 tags:
   - Nexus
   - Rust SDK
   - Temporal SDKs
 ---
 
-[Nexus](/nexus) is a tool for coordinating asynchronous operations between Temporal and external systems. Service handlers allow Workflows to receive inbound requests through Nexus.
+import { CaptionedImage } from '@site/src/components';
 
-## Call a Nexus Operation from a Workflow {/* #call-nexus-operation */}
+:::caution[Currently in: Private preview]
 
-You can start a Nexus operation from a Workflow using `ctx.start_nexus_operation()`:
-Enable the `experimental` feature for the `temporalio-sdk` dependency to use this API.
+Nexus support in the Rust SDK is in private preview. Breaking changes are expected.
+This guide requires Rust SDK `1.4.0` with the `experimental` feature enabled.
+
+:::
+
+Use [Temporal Nexus](/evaluate/features/nexus) to connect Temporal Applications within and across Namespaces using a Nexus Endpoint, a Nexus Service contract, and Nexus Operations.
+
+This page shows how to do the following:
+
+- [Run a development Temporal Service with Nexus enabled](#run-the-temporal-nexus-development-server)
+- [Create caller and handler Namespaces](#create-caller-handler-namespaces)
+- [Create a Nexus Endpoint to route requests from caller to handler](#create-nexus-endpoint)
+- [Define the Nexus Service contract](#define-nexus-service-contract)
+- [Develop a Nexus Service and Operation handlers](#develop-nexus-service-operation-handlers)
+- [Develop a caller Workflow that uses a Nexus Service](#develop-caller-workflow-nexus-service)
+- [Make Nexus calls across Namespaces with a development Server](#nexus-calls-across-namespaces-dev-server)
+- [Make Nexus calls across Namespaces in Temporal Cloud](#nexus-calls-across-namespaces-temporal-cloud)
+
+## Run the Temporal Development Server with Nexus enabled {/* #run-the-temporal-nexus-development-server */}
+
+Prerequisites:
+
+- [Install the latest Temporal CLI](/cli/setup-cli).
+- [Install Rust and Protobuf](/develop/rust/quickstart). Use the Rust `1.100` toolchain for this example (`rustup toolchain install 1.100`).
+
+Start a local development server:
+
+```bash
+temporal server start-dev
+```
+
+The server listens on `localhost:7233`. Open the Web UI at [http://localhost:8233](http://localhost:8233).
+
+## Create caller and handler Namespaces {/* #create-caller-handler-namespaces */}
+
+In another terminal, create one Namespace for the caller Workflow and another for the Nexus Service.
+If your CLI is configured to connect to a different server, add `--disable-config-file --disable-config-env` to the `operator` and `workflow` commands in this example.
+
+```bash
+temporal operator namespace create --namespace nexus-caller
+temporal operator namespace create --namespace nexus-handler
+```
+
+## Create a Nexus Endpoint to route requests from caller to handler {/* #create-nexus-endpoint */}
+
+Point the [Nexus Endpoint](/nexus/endpoints) at the handler Namespace and Task Queue:
+
+```bash
+temporal operator nexus endpoint create \
+  --name greeting-endpoint \
+  --target-namespace nexus-handler \
+  --target-task-queue greeting-handler
+```
+
+## Define the Nexus Service contract {/* #define-nexus-service-contract */}
+
+Create a Rust project with `cargo +1.100 new rust-nexus-example --edition 2024` and change into it.
+Add these dependencies to `Cargo.toml`:
+
+```toml
+[dependencies]
+nexus-rpc = "0.1.0"
+serde = { version = "1", features = ["derive"] }
+temporalio-client = "1.4.0"
+temporalio-macros = "1.4.0"
+temporalio-sdk = { version = "1.4.0", features = ["experimental"] }
+temporalio-workflow = "1.4.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
+
+Start `src/main.rs` with the imports and the service contract below. Append the remaining Rust code blocks to the same file in order.
+The `#[service]` and `#[operation]` macros define the names sent over Nexus and the input and output types that both sides use.
+
+```rust
+use std::time::Duration;
+
+use nexus_rpc::service;
+use serde::{Deserialize, Serialize};
+use temporalio_client::{
+    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowStartOptions,
+};
+use temporalio_macros::{workflow, workflow_methods};
+use temporalio_sdk::{
+    Runtime, Worker, WorkerOptions, WorkflowContext, WorkflowContextView, WorkflowResult,
+    nexus::{
+        NexusContext, NexusOperationOptions, NexusServiceClientOptions, TemporalNexusClient,
+        TemporalOperationError, TemporalOperationResult, temporal_nexus_service_handler,
+    },
+};
+
+#[derive(Clone, Deserialize, Serialize)]
+struct GreetingInput {
+    workflow_id: String,
+    name: String,
+}
+
+#[service(name = "greeting-service")]
+trait GreetingService {
+    #[operation(name = "preview")]
+    fn preview(name: String) -> String;
+
+    #[operation(name = "greet")]
+    fn greet(input: GreetingInput) -> String;
+}
+```
+
+## Develop a Nexus Service and Operation handlers {/* #develop-nexus-service-operation-handlers */}
+
+Mark the Service implementation with `#[temporal_nexus_service_handler]` and each method with `#[temporal_operation]`.
+Each [Temporal Operation Handler](/nexus/temporal-operation-handler) receives a `NexusContext`, a request-scoped `TemporalNexusClient`, and the Operation input.
+
+### Develop a synchronous Nexus Operation handler
+
+Return `TemporalOperationResult::Sync` when the handler can reliably return a result well within the [Nexus request timeout](/evaluate/cloud/limits#nexus-operation-request-timeout).
+Repeated retryable handler errors can trip the [Nexus circuit breaker](/nexus/operations#circuit-breaking) and block other Operations from the caller to that Endpoint.
+The `preview` Operation returns a string without starting a Workflow.
+The `impl` block below continues in the next section.
+
+```rust
+struct GreetingHandlers;
+
+#[temporal_nexus_service_handler(service = GreetingService)]
+impl GreetingHandlers {
+    #[temporal_operation]
+    async fn preview(
+        &self,
+        _ctx: NexusContext,
+        _client: TemporalNexusClient,
+        name: String,
+    ) -> Result<TemporalOperationResult<String>, TemporalOperationError> {
+        Ok(TemporalOperationResult::Sync(format!(
+            "Preview: Hello, {name}!"
+        )))
+    }
+```
+
+### Develop an asynchronous Nexus Operation handler to start a Workflow
+
+Call `start_workflow` on the request-scoped Client for work that might outlast the handler deadline.
+The handler returns after the Workflow starts. The Client attaches the Nexus completion callback so the Workflow result reaches the caller when it completes.
+The Client also adds links between the caller and backing Executions. See [Nexus execution debugging](/nexus/execution-debugging#bi-directional-linking).
+
+Pass a business-meaningful Workflow ID in the Operation input. The `greet` handler starts a Workflow with that ID in the handler Namespace.
+Use the same Workflow ID for retries of the same invocation. Don't reuse it for unrelated work: a delayed cancellation could target the wrong Execution.
+
+```rust
+    #[temporal_operation]
+    async fn greet(
+        &self,
+        ctx: NexusContext,
+        client: TemporalNexusClient,
+        input: GreetingInput,
+    ) -> Result<TemporalOperationResult<String>, TemporalOperationError> {
+        client
+            .start_workflow(
+                GreetingWorkflow::run,
+                input.name,
+                WorkflowStartOptions::new(ctx.info().task_queue.clone(), input.workflow_id).build(),
+            )
+            .await
+    }
+}
+
+#[workflow]
+struct GreetingWorkflow {
+    name: String,
+}
+
+#[workflow_methods]
+impl GreetingWorkflow {
+    #[init]
+    fn new(_ctx: &WorkflowContextView, name: String) -> Self {
+        Self { name }
+    }
+
+    #[run]
+    async fn run(ctx: &mut WorkflowContext<Self>) -> WorkflowResult<String> {
+        Ok(ctx.state(|state| format!("Hello, {}!", state.name)))
+    }
+}
+```
+
+:::tip
+
+To [attach multiple Nexus callers to the same running Workflow](/nexus/operations#attaching-multiple-nexus-callers), have them use the same Workflow ID and set `.id_conflict_policy(WorkflowIdConflictPolicy::UseExisting)` on `WorkflowStartOptions`. Import `WorkflowIdConflictPolicy` from `temporalio_client`.
+
+:::
+
+#### Map a Nexus Operation input to Workflow input
+
+Both a Nexus Operation and a Rust Workflow take one typed input. The `greet` handler uses `workflow_id` for the start options and passes only `name` to the Workflow. If the Workflow needs multiple fields, group them in a struct and pass it as the Workflow input.
+
+### Register a Nexus Service in a Worker
+
+Register the Nexus Service with `register_nexus_service()` on the Worker that polls the Endpoint's target Task Queue.
+Register the backing Workflow on the same Worker because `greet` starts it on that Task Queue.
+
+```rust
+fn handler_options() -> Result<WorkerOptions, Box<dyn std::error::Error>> {
+    Ok(WorkerOptions::new("greeting-handler")
+        .register_workflow::<GreetingWorkflow>()?
+        .register_nexus_service(GreetingHandlers)?
+        .build())
+}
+```
+
+## Develop a caller Workflow that uses the Nexus Service {/* #develop-caller-workflow-nexus-service */}
+
+### Call a Nexus Operation from a Workflow {/* #call-nexus-operation */}
+
+Create a typed client with `ctx.nexus_client()` using the service contract and Endpoint name.
+Call `execute().await` to wait for the result of either a synchronous or an asynchronous Operation.
+Set `schedule_to_close_timeout` to limit the total wait, including retries.
+
+```rust
+#[workflow]
+struct GreetingCaller {
+    input: GreetingInput,
+}
+
+#[workflow_methods]
+impl GreetingCaller {
+    #[init]
+    fn new(_ctx: &WorkflowContextView, input: GreetingInput) -> Self {
+        Self { input }
+    }
+
+    #[run]
+    async fn run(ctx: &mut WorkflowContext<Self>) -> WorkflowResult<String> {
+        let service = ctx.nexus_client(
+            GreetingService,
+            NexusServiceClientOptions::new("greeting-endpoint").build(),
+        );
+        let input = ctx.state(|state| state.input.clone());
+        let options = NexusOperationOptions::builder()
+            .schedule_to_close_timeout(Duration::from_secs(30))
+            .build();
+        let preview = service
+            .execute(GreetingService::preview, input.name.clone(), options.clone())
+            .await?;
+        let greeting = service.execute(GreetingService::greet, input, options).await?;
+        Ok(format!("{preview} | {greeting}"))
+    }
+}
+```
+
+If you need to wait for the handler to acknowledge the Operation before waiting for its result, use `start().await`.
+Call `result().await` on the returned handle to get the result. `operation_token()` returns a token only for an asynchronous Operation.
+
+### Register the caller Workflow in a Worker
+
+Register `GreetingCaller` on a separate Worker in the caller Namespace.
+For this example, run both Workers in the same process.
+
+```rust
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let runtime = Runtime::from_current_tokio(Default::default())?;
+    let address = Url::parse("http://localhost:7233")?;
+    let connection = Connection::connect(ConnectionOptions::new(address).build()).await?;
+
+    let handler_client = Client::new(
+        connection.clone(),
+        ClientOptions::new("nexus-handler").build(),
+    )?;
+    let mut handler = Worker::new(&runtime, handler_client, handler_options()?)?;
+
+    let caller_client = Client::new(connection, ClientOptions::new("nexus-caller").build())?;
+    let caller_options = WorkerOptions::new("greeting-caller")
+        .register_workflow::<GreetingCaller>()?
+        .build();
+    let mut caller = Worker::new(&runtime, caller_client, caller_options)?;
+
+    tokio::try_join!(handler.run(), caller.run())?;
+    Ok(())
+}
+```
+
+### Call a Nexus Operation without a typed contract
+
+If you only have the Endpoint, service, and Operation names, use the lower-level `ctx.start_nexus_operation()` API with a raw payload.
+This separate example uses `NexusOperationOptions` at the crate root, not the typed options in `temporalio_sdk::nexus`. Don't append it to `src/main.rs`.
 
 <!--SNIPSTART rust-nexus-call-operation-->
 [rust-sandbox/nexus/feature-guide/src/workflows.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/workflows.rs)
@@ -69,7 +349,7 @@ impl GreetingWorkflow {
 ```
 <!--SNIPEND-->
 
-### Nexus Operation arguments
+#### Nexus Operation arguments
 
 - `endpoint` - The Nexus Endpoint name. The Endpoint must already exist, or the command fails.
 - `service` - The service name
@@ -78,3 +358,86 @@ impl GreetingWorkflow {
 - `schedule_to_close_timeout` - How long the caller waits for the operation to complete
 - `schedule_to_start_timeout` - How long the caller waits for the handler to start the operation. Requires Temporal Server 1.31.0 or later.
 - `start_to_close_timeout` - How long an asynchronous operation can run after it starts. Synchronous operations ignore it. Requires Temporal Server 1.31.0 or later.
+
+## Make Nexus calls across Namespaces with a development Server {/* #nexus-calls-across-namespaces-dev-server */}
+
+### Run Workers connected to a local development server
+
+```bash
+cargo +1.100 run
+```
+
+### Start a caller Workflow
+
+In another terminal, start the caller Workflow. The input sets `greeting-order-123` as the backing Workflow ID:
+
+```bash
+temporal workflow execute \
+  --namespace nexus-caller \
+  --task-queue greeting-caller \
+  --type GreetingCaller \
+  --workflow-id greeting-example \
+  --input '{"workflow_id":"greeting-order-123","name":"Ada"}'
+```
+
+The Workflow returns `"Preview: Hello, Ada! | Hello, Ada!"`.
+
+### Canceling a Nexus Operation {/* #canceling-a-nexus-operation */}
+
+To request cancellation of an asynchronous Operation from the caller Workflow, call `cancel()` on the handle returned by `start().await`.
+Dropping the handle doesn't cancel the Operation. For a Workflow-backed Operation, Nexus forwards the cancellation request to the backing Workflow.
+
+Set `cancellation_type` on `NexusOperationOptions` to control when cancellation is reported to the caller:
+
+- `WaitCancellationCompleted` (the default) waits for the Operation to finish.
+- `WaitCancellationRequested` waits for the handler to acknowledge the cancellation request.
+- `TryCancel` reports cancellation immediately after requesting it.
+- `Abandon` stops waiting without sending a cancellation request.
+
+To give Nexus time to deliver a cancellation request, wait for the Operation to resolve before exiting the caller Workflow.
+
+## Make Nexus calls across Namespaces in Temporal Cloud {/* #nexus-calls-across-namespaces-temporal-cloud */}
+
+### Create caller and handler Namespaces
+
+[Create or select two Temporal Cloud Namespaces](/cloud/namespaces), one for each Worker.
+
+### Create a Nexus Endpoint to route requests from caller to handler
+
+[Create a Nexus Endpoint in Temporal Cloud](/nexus/registry) named `greeting-endpoint`. Set its target to the handler Namespace and the `greeting-handler` Task Queue, and add the caller Namespace to its allowlist.
+
+### Run Workers connected to Temporal Cloud
+
+Replace the local connection in `main` with a [Temporal Cloud connection](/develop/rust/client/temporal-client#connect-to-temporal-cloud) for each Worker. Use the corresponding Namespace address and credentials for each Client. Keep the Task Queue names unchanged.
+
+### Start a caller Workflow in Temporal Cloud
+
+Run the same `temporal workflow execute` command with the Cloud caller Namespace and address. Configure the CLI with credentials for that Namespace.
+
+## Observability
+
+### Web UI
+
+Open `greeting-example` in the caller Namespace. The synchronous `preview` Operation has `NexusOperationScheduled` and `NexusOperationCompleted` events in Event History.
+
+<CaptionedImage src="/img/cloud/nexus/go-sdk-observability-sync.png" title="Synchronous Nexus Operation in Event History" />
+
+The asynchronous `greet` Operation also has a `NexusOperationStarted` event. Follow its link to the backing Workflow in the handler Namespace.
+
+<CaptionedImage src="/img/cloud/nexus/go-sdk-observability-async.png" title="Asynchronous Nexus Operation in Event History" />
+
+### Temporal CLI
+
+Use `workflow describe` to inspect pending Operations on the caller Workflow and attached callbacks on the backing Workflow. Use `workflow show` to inspect Nexus events in the caller's Event History:
+
+```bash
+temporal workflow describe --namespace nexus-caller --workflow-id greeting-example
+temporal workflow describe --namespace nexus-handler --workflow-id greeting-order-123
+temporal workflow show --namespace nexus-caller --workflow-id greeting-example
+```
+
+## Learn more
+
+- [Temporal Nexus overview](/nexus)
+- [Nexus execution debugging](/nexus/execution-debugging)
+- [Temporal Cloud Nexus](/cloud/nexus)
