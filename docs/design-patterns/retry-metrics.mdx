@@ -72,12 +72,15 @@ Configure the retry policy separately — the metric emission does not change re
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-retry-metrics-activity-->
+[python-sandbox/design-patterns/retry-metrics/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/retry-metrics/activities.py)
+```py
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
+
+from downstream_service import downstream
 
 ALERT_THRESHOLD = 5
+
 
 @activity.defn
 async def call_downstream_service(endpoint: str) -> str:
@@ -94,90 +97,100 @@ async def call_downstream_service(endpoint: str) -> str:
     response = await downstream.call(endpoint)
     return response.data
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-retry-metrics-activity-->
+[go-sandbox/design-patterns/retry-metrics/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/retry-metrics/activities.go)
 ```go
-// activities.go
 package downstream
 
 import (
-    "context"
+	"context"
 
-    "go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/activity"
 )
 
 const alertThreshold = 5
 
 func CallDownstreamService(ctx context.Context, endpoint string) (string, error) {
-    info := activity.GetInfo(ctx)
+	info := activity.GetInfo(ctx)
 
-    if info.Attempt > alertThreshold {
-        activity.GetMetricsHandler(ctx).
-            Counter("high_activity_error_count").
-            Inc(1)
-    }
+	if info.Attempt > alertThreshold {
+		activity.GetMetricsHandler(ctx).
+			Counter("high_activity_error_count").
+			Inc(1)
+	}
 
-    // Attempt the actual work — returns an error on failure, triggering a retry
-    response, err := downstream.Call(endpoint)
-    if err != nil {
-        return "", err
-    }
-    return response.Data, nil
+	// Attempt the actual work — returns an error on failure, triggering a retry
+	response, err := downstream.Call(endpoint)
+	if err != nil {
+		return "", err
+	}
+	return response.Data, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-retry-metrics-activity-->
+[java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/CallDownstreamActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/CallDownstreamActivityImpl.java)
 ```java
-// CallDownstreamActivityImpl.java
 import io.temporal.activity.Activity;
 import io.temporal.activity.ActivityExecutionContext;
 
 public class CallDownstreamActivityImpl implements CallDownstreamActivity {
-    private static final int ALERT_THRESHOLD = 5;
+  private static final int ALERT_THRESHOLD = 5;
+  private final DownstreamService downstream;
 
-    @Override
-    public String callDownstreamService(String endpoint) {
-        ActivityExecutionContext ctx = Activity.getExecutionContext();
+  public CallDownstreamActivityImpl(DownstreamService downstream) {
+    this.downstream = downstream;
+  }
 
-        if (ctx.getInfo().getAttempt() > ALERT_THRESHOLD) {
-            ctx.getMetricsScope()
-               .counter("HighActivityErrorCount")
-               .inc(1);
-        }
+  @Override
+  public String callDownstreamService(String endpoint) {
+    ActivityExecutionContext ctx = Activity.getExecutionContext();
 
-        // Attempt the actual work — throws on failure, triggering a retry
-        return downstream.call(endpoint).getData();
+    if (ctx.getInfo().getAttempt() > ALERT_THRESHOLD) {
+      ctx.getMetricsScope().counter("HighActivityErrorCount").inc(1);
     }
+
+    // Attempt the actual work — throws on failure, triggering a retry
+    return downstream.call(endpoint).getData();
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-retry-metrics-activity-->
+[typescript-sandbox/src/design-patterns/retry-metrics/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/retry-metrics/activities.ts)
+```ts
 import { Context } from '@temporalio/activity';
+import { downstream } from './downstream';
 
-const ALERT_THRESHOLD = 5;
+export const ALERT_THRESHOLD = 5;
 
 export async function callDownstreamService(endpoint: string): Promise<string> {
-    const ctx = Context.current();
+  const ctx = Context.current();
 
-    if (ctx.info.attempt > ALERT_THRESHOLD) {
-        ctx.metricMeter
-            .createCounter('high_activity_error_count')
-            .add(1);
-    }
+  if (ctx.info.attempt > ALERT_THRESHOLD) {
+    ctx.metricMeter.createCounter('high_activity_error_count').add(1);
+  }
 
-    // Attempt the actual work — throws on failure, triggering a retry
-    const response = await downstream.call(endpoint);
-    return response.data;
+  // Attempt the actual work — throws on failure, triggering a retry
+  const response = await downstream.call(endpoint);
+  return response.data;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -190,12 +203,16 @@ The metric emission inside the Activity is independent of the retry configuratio
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-retry-metrics-workflow-->
+[python-sandbox/design-patterns/retry-metrics/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/retry-metrics/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+
 import activities
+
 
 @workflow.defn
 class MonitoredRetryWorkflow:
@@ -213,78 +230,87 @@ class MonitoredRetryWorkflow:
             ),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-retry-metrics-workflow-->
+[go-sandbox/design-patterns/retry-metrics/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/retry-metrics/workflow.go)
 ```go
-// workflow.go
 func MonitoredRetryWorkflow(ctx workflow.Context, endpoint string) (string, error) {
-    ao := workflow.ActivityOptions{
-        StartToCloseTimeout: 30 * time.Second,
-        RetryPolicy: &temporal.RetryPolicy{
-            InitialInterval:    5 * time.Second,
-            BackoffCoefficient: 2.0,
-            MaximumInterval:    5 * time.Minute,
-            // No MaximumAttempts — retries indefinitely until success
-        },
-    }
-    ctx = workflow.WithActivityOptions(ctx, ao)
+	ao := workflow.ActivityOptions{
+		StartToCloseTimeout: 30 * time.Second,
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval:    5 * time.Second,
+			BackoffCoefficient: 2.0,
+			MaximumInterval:    5 * time.Minute,
+			// No MaximumAttempts — retries indefinitely until success
+		},
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-    var result string
-    err := workflow.ExecuteActivity(ctx, CallDownstreamService, endpoint).Get(ctx, &result)
-    return result, err
+	var result string
+	err := workflow.ExecuteActivity(ctx, CallDownstreamService, endpoint).Get(ctx, &result)
+	return result, err
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-retry-metrics-workflow-->
+[java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/MonitoredRetryWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/MonitoredRetryWorkflowImpl.java)
 ```java
-// MonitoredRetryWorkflowImpl.java
 public class MonitoredRetryWorkflowImpl implements MonitoredRetryWorkflow {
-    private final CallDownstreamActivity activities = Workflow.newActivityStub(
-        CallDownstreamActivity.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setInitialInterval(Duration.ofSeconds(5))
-                .setBackoffCoefficient(2.0)
-                .setMaximumInterval(Duration.ofMinutes(5))
-                // No setMaximumAttempts — retries indefinitely until success
-                .build())
-            .build()
-    );
+  private final CallDownstreamActivity activities =
+      Workflow.newActivityStub(
+          CallDownstreamActivity.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .setRetryOptions(
+                  RetryOptions.newBuilder()
+                      .setInitialInterval(Duration.ofSeconds(5))
+                      .setBackoffCoefficient(2.0)
+                      .setMaximumInterval(Duration.ofMinutes(5))
+                      // No setMaximumAttempts — retries indefinitely until success
+                      .build())
+              .build());
 
-    @Override
-    public String run(String endpoint) {
-        return activities.callDownstreamService(endpoint);
-    }
+  @Override
+  public String run(String endpoint) {
+    return activities.callDownstreamService(endpoint);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-retry-metrics-workflow-->
+[typescript-sandbox/src/design-patterns/retry-metrics/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/retry-metrics/workflows.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const { callDownstreamService } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '30s',
-    retry: {
-        initialInterval: '5s',
-        backoffCoefficient: 2,
-        maximumInterval: '5m',
-        // No maximumAttempts — retries indefinitely until success
-    },
+  startToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '5s',
+    backoffCoefficient: 2,
+    maximumInterval: '5m',
+    // No maximumAttempts — retries indefinitely until success
+  },
 });
 
 export async function monitoredRetryWorkflow(endpoint: string): Promise<string> {
-    return await callDownstreamService(endpoint);
+  return await callDownstreamService(endpoint);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -297,8 +323,9 @@ This makes the metric actionable in dashboards and alerts.
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-retry-metrics-tags {"enable_code_dedenting": true}-->
+[python-sandbox/design-patterns/retry-metrics/tagged_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/retry-metrics/tagged_activities.py)
+```py
 if info.attempt > ALERT_THRESHOLD:
     meter = activity.metric_meter()
     meter.create_counter(
@@ -306,50 +333,54 @@ if info.attempt > ALERT_THRESHOLD:
         "Activity has exceeded the failure attempt threshold",
     ).add(1, {"activity_type": info.activity_type, "endpoint": endpoint})
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-retry-metrics-tags {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/retry-metrics/tagged_activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/retry-metrics/tagged_activities.go)
 ```go
-// activities.go
 if info.Attempt > alertThreshold {
-    activity.GetMetricsHandler(ctx).
-        WithTags(map[string]string{
-            "activity_type": info.ActivityType.Name,
-            "endpoint":      endpoint,
-        }).
-        Counter("high_activity_error_count").
-        Inc(1)
+	activity.GetMetricsHandler(ctx).
+		WithTags(map[string]string{
+			"activity_type": info.ActivityType.Name,
+			"endpoint":      endpoint,
+		}).
+		Counter("high_activity_error_count").
+		Inc(1)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-retry-metrics-tags {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/TaggedCallDownstreamActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/retry-metrics/src/main/java/io/temporal/docs/designpatterns/retrymetrics/TaggedCallDownstreamActivityImpl.java)
 ```java
-// CallDownstreamActivityImpl.java
 if (ctx.getInfo().getAttempt() > ALERT_THRESHOLD) {
-    ctx.getMetricsScope()
-       .tagged(ImmutableMap.of(
-           "activity_type", ctx.getInfo().getActivityType(),
-           "endpoint", endpoint
-       ))
-       .counter("HighActivityErrorCount")
-       .inc(1);
+  ctx.getMetricsScope()
+      .tagged(Map.of("activity_type", ctx.getInfo().getActivityType(), "endpoint", endpoint))
+      .counter("HighActivityErrorCount")
+      .inc(1);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-retry-metrics-tags {"enable_code_dedenting": true}-->
+[typescript-sandbox/src/design-patterns/retry-metrics/tagged-activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/retry-metrics/tagged-activities.ts)
+```ts
 if (ctx.info.attempt > ALERT_THRESHOLD) {
-    ctx.metricMeter
-        .createCounter('high_activity_error_count')
-        .add(1, { activity_type: ctx.info.activityType, endpoint });
+  ctx.metricMeter
+    .createCounter('high_activity_error_count')
+    .add(1, { activity_type: ctx.info.activityType, endpoint });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
