@@ -189,6 +189,12 @@ worker = Worker(
 For the complete sample, including clients subscribing to the [Workflow Stream](/develop/python/workflows/workflow-streams),
 see the [streaming sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/streaming).
 
+If you add a Workflow Stream to the [agent chat sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/agent_chat),
+pending subscriber polls can keep `run_is_done()` from returning true. Wait for `self.ended or self.run_is_full()` instead.
+Call `self.stream.detach_pollers()`, then `await workflow.wait_condition(workflow.all_handlers_finished)` so pending chat
+Updates can finish before you disconnect the Claude client. When you Continue-As-New, carry the Claude session identifier
+and [stream state](/develop/python/workflows/workflow-streams#continue-as-new) into the next run.
+
 ## Reference and troubleshooting
 
 ### Manage the connection to Claude Code
