@@ -79,7 +79,7 @@ The following operations present privilege escalation risk when delegated:
 
 Receiving `cloud.customrole.assign` alone does not grant the ability to update a principal's access on its own.
 Assigning a Custom Role to a user, group, or service account also requires the relevant principal-update permission such
-as [update a user's access](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/users/POST/cloud/users/{userId}).
+as [update a user's access](https://cloud-api.docs.temporal.io/http/#tag/users/POST/cloud/users/{userId}).
 Developer and Read-only predefined roles do not include those permissions.
 Global Admin can perform full Custom Role delegation after receiving `cloud.customrole.assign` because it has the
 required principal-update permissions by default.
@@ -87,8 +87,8 @@ required principal-update permissions by default.
 ## Available permissions
 
 Most of the operations listed in the Cloud Ops API references
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#description/introduction),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/)) can be assigned to a Custom Role. For the operations that are
+([HTTP](https://cloud-api.docs.temporal.io/http/#description/introduction),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/)) can be assigned to a Custom Role. For the operations that are
 supported by Custom Roles, see
 [the Custom Role Permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
 
@@ -226,8 +226,8 @@ action `cloud.namespace.get` granted for all Namespaces, and `cloud.user.list` g
 ```
 
 For more information about the `Custom Role` and `CustomRoleSpec` definitions, see the
-[HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles) and/or
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/) API reference doc.
+[HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles) and/or
+[GRPC](https://cloud-api.docs.temporal.io/grpc/) API reference doc.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -335,8 +335,8 @@ When finished, click Update Custom Role.
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the UpdateCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#updatecustomrole))to modify the Custom Role.
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/#updatecustomrole))to modify the Custom Role.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -378,8 +378,8 @@ know that the Custom Role has been deleted.
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the DeleteCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#deletecustomrole))to delete the Custom Role.
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
+[GRPC](https://cloud-api.docs.temporal.io/grpc/#deletecustomrole))to delete the Custom Role.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
@@ -413,7 +413,7 @@ For more information about the limits of Custom Roles, such as the maximum numbe
 ## Control which Namespaces appear in the list
 
 `cloud.namespace.list` authorizes the
-[GetNamespaces](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/GET/cloud/namespaces) call. The response
+[GetNamespaces](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces) call. The response
 includes a Namespace only when the caller also has `cloud.namespace.get` on it. To show Namespaces where the caller has
 no Namespace-level permission, grant both, as in the `NamespaceGlobalReadOnly` example in
 [Defining Custom Roles](#defining-custom-roles). The same pair controls the Namespace list in the Cloud UI and in
