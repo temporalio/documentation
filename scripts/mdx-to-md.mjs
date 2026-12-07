@@ -576,7 +576,8 @@ export function transformMdx(mdxContent, options = {}) {
 
   const outputLines = [];
 
-  // Write frontmatter title/description as a clean markdown header block.
+  // Write the frontmatter title as the H1. The description and other metadata
+  // go in the YAML frontmatter the markdown-pages plugin writes, not the body.
   // Track the emitted H1 so we can drop a duplicate `# Title` in the body
   // (Docusaurus dedupes this when rendering; authors sometimes repeat the title
   // as the first body heading). Only the first exact match is suppressed.
@@ -584,10 +585,6 @@ export function transformMdx(mdxContent, options = {}) {
   if (frontmatter.title) {
     emittedH1 = `# ${frontmatter.title}`;
     outputLines.push(emittedH1);
-    if (frontmatter.description && frontmatter.description !== frontmatter.title) {
-      outputLines.push("");
-      outputLines.push(`> ${frontmatter.description}`);
-    }
     outputLines.push("");
   }
 
