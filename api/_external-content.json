@@ -1499,6 +1499,11 @@
   "description": "How Layer went from a handful of Temporal Workflows to 50 in production. The architecture, the lessons, and what broke along the way.",
   "url": "https://temporal.io/blog/fileuploadworkflow-creative-os-layer-scaled-temporal"
  },
+ "https://temporal.io/blog/focus-on-the-workflow-pay-for-the-actions": {
+  "title": "Focus on the Workflow. Pay for the Actions.",
+  "description": "Learn how Temporal Cloud Actions make usage-based pricing easier to forecast, track, and optimize around the Workflows your application runs.",
+  "url": "https://temporal.io/blog/focus-on-the-workflow-pay-for-the-actions"
+ },
  "https://temporal.io/blog/forrester-study-confirms-temporal-cloud-delivers-201-percent-roi": {
   "title": "Temporal Cloud ROI: 201% According to Forrester TEI™ Study",
   "description": "A Forrester TEI™ study confirms Temporal Cloud delivers a 201% ROI, $2.8M NPV, and 15% enhanced developer productivity. Learn how to achieve faster time-to-market and fewer outages.",
@@ -1649,6 +1654,11 @@
   "description": "A conversation with Frank Hidalgo, former CTO of StackAI, now part of Asana and Hien Phan: how Temporal cut indexing failures from 20% to below 0.1%.",
   "url": "https://temporal.io/blog/how-stackai-used-temporal-cut-indexing-failures-from-20-percent-to-below-1-percent"
  },
+ "https://temporal.io/blog/how-temporal-cloud-replaced-cross-namespace-activities-with-nexus": {
+  "title": "How Temporal Cloud moved cross-Namespace calls to Nexus",
+  "description": "Temporal Cloud replaced about 70 cross-Namespace Activities with Nexus Operations. See what changed, how debugging got easier, and what to plan for.",
+  "url": "https://temporal.io/blog/how-temporal-cloud-replaced-cross-namespace-activities-with-nexus"
+ },
  "https://temporal.io/blog/how-temporal-powers-workflows-at-heygen": {
   "title": "How HeyGen runs millions of AI workflows on Temporal",
   "description": "HeyGen replaced a brittle job-queue system with Temporal, coordinating millions of daily workflow runs across a multi-cloud GPU fleet.",
@@ -1738,6 +1748,11 @@
   "title": "What is idempotency? And why it matters for durable systems",
   "description": "Learn what idempotency means in programming and distributed systems. Discover how Temporal helps manage retries and durability with real-world examples.",
   "url": "https://temporal.io/blog/idempotency-and-durable-execution"
+ },
+ "https://temporal.io/blog/idempotent-workflows-temporal": {
+  "title": "How to make a Temporal Workflow idempotent",
+  "description": "Idempotent Activities are the first step. Use Workflow IDs and derived Activity keys to make a Temporal Workflow idempotent across retries and Resets.",
+  "url": "https://temporal.io/blog/idempotent-workflows-temporal"
  },
  "https://temporal.io/blog/ignition-flashing-2-300-conference-badges-with-temporal": {
   "title": "Ignition: Flashing 2,300 conference badges with Temporal",
@@ -2190,7 +2205,7 @@
   "url": "https://temporal.io/blog/route-specialized-workloads"
  },
  "https://temporal.io/blog/running-doom-as-a-temporal-workflow": {
-  "title": "DOOM, durably: running DOOM as a Temporal Workflow",
+  "title": "DOOM, durably: Running DOOM as a Temporal Workflow",
   "description": "See how DOOM runs as a Temporal Workflow, using deterministic inputs, replay, and Durable Execution to survive crashes, resume games, and even rewind death.",
   "url": "https://temporal.io/blog/running-doom-as-a-temporal-workflow"
  },
@@ -2236,7 +2251,7 @@
  },
  "https://temporal.io/blog/securing-self-hosted-temporal-cross-cluster-replication-with-mtls": {
   "title": "Securing self-hosted Temporal cross-cluster replication with mTLS",
-  "description": "Learn how to secure self-hosted Temporal cross-cluster replication with mTLS, including certificates,  configuration, failover, and testing.",
+  "description": "Learn how to secure self-hosted Temporal cross-cluster replication with mTLS, including certificates, configuration, failover, and testing.",
   "url": "https://temporal.io/blog/securing-self-hosted-temporal-cross-cluster-replication-with-mtls"
  },
  "https://temporal.io/blog/security-that-compounds": {
