@@ -11,11 +11,12 @@ const {
   topProblemPages,
 } = require('./_feedback-digest-lib');
 
-// Posts yesterday's /api/feedback submissions to Slack. Vercel Cron calls it
-// daily (vercel.json `crons`) with `Authorization: Bearer $CRON_SECRET`, and
-// on Mondays it adds a seven-day rollup. See readme/FEEDBACK.md.
+// Summarizes a day's /api/feedback submissions as a Slack message. It no
+// longer runs on a schedule; a person with CRON_SECRET calls it by hand,
+// usually with ?dry_run=1 to read the summary without posting it. A Sunday
+// adds a seven-day rollup. See readme/FEEDBACK.md.
 //
-// A person with the secret can also call it:
+// Query parameters:
 //   ?date=YYYY-MM-DD    digest that UTC day instead of yesterday
 //   ?dry_run=1          return the Slack message instead of posting it
 //   ?include_preview=1  count preview and development records too
@@ -111,7 +112,7 @@ module.exports = async (request, response) => {
   }
   const dryRun = searchParams.get('dry_run') === '1';
   const includePreview = searchParams.get('include_preview') === '1';
-  // The Monday digest covers Sunday and adds the week ending Sunday.
+  // A digest of a Sunday adds the week ending that Sunday.
   const weekly = searchParams.get('weekly') === '1' || new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
 
   const token = process.env.FEEDBACK_BLOB_READ_WRITE_TOKEN;
