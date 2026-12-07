@@ -235,8 +235,9 @@ The Workflow is created immediately, but the notification logic does not execute
 
 ### Cancellable delayed execution
 
-The following implementation adds Signal handlers for cancellation and a Query for status.
-You can cancel the Workflow before it runs or check its status during the delay:
+The following implementation adds a `cancel` Signal and a `getStatus` Query.
+Both handlers run only after the delay expires and the Workflow begins execution.
+During the delay, check the execution with List or Describe, and cancel the Workflow Execution directly to stop it before it runs:
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
@@ -430,7 +431,7 @@ Regular Signals sent during the delay are not delivered until the first Workflow
 
 - **Use for one-time delays.** For recurring Schedules, use Temporal Schedules instead.
 - **Set Workflow ID.** Always set an explicit Workflow ID for tracking and cancellation.
-- **Enable cancellation.** Add Signal handlers to cancel before execution.
+- **Cancel the Workflow Execution to stop it during the delay.** Signal handlers don't run until the delay expires.
 - **Validate delay duration.** Ensure the delay is reasonable (not too short or too long).
 - **Monitor backoff.** Check `firstWorkflowTaskBackoff` in history for verification.
 - **Consider time zones.** Use absolute timestamps if the delay depends on a specific time.
