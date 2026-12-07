@@ -344,11 +344,11 @@ Use synthetic, non-sensitive data for negative tests.
 
 ### Return to warn {/* #return-to-warn */}
 
-Temporal Cloud reads the validation mode on every request. After you switch from `deny` to `warn` and the change propagates, requests that `deny` would reject are accepted and stored. Rejected requests are not replayed, but affected executions recover without a reset or a Worker change:
+Temporal Cloud reads the validation mode on every request. After you switch from `deny` to `warn` and the change propagates, requests that `deny` would reject are accepted and stored. Rejected requests are not replayed, and closed executions are not reopened. Executions that are still open can recover without a reset or a Worker change, subject to their remaining timeouts and Retry Policies:
 
-- A blocked Workflow continues on its next Workflow Task, after the current one times out.
-- An Activity whose result was rejected completes on its next attempt, after the current attempt times out.
-- An Activity whose heartbeats were rejected keeps running if its attempt is still open. If the attempt already closed, the next attempt can succeed.
+- A blocked Workflow continues on its next Workflow Task, after the current one times out, provided the Workflow Execution remains open.
+- An Activity whose result was rejected can complete on a subsequent attempt if its Retry Policy and remaining timeouts allow one.
+- An Activity whose heartbeats were rejected keeps running if its attempt is still open. If the attempt already closed, a retry can succeed if one is allowed.
 
 ## Troubleshoot validation results
 
