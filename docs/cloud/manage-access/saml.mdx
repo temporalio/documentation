@@ -95,6 +95,14 @@ To use Entra ID as your SAML IdP, create a Microsoft Entra ID Enterprise applica
    These are the default settings for Microsoft Entra ID. Then under **Additional claims**, ensure **Email** and
    **Name** are present.
 
+   Temporal Cloud matches each sign-in to a Temporal Cloud user by the **Email** claim, not by `NameID`. Map **Email**
+   to the user's email address, such as `user.mail`. `NameID` and **Email** can hold different values, so you can keep
+   the user principal name (UPN) in `NameID` when it differs from the user's email address.
+
+   If your users already sign in with a different **Email** value, such as their UPN, update their email addresses in
+   Temporal Cloud through [SCIM](/cloud/manage-access/scim) before you change the claim. Otherwise, their sign-ins won't
+   match their existing Temporal Cloud users.
+
 1. Collect information that you need to send to us:
    - In the **SAML Certificates** section of the **SAML-based Sign-on** page, select the download link for **Certificate
      (Base64)**.
