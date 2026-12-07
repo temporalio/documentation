@@ -97,7 +97,7 @@
     {
       "id": "step7-different-id",
       "where": "Step 7: Start an Activity in place of .delay()",
-      "quote": "Note that the activity ID is changed to avoid deduplication effects.",
+      "quote": "This script uses a different Activity ID so you can tell the two executions apart in Step 9.",
       "method": "code",
       "verdict": "true",
       "reason": "start_activity.py uses id=\"welcome-email-delay\"; execute_activity.py uses id=\"welcome-email-42\".",

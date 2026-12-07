@@ -267,11 +267,13 @@ You will see the Activity's return value:
 Result: sent to user42@example.com
 ```
 
-A few details map directly from Celery. You pass the Activity's arguments through `args=[...]`, so the single `WelcomeEmailInput` goes in a list. The `id` you provide is a business identifier you choose (an order number, a user ID). Temporal uses it, along with the conflict policy and reuse policy, to guarantee the same Activity is not started twice, which is a built-in form of deduplication. Every Activity requires a timeout — `start_to_close_timeout` caps how long one attempt may run, replacing Celery's `task_time_limit`.
+A few details map directly from Celery. You pass the Activity's arguments through `args=[...]`, so the single `WelcomeEmailInput` goes in a list. Every Activity requires a timeout — `start_to_close_timeout` caps how long one attempt may run, replacing Celery's `task_time_limit`.
+
+The `id` you provide is a business identifier you choose, such as an order number or a user ID. While an Activity with that ID is running, the default [Activity ID Conflict Policy](/standalone-activity#activity-id-conflict-policy) rejects a second start with the same ID, so Temporal deduplicates for you. After the Activity closes, the default [Activity ID Reuse Policy](/standalone-activity#activity-id-reuse-policy) lets you start a new execution with the same ID, as you will in Step 8.
 
 ## Step 7: Start an Activity in place of `.delay()`
 
-Celery's `.delay()` is fire-and-forget: it enqueues the task and returns immediately. The Temporal equivalent is `start_activity`, which durably enqueues the Activity and hands back a handle you can use later to fetch the result. In this step, you will start an Activity without blocking on it. (Note that the activity ID is changed to avoid deduplication effects.)
+Celery's `.delay()` is fire-and-forget: it enqueues the task and returns immediately. The Temporal equivalent is `start_activity`, which durably enqueues the Activity and hands back a handle you can use later to fetch the result. In this step, you will start an Activity without blocking on it. This script uses a different Activity ID so you can tell the two executions apart in Step 9.
 
 Create `start_activity.py`:
 
@@ -316,7 +318,7 @@ The pattern mirrors Celery precisely. `start_activity` corresponds to `.delay()`
 
 ```python
 handle = client.get_activity_handle(
-    activity_id="welcome-email-42",
+    activity_id="welcome-email-delay",
     run_id="the-run-id",
 )
 ```
@@ -416,7 +418,7 @@ Run it:
 python inspect_activities.py
 ```
 
-The script prints one line per Activity Execution, newest first, then the total count. If you ran the scripts from Steps 6, 7, and 8, the output shows three executions, with `welcome-email-42` listed twice because Step 8 reused that Activity ID (see [Activity ID Reuse Policy](/standalone-activity#activity-id-reuse-policy)):
+The script prints one line per Activity Execution, newest first, then the total count. If you ran the scripts from Steps 6, 7, and 8, the output shows three executions, with `welcome-email-42` listed twice because Step 8 reused that Activity ID:
 
 ```bash
 welcome-email-42 | send_welcome_email | COMPLETED
