@@ -2,7 +2,7 @@
 id: nemo-relay
 title: NVIDIA NeMo Relay integration
 sidebar_label: NeMo Relay
-toc_max_heading_level: 2
+toc_max_heading_level: 3
 tags:
   - NVIDIA NeMo Relay
   - Python SDK
@@ -21,7 +21,7 @@ and applies guardrails to those calls. Temporal's integration with NeMo Relay is
 Relay tracks an agent run in memory. On Temporal, each step of an agent runs as an [Activity](/activities), often in
 another process or on another machine, where that memory is missing. Relay then records every step as a trace of its
 own: a five-node LangGraph agent leaves five traces, and you can't see the run as a whole. The plugin tells each
-Activity which Workflow Execution it belongs to, and you don't change agent code.
+Activity which Workflow Execution it belongs to. You don't have to change your agent code.
 
 With the OpenAI Agents SDK, a tool call that a Relay guardrail blocks can wait for a person's approval instead of
 failing. The Workflow records the request and waits for the decision, so no process has to stay alive during the wait.
@@ -61,8 +61,7 @@ or with pip:
 pip install temporalio-nemo-relay
 ```
 
-The package depends on `temporalio`, `nemo-relay`, and `httpx2`, which is enough to carry Relay's context to every
-Activity. `governed_activity_as_tool` and `relay_openai_client` also need the
+The base package is enough to record traces. `governed_activity_as_tool` and `relay_openai_client` also need the
 [OpenAI Agents SDK integration](/develop/python/integrations/openai-agents), which the `openai-agents` extra installs:
 
 ```bash
@@ -78,9 +77,10 @@ Import `NeMoRelayPlugin`, `relay_openai_client`, and `requires_temporal_approval
 
 ## Record a Workflow Execution as one trace
 
-Add `NeMoRelayPlugin` to the Client. Workers created from that Client inherit the plugin. When you also use the plugin
-of an agent framework, put `NeMoRelayPlugin` before it. The Relay scope of an Activity then also covers the
-framework's interceptors.
+Add `NeMoRelayPlugin` to the Client. Workers created from that Client inherit the plugin. Put `NeMoRelayPlugin` after
+any [OpenTelemetry plugin](/develop/python/platform/observability#tracing) and before an agent framework's plugin, such
+as `OpenAIAgentsPlugin` or `LangGraphPlugin`. The Relay scope of an Activity then also covers the framework's
+interceptors.
 
 <!--SNIPSTART python-nemo-relay-hello-world-worker-->
 [nemo_relay_plugin/hello_world/run_worker.py](https://github.com/temporalio/samples-python/blob/main/nemo_relay_plugin/hello_world/run_worker.py)
@@ -165,7 +165,8 @@ Relay nests under that scope. The sample's Worker prints each event with the roo
 [relay] function end    RunActivity:write_summary                  trace root 01a23d35-d418-746c-bf7c-1cab70955c3e
 ```
 
-The root of the trace is the Workflow's first [Run ID](/workflow-execution/workflowid-runid#run-id). Relay derives the
+Unless the Workflow gets a Relay context from its caller, the root of the trace is the Workflow's first
+[Run ID](/workflow-execution/workflowid-runid#run-id). Relay derives the
 OpenTelemetry trace identifier from the root, so the trace identifier is the first Run ID without the dashes:
 
 ```
@@ -188,12 +189,13 @@ carries these values in its metadata:
 | `temporal.attempt` | The attempt number, starting at 1 |
 
 Activities on any Worker, in any process, and on any retry join the same trace. A
-[Child Workflow](/child-workflows) joins the trace of its parent. The root stays the same across
+[Child Workflow](/child-workflows) joins the trace of its parent and shares its root. The root stays the same across
 [Continue-As-New](/workflow-execution/continue-as-new) and Workflow retries.
 
 To continue the trace of the program that starts the Workflow, pass `propagate_client_context=True` to the plugin.
 `start_workflow` then sends the caller's Relay scope, and the caller's context reaches every Activity unchanged, with
-its W3C `traceparent` and `tracestate`.
+its W3C `traceparent` and `tracestate`. The Workflow Execution joins the caller's trace. When the caller has no active
+Relay scope, Relay starts a new root.
 
 ## Trace a LangGraph agent
 
@@ -368,7 +370,8 @@ When a Relay guardrail rejects a model call, the model Activity fails with an er
 ## Wait for a person's approval
 
 A governed tool is an Activity that runs through Relay's guardrails. When a guardrail asks for a person's approval,
-the Workflow waits for the decision.
+the Workflow waits for the decision. For approvals of hosted MCP tools without Relay, see
+[Add human approval](/develop/python/integrations/openai-agents#add-human-approval) in the OpenAI Agents SDK guide.
 
 ### Make an Activity a governed tool
 
@@ -411,19 +414,30 @@ arrives.
 
 For each Activity that a Worker has when `NeMoRelayPlugin` configures it, the plugin registers a second Activity Type,
 `nemo_relay.governed.<activity name>`, that runs the same function through Relay. A governed tool call is scheduled on
-that Activity Type. So a governed tool needs an Activity that you give the Worker directly. An Activity that a later
+that Activity Type. A governed tool needs an Activity that you give the Worker directly. An Activity that a later
 plugin adds gets no governed Activity Type, and neither does a
 [Dynamic Activity](/develop/python/workflows/message-passing#set-a-dynamic-activity).
 
 :::warning
 
 Keep a Worker that has a Dynamic Activity and no `NeMoRelayPlugin` off the Task Queue of a governed tool. A Dynamic
-Activity takes every Activity Type that its Worker doesn't have by name, the governed ones included, so that Worker
+Activity runs every Activity Type that its Worker doesn't register by name, including the governed ones, so that Worker
 would run a governed tool call with no guardrail. Pass `task_queue` to `governed_activity_as_tool` to put the tool on a
 Task Queue of its own, and let only Workers with the plugin poll it. Or make the Dynamic Activity raise an error for
 the Activity Types that start with `nemo_relay.governed.`.
 
 :::
+
+A governed tool call also differs from an `activity_as_tool` call in how Relay's intercepts and Heartbeats apply to it.
+A request intercept can rewrite the tool's arguments, and
+[What a decision covers](#what-a-decision-covers) says what that means for an approval. A rewrite that doesn't fit the
+Activity, such as an added or removed argument, fails the Activity with a non-retryable `ApplicationError` of type
+`RelayRewriteUnsupported`. An execution intercept can answer for the tool or change its result, and the Activity
+returns what Relay returns.
+
+When a governed tool has a `heartbeat_timeout`, the plugin sends an
+[Activity Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat) at intervals of half that timeout
+while the guardrails, Relay's intercepts, and the Activity run.
 
 ### Register the guardrail
 
@@ -477,8 +491,14 @@ The approval never travels in arguments or headers, so neither the model nor an 
 
 Any Client can read the pending approvals and send a decision. A
 [Query needs a Worker](/develop/python/workflows/message-passing#send-query), so `tool_approvals` and guardrails built
-with `requires_temporal_approval` need a Worker that polls the Workflow's Task Queue. The sample's starter asks at the
-terminal:
+with `requires_temporal_approval` need a Worker that polls the Workflow's Task Queue.
+
+The Workflow records the `approver` that the Update sends and doesn't check it. To control who can approve a tool call,
+control who can send Updates in the Namespace: the Write role on Temporal Cloud (see
+[Workflow-level permissions](/cloud/manage-access/permissions-reference#workflow-level-permissions)) or an
+[Authorizer](/self-hosted-guide/security#authorizer-plugin) on a self-hosted Temporal Service.
+
+The sample's starter asks at the terminal:
 
 <!--SNIPSTART python-nemo-relay-human-in-the-loop-decide-->
 [nemo_relay_plugin/human_in_the_loop/run_workflow.py](https://github.com/temporalio/samples-python/blob/main/nemo_relay_plugin/human_in_the_loop/run_workflow.py)
@@ -543,9 +563,9 @@ mark records the approver, the note, and the time of the decision.
 - A decision covers one tool call, the one that `tool_call_id` names, and the retries of its Activity. If the model
   makes the same call again, the new call waits for a decision of its own.
 - A decision covers the arguments that the person saw. If the arguments have changed when the tool runs, for example
-  because a deployment changed a default during the wait, the call is denied and the tool doesn't run. A Relay request
-  intercept runs after the guardrails, so a person approves the arguments from before the rewrite, and the Activity
-  runs with the rewritten arguments.
+  because a deployment changed a default during the wait, the call is denied and the tool doesn't run.
+- A decision doesn't cover a rewrite by a Relay request intercept. A request intercept runs after the guardrails, so a
+  person approves the arguments from before the rewrite, and the Activity runs with the rewritten arguments.
 - A decision covers only the approval guardrail. A call that another Relay guardrail rejects is denied, whether or
   not a person approved it.
 
@@ -609,21 +629,23 @@ nemo_relay.governed.wipe_node: failed with RelayGuardrailRejected on attempt 1, 
 Temporal retries a failed Activity under its [Retry Policy](/encyclopedia/retry-policies). Each attempt runs in a
 `RunActivity` scope of its own, tagged `temporal.attempt`, in the same trace. Event History shows one Activity that
 completed on attempt 2, and Relay shows both attempts. Relay turns an exception raised inside a managed call into a
-`RuntimeError`, and the plugin raises the Activity's original exception again, so a non-retryable `ApplicationError`
-stays non-retryable.
+`RuntimeError`. For a governed tool, the plugin raises the Activity's original exception again, so a non-retryable
+`ApplicationError` stays non-retryable. An Activity that makes a managed call itself, such as the tool call in
+`read_temperature` in the hello world sample, gets Relay's `RuntimeError`, which Temporal retries even when the tool
+raised a non-retryable `ApplicationError`.
 
 When a guardrail other than an approval guardrail rejects a governed tool, the Activity fails with a non-retryable
 `ApplicationError` of type `RelayGuardrailRejected`, and the Activity's own code doesn't run. The model gets
 `Tool call rejected by a NeMo Relay guardrail:` and the reason as the tool's output. With `on_deny="raise"`, the tool
 call fails instead.
 
-A replay records nothing. Relay never runs in the Workflow, where the plugin only builds a header from
-`workflow.info()`. All events come from Activities and the Client.
+A replay records nothing, because in Workflow code the plugin only builds a header from `workflow.info()`. All events
+come from Activities and the Client.
 
 ## Runtime behavior and limitations
 
 - **An Activity doesn't wait for Relay's exporters.** Relay publishes events in the background, and its flush waits
-  for every managed call that is under way in the process. So the plugin doesn't flush when an Activity ends. A Worker
+  for every managed call that is under way in the process, so the plugin doesn't flush when an Activity ends. A Worker
   flushes when it stops.
 - **Signals, Updates, and Nexus Operations don't carry the context.** On the Client, only `start_workflow` sends the
   caller's context.
@@ -636,14 +658,6 @@ A replay records nothing. Relay never runs in the Workflow, where the plugin onl
 - **Relay's redaction doesn't reach Event History.** Use a [Payload Codec](/payload-codec) for data that must not be
   stored in clear text. Relay's redaction applies to what Relay exports, and Event History keeps Activity inputs and
   results unchanged.
-- **Relay's intercepts change what a governed tool does.** A request intercept can rewrite the tool's arguments, and
-  [What a decision covers](#what-a-decision-covers) says what that means for an approval. A rewrite that doesn't fit
-  the Activity, such as an added or removed argument, fails the Activity with a non-retryable `ApplicationError` of
-  type `RelayRewriteUnsupported`. An execution intercept can answer for the tool or change its result, and the
-  Activity returns what Relay returns.
-- **The plugin sends Heartbeats for a governed tool.** When the tool has a `heartbeat_timeout`, the plugin sends an
-  [Activity Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat) at intervals of half that timeout
-  while the guardrails, Relay's intercepts, and the Activity run.
 
 ### Roll out the plugin
 
@@ -651,11 +665,18 @@ A replay records nothing. Relay never runs in the Workflow, where the plugin onl
 - **A governed tool runs only on a Worker that has the plugin.** A Worker that has the Activity but not the plugin
   fails the Activity Task for the governed Activity Type as not registered, and Temporal
   [retries it](/troubleshooting/execution-failures#unregistered-activity-invocation) until a Worker with the plugin
-  takes it, as long as the Activity's Retry Policy and timeouts allow. So during a rollout the call waits. It doesn't
-  run without its guardrails, unless that Worker has a Dynamic Activity.
-  [Make an Activity a governed tool](#make-an-activity-a-governed-tool) says how to prevent that.
+  takes it, as long as the Activity's Retry Policy and timeouts allow. During a rollout the call waits instead of
+  running without its guardrails, unless that Worker has a Dynamic Activity.
+  [Make an Activity a governed tool](#make-an-activity-a-governed-tool) says how to keep such a Worker off the Task
+  Queue.
 - **The Worker that runs the Workflow needs the plugin too.** Without it, the tool starts no Activity and the Workflow
   Task fails.
+- **Version the change from `activity_as_tool` to `governed_activity_as_tool`.** A governed tool call is scheduled on
+  the `nemo_relay.governed.<activity name>` Activity Type instead of the Activity's own type, so a Workflow Execution
+  that is open when you make the change fails replay with a
+  [nondeterminism error](/troubleshooting/execution-failures#non-determinism-error). Roll it out with
+  [Worker Versioning](/production-deployment/worker-deployments/worker-versioning) or
+  [patching](/develop/python/workflows/versioning#patching).
 
 ## Samples
 
