@@ -651,8 +651,9 @@ A replay records nothing. Relay never runs in the Workflow, where the plugin onl
 - **A governed tool runs only on a Worker that has the plugin.** A Worker that has the Activity but not the plugin
   fails the Activity Task for the governed Activity Type as not registered, and Temporal
   [retries it](/troubleshooting/execution-failures#unregistered-activity-invocation) until a Worker with the plugin
-  takes it. So during a rollout the call waits. It doesn't run without its guardrails, unless that Worker has a Dynamic
-  Activity. [Make an Activity a governed tool](#make-an-activity-a-governed-tool) says how to prevent that.
+  takes it, as long as the Activity's Retry Policy and timeouts allow. So during a rollout the call waits. It doesn't
+  run without its guardrails, unless that Worker has a Dynamic Activity.
+  [Make an Activity a governed tool](#make-an-activity-a-governed-tool) says how to prevent that.
 - **The Worker that runs the Workflow needs the plugin too.** Without it, the tool starts no Activity and the Workflow
   Task fails.
 
