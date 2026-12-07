@@ -1,0 +1,137 @@
+{
+  "guide": "docs/guides/celery-to-standalone-activity.mdx",
+  "_notes": "Runtime claims are proved by the guide's own scripts, run in the guide's order: execute_activity.py (Step 6), start_activity.py (Step 7), inspect_activities.py (Step 9). The Step 8 '(updated)' execute_activity.py and the '(excerpt)' my_activity.py aren't extracted in comment-header mode, so claims about them are unverifiable here; they were checked by hand when this ledger was written. Run by hand on 2026-12-07, the Step 8 script re-runs welcome-email-42 under the same ID, and Step 9 then lists three Activities. General Standalone Activity behavior (ID conflict and reuse policies, list_activities excluding Activities inside Workflows) is out of scope.",
+  "claims": [
+    {
+      "id": "execute-returns-result",
+      "where": "Step 6: Execute an Activity in place of a blocking .get()",
+      "quote": "`execute_activity`, which durably enqueues the Activity, waits for a Worker to run it, and returns the result.",
+      "method": "runtime",
+      "expect": "Result: sent to user42@example.com"
+    },
+    {
+      "id": "start-returns-handle",
+      "where": "Step 7: Start an Activity in place of .delay()",
+      "quote": "`start_activity` corresponds to `.delay()` and returns a handle immediately",
+      "method": "runtime",
+      "expect": "Activity started",
+      "_notes": "start_activity.py prints 'Activity started' after start_activity returns and before it awaits handle.result()."
+    },
+    {
+      "id": "inspect-lists-activity",
+      "where": "Step 9: Inspect Activities in place of Flower",
+      "quote": "welcome-email-42 | send_welcome_email | COMPLETED",
+      "method": "runtime",
+      "expect": "welcome-email-42 | send_welcome_email | COMPLETED"
+    },
+    {
+      "id": "inspect-lists-delay-activity",
+      "where": "Step 9: Inspect Activities in place of Flower",
+      "quote": "welcome-email-delay | send_welcome_email | COMPLETED",
+      "method": "runtime",
+      "expect": "welcome-email-delay | send_welcome_email | COMPLETED"
+    },
+    {
+      "id": "inspect-total-count",
+      "where": "Step 9: Inspect Activities in place of Flower",
+      "quote": "If you ran the scripts from Steps 6, 7, and 8, the output shows three executions",
+      "method": "unverifiable",
+      "reason": "The harness doesn't run the Step 8 '(updated)' execute_activity.py, so its run lists two executions. By hand on 2026-12-07, running Steps 6, 7, and 8 in order and then Step 9 printed welcome-email-42, welcome-email-delay, welcome-email-42 and 'Total activities: 3'."
+    },
+    {
+      "id": "no-workflow-code",
+      "where": "Introduction",
+      "quote": "a working Temporal Application that reproduces the behavior of your Celery app with no Workflow code",
+      "method": "code",
+      "verdict": "true",
+      "reason": "No file defines a Workflow; worker.py registers only activities=[send_welcome_email].",
+      "code_files": [
+        "my_activity.py",
+        "worker.py",
+        "execute_activity.py",
+        "start_activity.py",
+        "inspect_activities.py"
+      ],
+      "code_hash": "45a6c6cc5321"
+    },
+    {
+      "id": "single-dataclass-arg",
+      "where": "Step 4: Convert a Celery task into an Activity",
+      "quote": "the Activity takes a single `dataclass` argument instead of positional parameters",
+      "method": "code",
+      "verdict": "true",
+      "reason": "send_welcome_email takes one parameter, input: WelcomeEmailInput, a @dataclass.",
+      "code_files": [
+        "my_activity.py"
+      ],
+      "code_hash": "6fb7d7dc69f9"
+    },
+    {
+      "id": "sync-activity-thread-pool",
+      "where": "Step 5: Run a Worker to process the Activity",
+      "quote": "Because your Activity is a synchronous function, you pass a `ThreadPoolExecutor` as the `activity_executor`",
+      "method": "code",
+      "verdict": "true",
+      "reason": "send_welcome_email is a plain def, and worker.py passes activity_executor=ThreadPoolExecutor(max_workers=5).",
+      "code_files": [
+        "my_activity.py",
+        "worker.py"
+      ],
+      "code_hash": "0296a4b4fc31"
+    },
+    {
+      "id": "shared-task-queue",
+      "where": "Step 5: Run a Worker to process the Activity",
+      "quote": "The `task_queue` name is the routing key that ties your Worker and your invocation scripts together",
+      "method": "code",
+      "verdict": "true",
+      "reason": "worker.py, execute_activity.py, and start_activity.py all use task_queue=\"email-tasks\", and inspect_activities.py filters on TaskQueue = 'email-tasks'.",
+      "code_files": [
+        "worker.py",
+        "execute_activity.py",
+        "start_activity.py",
+        "inspect_activities.py"
+      ],
+      "code_hash": "c83a7a683f59"
+    },
+    {
+      "id": "step7-different-id",
+      "where": "Step 7: Start an Activity in place of .delay()",
+      "quote": "Note that the activity ID is changed to avoid deduplication effects.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "start_activity.py uses id=\"welcome-email-delay\"; execute_activity.py uses id=\"welcome-email-42\".",
+      "code_files": [
+        "execute_activity.py",
+        "start_activity.py"
+      ],
+      "code_hash": "87f099b0ab4c"
+    },
+    {
+      "id": "mock-never-fails",
+      "where": "Step 8: Migrate task retries to a Retry Policy",
+      "quote": "Because the mock `deliver_email` in this tutorial never fails, the happy path completes on the first attempt.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "deliver_email only prints a line; it has no failure path.",
+      "code_files": [
+        "my_activity.py"
+      ],
+      "code_hash": "6fb7d7dc69f9"
+    },
+    {
+      "id": "max-attempts-matches-celery",
+      "where": "Step 8: Migrate task retries to a Retry Policy",
+      "quote": "you'll set `maximum_attempts` to 6, which mimics Celery's `max_retries` of 5",
+      "method": "unverifiable",
+      "reason": "The Step 8 '(updated)' execute_activity.py isn't extracted. By hand: it sets maximum_attempts=6, and the Celery task in Step 4 sets max_retries=5."
+    },
+    {
+      "id": "non-retryable-type-matches",
+      "where": "Step 8: Migrate task retries to a Retry Policy",
+      "quote": "To raise such an error from the Activity, use `ApplicationError` with `non_retryable=True`",
+      "method": "unverifiable",
+      "reason": "The '(excerpt)' my_activity.py isn't extracted. By hand: it raises ApplicationError(type=\"InvalidUserError\", non_retryable=True), matching non_retryable_error_types=[\"InvalidUserError\"] in the updated execute_activity.py."
+    }
+  ]
+}
