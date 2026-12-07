@@ -73,14 +73,17 @@ The following implementation starts one Activity per item in a list and waits fo
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-parallel-execution-basic-->
+[python-sandbox/design-patterns/parallel-execution/parallel_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/parallel-execution/parallel_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from activities import process
+
 
 @workflow.defn
 class ParallelWorkflow:
@@ -98,12 +101,20 @@ class ParallelWorkflow:
         )
         return list(results)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-parallel-execution-basic-->
+[go-sandbox/design-patterns/parallel-execution/parallel_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/parallel-execution/parallel_workflow.go)
 ```go
-// parallel_workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func ProcessInParallel(ctx workflow.Context, items []string) ([]string, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 30 * time.Second,
@@ -123,25 +134,34 @@ func ProcessInParallel(ctx workflow.Context, items []string) ([]string, error) {
 	}
 	return results, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-parallel-execution-basic-interface-->
+[java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ParallelWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ParallelWorkflow.java)
 ```java
-// ParallelWorkflowImpl.java
 @WorkflowInterface
 public interface ParallelWorkflow {
   @WorkflowMethod
   List<String> processInParallel(List<String> items);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-parallel-execution-basic-->
+[java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ParallelWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ParallelWorkflowImpl.java)
+```java
 public class ParallelWorkflowImpl implements ParallelWorkflow {
   private final ProcessingActivity activity =
-    Workflow.newActivityStub(ProcessingActivity.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .build());
+      Workflow.newActivityStub(
+          ProcessingActivity.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .build());
 
   @Override
   public List<String> processInParallel(List<String> items) {
@@ -157,12 +177,14 @@ public class ParallelWorkflowImpl implements ParallelWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-parallel-execution-basic-->
+[typescript-sandbox/src/design-patterns/parallel-execution/parallel-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/parallel-execution/parallel-workflow.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -175,6 +197,7 @@ export async function processInParallel(items: string[]): Promise<string[]> {
   return await Promise.all(promises);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -190,14 +213,17 @@ The following implementation limits the number of concurrent Activities by proce
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-parallel-execution-batch-->
+[python-sandbox/design-patterns/parallel-execution/batch_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/parallel-execution/batch_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from activities import process
+
 
 @workflow.defn
 class BatchWorkflow:
@@ -221,12 +247,20 @@ class BatchWorkflow:
 
         return results
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-parallel-execution-batch-->
+[go-sandbox/design-patterns/parallel-execution/batch_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/parallel-execution/batch_workflow.go)
 ```go
-// batch_workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func ProcessBatch(ctx workflow.Context, items []string, maxParallel int) ([]string, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 30 * time.Second,
@@ -258,19 +292,23 @@ func ProcessBatch(ctx workflow.Context, items []string, maxParallel int) ([]stri
 
 	return results, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-parallel-execution-batch-->
+[java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/BatchWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/BatchWorkflowImpl.java)
 ```java
-// BatchWorkflowImpl.java
 public class BatchWorkflowImpl implements BatchWorkflow {
   private final ProcessingActivity activity =
-    Workflow.newActivityStub(ProcessingActivity.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .build());
+      Workflow.newActivityStub(
+          ProcessingActivity.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .build());
 
   @Override
   public BatchResult processBatch(List<String> items, int maxParallel) {
@@ -281,8 +319,8 @@ public class BatchWorkflowImpl implements BatchWorkflow {
       List<String> batch = items.subList(i, end);
 
       List<Promise<String>> promises = batch.stream()
-        .map(item -> Async.function(activity::process, item))
-        .collect(Collectors.toList());
+          .map(item -> Async.function(activity::process, item))
+          .collect(Collectors.toList());
 
       Promise.allOf(promises).get();
       results.addAll(promises.stream().map(Promise::get).collect(Collectors.toList()));
@@ -292,12 +330,14 @@ public class BatchWorkflowImpl implements BatchWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-parallel-execution-batch-->
+[typescript-sandbox/src/design-patterns/parallel-execution/batch-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/parallel-execution/batch-workflow.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -305,10 +345,7 @@ const { process } = proxyActivities<typeof activities>({
   startToCloseTimeout: '30s',
 });
 
-export async function processBatch(
-  items: string[],
-  maxParallel: number
-): Promise<string[]> {
+export async function processBatch(items: string[], maxParallel: number): Promise<string[]> {
   const results: string[] = [];
 
   for (let i = 0; i < items.length; i += maxParallel) {
@@ -320,6 +357,7 @@ export async function processBatch(
   return results;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -335,21 +373,25 @@ The following implementation wraps each Activity in error handling so that indiv
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-parallel-execution-error-handling-->
+[python-sandbox/design-patterns/parallel-execution/resilient_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/parallel-execution/resilient_workflow.py)
+```py
 import asyncio
 from dataclasses import dataclass
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from activities import process
+
 
 @dataclass
 class Result:
     item: str
     output: str | None = None
     error: str | None = None
+
 
 @workflow.defn
 class ResilientParallelWorkflow:
@@ -373,12 +415,26 @@ class ResilientParallelWorkflow:
                 results.append(Result(item=item, output=outcome))
         return results
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-parallel-execution-error-handling-->
+[go-sandbox/design-patterns/parallel-execution/resilient_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/parallel-execution/resilient_workflow.go)
 ```go
-// resilient_parallel_workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
+type Result struct {
+	Item   string `json:"item"`
+	Output string `json:"output,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
 func ProcessWithErrorHandling(ctx workflow.Context, items []string) ([]Result, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 30 * time.Second,
@@ -401,19 +457,23 @@ func ProcessWithErrorHandling(ctx workflow.Context, items []string) ([]Result, e
 	}
 	return results, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-parallel-execution-error-handling-->
+[java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ResilientParallelWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/parallel-execution/src/main/java/io/temporal/docs/designpatterns/parallelexecution/ResilientParallelWorkflowImpl.java)
 ```java
-// ResilientParallelWorkflowImpl.java
-public class ResilientParallelWorkflowImpl implements ParallelWorkflow {
+public class ResilientParallelWorkflowImpl implements ResilientParallelWorkflow {
   private final ProcessingActivity activity =
-    Workflow.newActivityStub(ProcessingActivity.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .build());
+      Workflow.newActivityStub(
+          ProcessingActivity.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .build());
 
   @Override
   public ProcessingReport processWithErrorHandling(List<String> items) {
@@ -422,8 +482,8 @@ public class ResilientParallelWorkflowImpl implements ParallelWorkflow {
     for (String item : items) {
       Promise<Result> promise = Async.function(() -> {
         try {
-          return activity.process(item);
-        } catch (Exception e) {
+          return Result.succeeded(item, activity.process(item));
+        } catch (ActivityFailure e) {
           return Result.failed(item, e.getMessage());
         }
       });
@@ -437,12 +497,14 @@ public class ResilientParallelWorkflowImpl implements ParallelWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-parallel-execution-error-handling-->
+[typescript-sandbox/src/design-patterns/parallel-execution/resilient-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/parallel-execution/resilient-workflow.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -450,7 +512,7 @@ const { process } = proxyActivities<typeof activities>({
   startToCloseTimeout: '30s',
 });
 
-interface Result {
+export interface Result {
   item: string;
   output?: string;
   error?: string;
@@ -467,6 +529,7 @@ export async function processWithErrorHandling(items: string[]): Promise<Result[
   });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
