@@ -145,6 +145,18 @@ In the [streaming sample](https://github.com/temporalio/samples-python/tree/main
 a client subscribes to the topic and receives `stream_event` messages from Claude Code. For details on event delivery
 and stream completion, see [Workflow Streams](/develop/python/workflows/workflow-streams#subscribe).
 
+### Continue a streaming chat as new
+
+If you add a Workflow Stream to the [agent chat sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/agent_chat),
+replace the wait on `run_is_done()` with a wait on `self.ended or self.run_is_full()`. Before disconnecting the Claude
+client, call `self.stream.detach_pollers()` and then `await workflow.wait_condition(workflow.all_handlers_finished)`.
+Detaching releases pending subscriber polls that can keep the run open. Waiting for the handlers lets in-flight chat
+Updates finish.
+
+When the chat continues as new, pass the stream state alongside the Claude session identifier. Follow the
+[Workflow Streams rollover example](/develop/python/workflows/workflow-streams#continue-as-new) to save and restore the
+stream state.
+
 ## Configure a custom connector
 
 By default, Claude Code runs in a separate subprocess started by the Worker, with the Worker's user, environment, and files. The Claude
