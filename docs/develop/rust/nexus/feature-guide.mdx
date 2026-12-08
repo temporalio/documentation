@@ -152,12 +152,12 @@ impl GreetingHandlers {
 
 ### Develop an asynchronous Nexus Operation handler to start a Workflow
 
-Call `start_workflow` on the request-scoped Client for work that might outlast the handler deadline.
-The handler returns after the Workflow starts. The Client attaches the Nexus completion callback so the Workflow result reaches the caller when it completes.
-The Client also adds links between the caller and backing Executions. See [Nexus execution debugging](/nexus/execution-debugging#bi-directional-linking).
+Call `start_workflow` on the request-scoped `TemporalNexusClient` for work that might outlast the handler deadline.
+The handler returns after the Workflow starts. The client attaches the Nexus completion callback so the Workflow result reaches the caller when it completes.
+The client also adds links between the caller and backing Workflow Executions. See [Nexus execution debugging](/nexus/execution-debugging#bi-directional-linking).
 
 Pass a business-meaningful Workflow ID in the Operation input. The `greet` handler starts a Workflow with that ID in the handler Namespace.
-Use the same Workflow ID for retries of the same invocation. Don't reuse it for unrelated work: a delayed cancellation could target the wrong Execution.
+Use the same Workflow ID for retries of the same invocation. Reusing it for unrelated work can cause a delayed cancellation to target the wrong Workflow Execution.
 
 ```rust
     #[temporal_operation]
@@ -204,7 +204,7 @@ To [attach multiple Nexus callers to the same running Workflow](/nexus/operation
 
 #### Map a Nexus Operation input to Workflow input
 
-Both a Nexus Operation and a Rust Workflow take one typed input. The `greet` handler uses `workflow_id` for the start options and passes only `name` to the Workflow. If the Workflow needs multiple fields, group them in a struct and pass it as the Workflow input.
+A Nexus Operation and a Rust Workflow each accept a single typed input. The `greet` handler uses `workflow_id` for the start options and passes only `name` to the Workflow. To pass multiple fields in a struct, see [Define Workflow parameters](/develop/rust/workflows/basics#workflow-parameters).
 
 ### Register a Nexus Service in a Worker
 
@@ -394,7 +394,7 @@ Set `cancellation_type` on `NexusOperationOptions` to control when cancellation 
 - `TryCancel` reports cancellation immediately after requesting it.
 - `Abandon` stops waiting without sending a cancellation request.
 
-To give Nexus time to deliver a cancellation request, wait for the Operation to resolve before exiting the caller Workflow.
+Wait for `result().await` before exiting the caller Workflow. With `TryCancel`, it can return before the cancellation request reaches the handler. Use `WaitCancellationRequested` if you need the handler to acknowledge the request before the caller Workflow exits.
 
 ## Make Nexus calls across Namespaces in Temporal Cloud {/* #nexus-calls-across-namespaces-temporal-cloud */}
 
@@ -408,7 +408,7 @@ To give Nexus time to deliver a cancellation request, wait for the Operation to 
 
 ### Run Workers connected to Temporal Cloud
 
-Replace the local connection in `main` with a [Temporal Cloud connection](/develop/rust/client/temporal-client#connect-to-temporal-cloud) for each Worker. Use the corresponding Namespace address and credentials for each Client. Keep the Task Queue names unchanged.
+Replace the local connection in `main` with a [Temporal Cloud connection](/develop/rust/client/temporal-client#connect-to-temporal-cloud) for each Worker. Use the corresponding Namespace address and credentials for each `Client`. Keep the Task Queue names unchanged.
 
 ### Start a caller Workflow in Temporal Cloud
 
