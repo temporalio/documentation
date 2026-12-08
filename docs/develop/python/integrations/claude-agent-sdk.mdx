@@ -19,8 +19,7 @@ The Claude Agent SDK allows you to drive the Claude Code agent from your own app
 Temporal provides the durable execution of the hooks, tools, and prompts to steer the agent.
 
 Code snippets on this page are based on the
-[Claude Agent SDK samples directory](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin),
-which runs each feature end to end.
+[Claude Agent SDK samples directory](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin).
 
 <ReleaseNoteHeader type="prerelease" />
 
@@ -67,7 +66,7 @@ async with TemporalClaudeSDKClient(options) as client:
 
 :::warning
 
-Don't put secrets in `options.env`, because its values are recorded in Workflow Event History as Activity input.
+Don't put secrets in `options.env`, because its values are recorded in Event History as Activity input.
 Instead, set secrets in the environment of the process that runs Claude Code. To keep them away from Claude Code itself,
 use an egress proxy that injects credentials.
 
@@ -244,10 +243,6 @@ also arrive as Temporal's `ActivityError`, not as the Claude Agent SDK's `Proces
 
 Make sure the session files and workspace of the lost Claude Code process are moved to the host of the new one. You can
 use [transport hooks](#transport-hooks) to save them after each turn and restore them before the new process starts.
-
-:::
-
-:::caution
 
 Because Claude Code repeats interrupted turns, tools, hooks, and approval requests may run more than once. Make tools
 and hooks safe to repeat, and decide whether a repeated approval request reuses the earlier decision or asks again.
