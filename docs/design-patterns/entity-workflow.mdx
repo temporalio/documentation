@@ -521,7 +521,7 @@ Continue-As-New is triggered from the main Workflow method (not from handlers) w
 The Workflow takes a single input object that carries both the entity ID and the current state, so state is passed forward on Continue-As-New rather than reset. The state field is unset for the original caller and populated only on continuation; the new run restores it before processing further operations.
 All SDK docs explicitly warn: do not call Continue-As-New from Update or Signal handlers.
 Instead, handlers set state, and the main Workflow method checks whether to Continue-As-New.
-To reject an operation, an Update handler throws an Application Failure (`ApplicationError` in Python, `ApplicationFailure` in Java and TypeScript), which fails only that Update. Any other exception fails the Workflow Task instead; see [Exceptions in Updates](/handling-messages#exceptions).
+To reject an operation in Python, Java, or TypeScript, an Update handler throws an Application Failure (`ApplicationError` in Python, `ApplicationFailure` in Java and TypeScript), which fails only that Update. Activity and Child Workflow Failures also fail only the Update. Unexpected non-Temporal exceptions fail the Workflow Task by default; see [Exceptions in Updates](/handling-messages#exceptions).
 
 ## When to use
 
