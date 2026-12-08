@@ -11,7 +11,13 @@ tags:
   - Serverless
 ---
 
-import { CaptionedImage } from '@site/src/components';
+import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader type="prerelease">
+  The Modal integration is in Pre-release. Its APIs may change in backwards-incompatible ways.
+  To request Pre-release access on Temporal Cloud, create a [support ticket](/evaluate/cloud/support#support-ticket)
+  or contact your account team. You can also [sign up for updates](https://temporal.io/pages/serverless-workers-updates).
+</ReleaseNoteHeader>
 
 This page covers how Serverless Workers work on Modal, including the invocation lifecycle, autoscaling behavior, and
 how Worker Versioning maps each Build ID to a deployed Modal function.

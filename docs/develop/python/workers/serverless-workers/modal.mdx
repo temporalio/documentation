@@ -11,6 +11,14 @@ tags:
   - Serverless
 ---
 
+import { ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader type="prerelease">
+  The Modal integration is in Pre-release. Its APIs may change in backwards-incompatible ways.
+  To request Pre-release access on Temporal Cloud, create a [support ticket](/evaluate/cloud/support#support-ticket)
+  or contact your account team. You can also [sign up for updates](https://temporal.io/pages/serverless-workers-updates).
+</ReleaseNoteHeader>
+
 A Modal function can run a Temporal Worker for the duration of an invocation. The
 `temporalio-modal-function-worker` integration creates a fresh Temporal Client and Worker for each invocation,
 polls for Tasks, and shuts down before the function timeout.

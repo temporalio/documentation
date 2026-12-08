@@ -11,6 +11,14 @@ tags:
   - Troubleshooting
 ---
 
+import { ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader type="prerelease">
+  The Modal integration is in Pre-release. Its APIs may change in backwards-incompatible ways.
+  To request Pre-release access on Temporal Cloud, create a [support ticket](/evaluate/cloud/support#support-ticket)
+  or contact your account team. You can also [sign up for updates](https://temporal.io/pages/serverless-workers-updates).
+</ReleaseNoteHeader>
+
 Check the Modal function's invocation history first when a Workflow is not progressing. If there is no invocation,
 check the compute configuration and permission for Temporal to invoke Modal. If the function runs, inspect its logs
 for connection, registration, and Task processing errors.
