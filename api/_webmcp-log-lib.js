@@ -13,6 +13,14 @@ const KNOWN_TOOLS = [
 
 const MAX_BODY_BYTES = 1024;
 const MAX_PATH = 300;
+const MAX_TOOL_NAME = 64;
+
+// The tool name a rejected beacon claimed, for the rejection log line, so a tool
+// missing from KNOWN_TOOLS shows up. Anything but a short plain name becomes null.
+function claimedTool(tool) {
+  if (typeof tool !== 'string' || !/^[\w.:-]+$/.test(tool)) return null;
+  return tool.slice(0, MAX_TOOL_NAME);
+}
 
 // Turns a beacon body into a log record's fields, or { error }. navigator.sendBeacon
 // sends text/plain, so the body may arrive as a string, a Buffer, or (when the
@@ -31,7 +39,7 @@ function parseBeacon(body) {
   if (!input || typeof input !== 'object') return { error: 'invalid_body' };
 
   const { tool, ok, path } = input;
-  if (!KNOWN_TOOLS.includes(tool)) return { error: 'unknown_tool' };
+  if (!KNOWN_TOOLS.includes(tool)) return { error: 'unknown_tool', tool: claimedTool(tool) };
   if (typeof ok !== 'boolean') return { error: 'invalid_ok' };
 
   // Keep only the path of the page the call ran on: no host, query, or fragment.

@@ -122,7 +122,6 @@ func ParentWorkflow(ctx workflow.Context, input string) (string, error) {
 
 	return "Parent received: " + result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -285,7 +284,6 @@ func AsyncParentWorkflow(ctx workflow.Context, input string) (string, error) {
 
 	return childWE.ID, nil
 }
-
 ```
 <!--SNIPEND-->
 </AnnotatedCode>
@@ -469,7 +467,6 @@ func ParallelParentWorkflow(ctx workflow.Context, items []string) (string, error
 
 	return strings.Join(results, ", "), nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -592,7 +589,6 @@ func FireAndForgetParentWorkflow(ctx workflow.Context, data string) error {
 	// Parent completes, child continues independently
 	return nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -722,7 +718,6 @@ func ConditionalParentWorkflow(ctx workflow.Context, order Order) (string, error
 
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 
