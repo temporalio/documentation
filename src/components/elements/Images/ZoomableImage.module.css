@@ -23,11 +23,19 @@
   animation: zoomableFadeIn 0.15s ease-out;
 }
 
+/* Sized by the image's own aspect ratio (auto width/height plus both max
+   caps), not stretched to the overlay's width: with `width: 100%` and
+   `object-fit: contain`, a wide image hitting the height cap is letterboxed
+   inside a box wider than itself, and the background below shows as a band
+   on either side. Auto width also caps the image at its natural pixel width,
+   so it is never upscaled. */
 .modalImage {
-  width: 100%;
+  width: auto;
   height: auto;
+  max-width: 100%;
   max-height: 90vh;
-  object-fit: contain;
+  /* Opaque backing for transparent images, so the dimmed page doesn't show
+     through them. */
   background-color: var(--ifm-background-color);
   border-radius: 6px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
