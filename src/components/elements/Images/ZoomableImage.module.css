@@ -28,6 +28,7 @@
   height: auto;
   max-height: 90vh;
   object-fit: contain;
+  background-color: var(--ifm-background-color);
   border-radius: 6px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   cursor: zoom-out;
