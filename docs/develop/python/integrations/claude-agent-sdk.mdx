@@ -249,8 +249,8 @@ use [transport hooks](#transport-hooks) to save them after each turn and restore
 
 :::caution
 
-Claude Code repeats the interrupted turn, so tools and hooks may run again and previously approved tool calls may
-require approval again. Handle both in the way your application needs.
+Because Claude Code repeats interrupted turns, tools, hooks, and approval requests may run more than once. Make tools
+and hooks safe to repeat, and decide whether a repeated approval request reuses the earlier decision or asks again.
 
 :::
 
