@@ -199,11 +199,14 @@ that connection has to run on that Worker. The plugin starts a private Worker wi
 Worker. When the Workflow connects, it reserves a slot on one private Worker, and every Activity for that connection runs
 on that Worker's Task Queue.
 
-**TemporalTransport**
+#### TemporalTransport
 
 `TemporalTransport` is a [Claude Agent SDK transport](https://code.claude.com/docs/en/agent-sdk/python#transport) that
 communicates with Claude Code through Activities, so the Workflow can replay safely.
-<a id="transport-hooks"></a>Transport hooks run Workflow callbacks at points in Claude Code's lifecycle, such as before
+
+#### Transport hooks
+
+Transport hooks run Workflow callbacks at points in Claude Code's lifecycle, such as before
 it starts and after each turn. Each callback receives the private Task Queue of the Worker that owns the connection, so
 it can run Activities on that Worker. To add them, pass a
 [`TransportHooks`](https://github.com/temporalio/ai-integrations/blob/f0d08cd0363555a1911bce92eea2774fa89a5aae/python/claude_agent_sdk/src/temporalio/claude_agent_sdk/_types.py#L36)
@@ -212,7 +215,7 @@ dictionary as `hooks` to `TemporalClaudeSDKClient` or `TemporalTransport`.
 The [custom connector sample](https://github.com/temporalio/samples-python/tree/main/claude_agent_sdk_plugin/plugin_with_custom_transport)
 uses transport hooks to create its Docker Sandbox and to save and restore the session transcript and workspace.
 
-**Connector**
+#### Connector
 
 By default, Claude Code runs in a separate subprocess started by the Worker, with the Worker's user, environment, and
 files. The Claude Agent SDK documents this as its
@@ -226,7 +229,7 @@ runs Claude Code in a [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), p
 the Worker and Claude Code. Its connector sets up the Docker Sandbox and uses `SubprocessConnector` to run `sbx` as the
 local process.
 
-**Recover when the connection is lost**
+#### Recover when the connection is lost
 
 `TemporalClaudeSDKClient` recovers from a lost connection for you. If Claude Code exits or its Worker stops, the client
 starts Claude Code again, resumes the session after the last finished turn, and sends the interrupted turn's prompt
