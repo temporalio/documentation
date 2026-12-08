@@ -75,12 +75,10 @@ export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
         &times;
       </button>
       {props.html !== undefined ? (
-        // Keep `docusaurus-mermaid-container` so page-level Mermaid theme
-        // overrides in custom.css (e.g. Design Patterns semantic node colors
-        // scoped to that class) still apply after the SVG is portaled out of
-        // the original Mermaid theme component.
+        // Diagram colors in custom.css select the svg's own `pele` classes,
+        // so they still apply after the SVG is portaled into the modal.
         <div
-          className={`docusaurus-mermaid-container ${styles.modalSvgWrapper}`}
+          className={styles.modalSvgWrapper}
           style={maxWidthStyle}
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: props.html }}
