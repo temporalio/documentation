@@ -80,7 +80,7 @@ Use [`temporal cloud project create`](/cli/command-reference/cloud/project#creat
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`CreateProject` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/projects)
+[`CreateProject` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects)
 to create a Project. The structure of the `CreateProjectRequest` is defined by a JSON spec, as follows:
 
 ```
@@ -122,7 +122,7 @@ The process for creating a [Namespace](/cloud/namespaces#create-a-namespace), [N
 
 
 Use the
-[`CreateNamespace` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/POST/cloud/namespaces)
+[`CreateNamespace` API call](https://cloud-api.docs.temporal.io/http/#tag/namespaces/POST/cloud/namespaces)
 to create a new Namespace within a Project. For example:
 
 ```
@@ -140,7 +140,7 @@ curl -sS -X POST "$BASE/cloud/namespaces" \
 ```
 
 Use the
-[`CreateCreateNexusEndpoint` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/nexus/POST/cloud/nexus/endpoints)
+[`CreateCreateNexusEndpoint` API call](https://cloud-api.docs.temporal.io/http/#tag/nexus/POST/cloud/nexus/endpoints)
 to create a new Nexus Endpoint within a Project. For example:
 
 ```
@@ -172,7 +172,7 @@ Those Namespaces can be in different Projects from each other and from the Endpo
 See [Use Nexus across Projects](#use-nexus-across-projects).
 
 Use the
-[`CreateConnectivityRule` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/connectivity-rules/POST/cloud/connectivity-rules)
+[`CreateConnectivityRule` API call](https://cloud-api.docs.temporal.io/http/#tag/connectivity-rules/POST/cloud/connectivity-rules)
 to create a new Connectivity Rule within a Project. For example, for a private Connectivity Rule on AWS:
 
 ```
@@ -202,7 +202,7 @@ curl -sS -X POST "$BASE/cloud/connectivity-rules" \
   }'
 ```
 
-Then attach the Connectivity Rule to a Namespace within the same project via [UpdateNamespace](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/POST/cloud/namespaces/{namespace}). Creating the Connectivity Rule alone does not bind it to a Namespace.
+Then attach the Connectivity Rule to a Namespace within the same project via [UpdateNamespace](https://cloud-api.docs.temporal.io/http/#tag/namespaces/POST/cloud/namespaces/{namespace}). Creating the Connectivity Rule alone does not bind it to a Namespace.
 
   </TabItem>
 </Tabs>
@@ -250,9 +250,9 @@ You can also open the Namespace, select **Settings**, select **Danger Zone**, an
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Call
-[`MoveNamespaceToProject`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/namespaces/{namespace}/move-to-project).
+[`MoveNamespaceToProject`](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/namespaces/{namespace}/move-to-project).
 Read the Namespace's current `resourceVersion` from
-[`GetNamespace`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/GET/cloud/namespaces/{namespace}).
+[`GetNamespace`](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces/{namespace}).
 `ruleIds` is the full set of destination-Project rule IDs the Namespace should have after the move.
 
 ```
@@ -367,9 +367,9 @@ See [`temporal cloud nexus endpoint move-to-project`](/cli/command-reference/clo
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Call
-[`MoveNexusEndpointToProject`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/nexus/endpoints/{endpointId}/move-to-project).
+[`MoveNexusEndpointToProject`](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/nexus/endpoints/{endpointId}/move-to-project).
 Read the Endpoint's current `resourceVersion` from
-[`GetNexusEndpoint`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/nexus/GET/cloud/nexus/endpoints/{endpointId}).
+[`GetNexusEndpoint`](https://cloud-api.docs.temporal.io/http/#tag/nexus/GET/cloud/nexus/endpoints/{endpointId}).
 
 ```
 curl -sS -X POST "$BASE/cloud/nexus/endpoints/<endpoint-id>/move-to-project" \
@@ -392,7 +392,7 @@ The response contains an async operation. Wait for that operation to finish befo
 
 Users, groups, Account-scoped Service Accounts, and Project-scoped Service Accounts (for their own Project) can be granted Project-level roles. Each [Project role](#project-roles) applies to the Project and, depending on the role, may grant inherited access to resources within it. Project access can also include Project-level [Custom Roles](/cloud/manage-access/custom-roles#levels).
 
-Setting a principal's Project access replaces their Project role and all their Project-level Custom Roles in that Project. To keep their Project-level Custom Roles, include the role IDs in `custom_roles`. See [Assign a Custom Role](/cloud/manage-access/custom-roles#assign-a-custom-role).
+A Cloud Ops API call that sets a principal's Project access replaces their Project role and all their Project-level Custom Roles in that Project. To keep their Project-level Custom Roles, include the role IDs in `custom_roles`. See [Assign a Custom Role](/cloud/manage-access/custom-roles#assign-a-custom-role).
 
 <Tabs groupId="manage-project-access">
   <TabItem value="cloud-ui" label="Cloud UI">
@@ -407,10 +407,10 @@ To manage Project access in the Temporal Cloud UI:
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`SetUserProjectAccess` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/projects/{projectId}/users/{userId}/access)
+[`SetUserProjectAccess` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/{projectId}/users/{userId}/access)
 to add Users to a Project. 
 Use the
-[`SetUserGroupProjectAccess` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/projects/{projectId}/user-groups/{groupId}/access)
+[`SetUserGroupProjectAccess` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/{projectId}/user-groups/{groupId}/access)
 to add User Groups to a Project. 
 Both calls take two required parameters:
 
@@ -439,7 +439,7 @@ To create a Project-scoped service account in this Project, click **Project Iden
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`SetServiceAccountProjectAccess` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/projects/{projectId}/service-accounts/{serviceAccountId}/access)
+[`SetServiceAccountProjectAccess` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/{projectId}/service-accounts/{serviceAccountId}/access)
 to add Service Accounts to a Project. 
 
 The call takes two required parameters:
@@ -529,7 +529,7 @@ Use [`temporal cloud project update`](/cli/command-reference/cloud/project#updat
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`UpdateProject` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/POST/cloud/projects/{projectId})
+[`UpdateProject` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/{projectId})
 to add Service Accounts to a Project. 
 
 The call takes one required parameter:
@@ -577,7 +577,7 @@ Use [`temporal cloud project delete`](/cli/command-reference/cloud/project#delet
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`DeleteProject` API call](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/projects/DELETE/cloud/projects/{projectId})
+[`DeleteProject` API call](https://cloud-api.docs.temporal.io/http/#tag/projects/DELETE/cloud/projects/{projectId})
 to delete a Project. 
 
 The call takes one required parameter: 

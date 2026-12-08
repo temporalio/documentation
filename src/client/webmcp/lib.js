@@ -206,7 +206,33 @@ function formatSectionPages(result, pagePath, origin) {
   return lines.join('\n');
 }
 
+// Returns a copy of a WebMCP tool whose execute calls send(name, ok) after each call.
+// ok is false when the call threw or returned isError. A failing send never affects the
+// call's result. Objects without an execute function are returned unchanged.
+function withUsageBeacon(tool, send) {
+  if (!tool || typeof tool.execute !== 'function') return tool;
+  const { execute } = tool;
+  return {
+    ...tool,
+    async execute(...args) {
+      let ok = false;
+      try {
+        const result = await execute.apply(tool, args);
+        ok = !result?.isError;
+        return result;
+      } finally {
+        try {
+          send(tool.name, ok);
+        } catch {
+          // Counting is best effort.
+        }
+      }
+    },
+  };
+}
+
 module.exports = {
+  withUsageBeacon,
   WEBMCP_SRC,
   textResult,
   findSdk,

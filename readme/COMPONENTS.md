@@ -555,6 +555,23 @@ w := worker.New(c, "my-task-queue", worker.Options{
 
 `lines` are 1-based line numbers within the fence. Use an empty array when a concept has no lines to highlight in that sample.
 
+Anything before the fence renders above the code and doesn't count toward `lines`. This lets you wrap the fence in
+Snipsync markers inside the component: Snipsync's source link appears above the code, as it does for any other synced
+block. Example from the Child Workflows design pattern page:
+
+```
+<AnnotatedCode annotations={[...]}>
+<!--SNIPSTART python-pattern-child-workflows-async-->
+[python-sandbox/design-patterns/child-workflows/async_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/async_parent.py)
+```py
+...
+```
+<!--SNIPEND-->
+</AnnotatedCode>
+```
+
+When the snippet changes, check that each annotation's `lines` still point at the right code.
+
 Optional `color` on an annotation: `indigo`, `magenta`, `blue`, or `amber`. If omitted, tones rotate in that order.
 
 Optional `hint` prop overrides the default “Highlight a concept” text above the pills.
