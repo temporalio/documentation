@@ -58,10 +58,9 @@ repeats the turn. To configure the communication and learn how recovery works, s
 [Manage the connection to Claude Code](#manage-the-connection-to-claude-code).
 
 <!--SNIPSTART python-claude-agent-sdk-client-->
-[python-sandbox/integrations/claude_agent_sdk/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/workflows.py)
+[claude_agent_sdk_plugin/structured_output/workflow.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/structured_output/workflow.py)
 ```py
-client = TemporalClaudeSDKClient(options)
-async with client:
+async with TemporalClaudeSDKClient(options) as client:
     await client.query(prompt)
 ```
 <!--SNIPEND-->
@@ -78,12 +77,12 @@ Register a `ClaudeAgentSDKPlugin` on the Worker. The plugin configures the Activ
 uses to communicate with Claude Code.
 
 <!--SNIPSTART python-claude-agent-sdk-worker-->
-[python-sandbox/integrations/claude_agent_sdk/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/integrations/claude_agent_sdk/worker.py)
+[claude_agent_sdk_plugin/structured_output/run_worker.py](https://github.com/temporalio/samples-python/blob/main/claude_agent_sdk_plugin/structured_output/run_worker.py)
 ```py
 worker = Worker(
     client,
-    task_queue="claude-agent-sdk",
-    workflows=[AskWorkflow],
+    task_queue="claude-agent-sdk-structured-output",
+    workflows=[TriageTicketWorkflow],
     plugins=[ClaudeAgentSDKPlugin()],
 )
 ```
