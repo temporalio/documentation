@@ -146,6 +146,18 @@ Large code blocks encourage copy-paste without understanding. Rebuild each file 
 
 Snippets of methods must keep their real indentation inside the class, and the lead-in must say where they go: "Inside the `LoyaltyEntityWorkflow` class, add the Signal handlers:". The first snippet of a class shows the `class` line (with decorators). Never dedent methods to column 0; a reader who pastes them in order would create module-level functions. For methods that are nested more deeply or snippets that would be ambiguous, it's fine to show a leading `class Name:` line followed by `    ...` to anchor the context.
 
+### Excerpts
+
+Some code blocks aren't part of any file the reader builds: a fragment that shows a change, a variant of code shown elsewhere, or a passage from a fuller version in the source repository. Add the `excerpt` marker to their fence, after the language:
+
+````mdx
+```typescript excerpt
+const compensations: Compensation[] = [];
+```
+````
+
+The marker keeps `docs-guide-test` from appending the block to the file before it, which would break that file. Docusaurus ignores the marker when it renders the block. Keep the block's code exactly as it was, and say in the lead-in that it's an excerpt, for example "The source repository extends the Workflow like this:". If a step consists only of excerpts, the reader can't build it; note that in the editor's notes.
+
 ### Comments and docstrings
 
 - Move docstrings and explanatory comments out of the snippets and into the explanation prose, rewritten as full sentences.
