@@ -9,7 +9,7 @@ Temporal Cloud uses role-based access control (RBAC) to manage access to resourc
 account-level and within a Namespace. At the account-level, each access principal is assigned one [account-level role](#account-level-roles). At the Namespace-level, each access principal can be assigned one [Namespace-level permissions](#namespace-level-permissions). 
 Some account-level roles, such as Account Owner and Global Admin, automatically have Namespace Admin permissions on all Namespaces in the account. 
 
-Each access principal, including users, groups, and Service Accounts, must have a predefined account-level role. For more granular access control, you can also use [Custom Roles](/cloud/manage-access/custom-roles) to define specific permissions for specific Temporal Cloud resources and assign them to any principal.
+Each access principal, including users, groups, and Service Accounts, must have a predefined account-level role. The exception is a [Project-scoped Service Account](/cloud/manage-access/service-accounts#project-scoped-service-accounts), which has a single predefined Project role instead. For more granular access control, you can also use [Custom Roles](/cloud/manage-access/custom-roles) to define specific permissions for specific Temporal Cloud resources and assign them to principals.
 
 ## Account-level roles {/* #account-level-roles */}
 
