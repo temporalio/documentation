@@ -268,7 +268,7 @@ Other Claude Agent SDK features that need no changes for Temporal can be used as
 | Subagents | Supported | |
 | Structured output | Supported | |
 | OpenTelemetry | Supported | Register `OpenTelemetryPlugin` before `ClaudeAgentSDKPlugin` and enable [Claude Code tracing](https://code.claude.com/docs/en/agent-sdk/observability) where it runs. |
-| `ClaudeAgentOptions.stderr` | Supported | Claude Code's stderr is available on the Worker. Pass a callback to the connector, for example `ClaudeAgentSDKPlugin(connector=SubprocessConnector(stderr=logger.info))`. |
+| `ClaudeAgentOptions.stderr` | Not supported | Leave this option unset. To capture Claude Code's stderr on the Worker, pass a callback to the connector, for example `ClaudeAgentSDKPlugin(connector=SubprocessConnector(stderr=logger.info))`. |
 | `settings` as a file path | Not supported | Pass a JSON object string instead of a file path. |
 
 ### Composing with other plugins
