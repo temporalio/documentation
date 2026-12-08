@@ -307,6 +307,14 @@ The [Workflow Definition](/workflow-definition) raised an error or panic that th
 
 Read the stack trace in the WorkflowTaskFailed Event or the Worker logs, fix the code, and deploy the change to your Workers.
 
+### External Storage Failure {/* #external-storage-failure */}
+
+- Cause: `WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE`
+
+The Worker can't store or retrieve a Payload through [External Storage](/external-storage).
+
+See [External Storage failures](/troubleshooting/execution-failures#external-storage-failures) for the causes and how to resolve them.
+
 ### Unhandled Command {/* #unhandled-command */}
 
 - Cause: `WORKFLOW_TASK_FAILED_CAUSE_UNHANDLED_COMMAND`

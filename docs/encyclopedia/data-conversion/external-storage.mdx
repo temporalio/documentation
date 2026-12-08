@@ -196,6 +196,9 @@ returns an error, that failure fails the current Workflow Task or Activity Task 
 a whole, and the new attempt retries the storage operation along with the rest of the Task. For Activities, the
 [Retry Policy](/encyclopedia/retry-policies) controls the timing of that retry.
 
+To alert on these failures and triage them, see
+[External Storage failures](/troubleshooting/execution-failures#external-storage-failures).
+
 :::
 
 ### S3 Multi-Region Access Points
