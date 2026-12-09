@@ -11,9 +11,11 @@ import { ALGOLIA_SDK_REFERENCE_INDEX_NAME } from '../../constants/algolia';
 import { Hit } from './Hit';
 import { ExternalSiteIcon } from './Icons';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
+import { useIncludeSdkReferences } from './SdkReferencePreference';
 import { trackSearchClick } from './trackSearchEvent';
 
-const SDK_REFERENCE_LANGUAGES = SDK_LANGUAGES.filter(({ id }) => id === 'python' || id === 'typescript');
+const indexedSdkIds = ['dotnet', 'php', 'python', 'ruby', 'typescript'];
+const SDK_REFERENCE_LANGUAGES = SDK_LANGUAGES.filter(({ id }) => indexedSdkIds.includes(id));
 const referenceAttributes = ['symbol', 'content', 'url'];
 
 export const DOCS_BEFORE_FILTERED_REFERENCES = 2;
@@ -38,22 +40,27 @@ export function referenceSectionId(language: string) {
   return `${language}-reference`;
 }
 
+function normalizeSymbol(symbol: string): string {
+  return symbol.trim().replace(/\(\)$/, '').replace(/^(?:\\|::)/, '').replace(/::|[#\\]/g, '.').toLowerCase();
+}
+
 function isExactSymbol(query: string, symbol?: string): boolean {
-  const name = query.trim().replace(/\(\)$/, '').toLowerCase();
+  const name = normalizeSymbol(query);
   // A qualified name can identify a member without its package prefix.
   // Generic terms such as "worker" or "create" keep documentation first.
-  if (!/^(?:[a-z_$][\w$]*\.)+[a-z_$][\w$]*$/.test(name)) return false;
+  if (!/^(?:[a-z_$][\w$]*\.)+[a-z_$][\w$]*[!?=]?$/.test(name)) return false;
   if (!symbol) return false;
-  const qualifiedSymbol = symbol.toLowerCase();
+  const qualifiedSymbol = normalizeSymbol(symbol);
   return qualifiedSymbol === name || qualifiedSymbol.endsWith(`.${name}`);
 }
 
 export function useReferenceSearch(query: string, selectedLanguages: string[]) {
+  const includeReferences = useIncludeSdkReferences();
   const [referenceUnavailable, setReferenceUnavailable] = useState(false);
   const { results, scopedResults, status } = useInstantSearch({ catchError: true });
   const firstPageMatches = useRef(new Map<string, { query: string; promoted: boolean }>());
 
-  const languages = referenceUnavailable || !query.trim()
+  const languages = !includeReferences || referenceUnavailable || !query.trim()
     ? []
     : SDK_REFERENCE_LANGUAGES.filter(({ id }) => !selectedLanguages.length || selectedLanguages.includes(id));
 

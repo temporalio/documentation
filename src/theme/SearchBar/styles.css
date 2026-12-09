@@ -932,6 +932,22 @@
 }
 
 /* SDK API reference results */
+.sdk-reference-preference {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 12px;
+  color: var(--ifm-font-color-secondary);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.sdk-reference-preference input {
+  margin: 0;
+  accent-color: var(--ifm-color-primary);
+}
+
 .sdk-reference-modal {
   padding-bottom: 12px;
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
+import { SdkReferencePreference } from './SdkReferencePreference';
 
 interface LanguageFilterProps {
   selectedLanguages: string[];
@@ -80,6 +81,7 @@ export function LanguageFilter({
               </label>
             ))}
           </div>
+          <SdkReferencePreference />
           {selectedLanguages.length > 0 && (
             <div className="custom-search-language-filter-note">
               Showing {selectedLabels} and language-agnostic content

@@ -47,6 +47,15 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   const docsTitle = 'Run a Worker';
   const matchingSymbol = 'worker.Worker.create';
   const relatedSymbol = 'worker.NativeConnection.create';
+  const symbols = {
+    dotnet: ['Temporalio.Client.TemporalClient.StartWorkflowAsync'],
+    php: ['Temporal\\Client\\WorkflowClientInterface::start'],
+    python: ['temporalio.worker.Worker'],
+    ruby: ['Temporalio::Client#start_workflow'],
+    typescript: [relatedSymbol, matchingSymbol],
+  };
+  const sdkQueries: string[] = [];
+  const docsQueries: string[] = [];
 
   await page.route(/\/1\/indexes\/(?:\*|%2A)\/queries/, async (route) => {
     await route.fulfill({
@@ -56,9 +65,10 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
           const query = requestQuery ?? searchParams.get('query') ?? '';
           const filters = JSON.stringify(facetFilters ?? searchParams.get('facetFilters'));
           const isReference = indexName === ALGOLIA_SDK_REFERENCE_INDEX_NAME;
+          const language = Object.keys(symbols).find((id) => filters.includes('sdk_language:' + id));
+          (isReference ? sdkQueries : docsQueries).push(query);
           const hits = isReference
-            ? (filters.includes('sdk_language:typescript') ? [relatedSymbol, matchingSymbol] : ['temporalio.worker.Worker'])
-                .map((symbol) => ({
+            ? (symbols[language] ?? []).map((symbol) => ({
                   objectID: symbol,
                   symbol,
                   _highlightResult: { symbol: { value: symbol } },
@@ -148,4 +158,29 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   await modal.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
   await expect.poll(() => docsBeforeReference(modal)).toBe(2);
   await expect(modal.getByRole('option', { name: 'Deploy a Worker', exact: true })).toBeVisible();
+
+  const modalPreference = modal.getByRole('checkbox', { name: 'Include SDK references' });
+  await expect(modalPreference).toBeChecked();
+  await modalPreference.uncheck();
+  await expect(modalReference).toHaveCount(0);
+  await expect(typescript).toHaveCount(0);
+  await modal.getByRole('searchbox').press('Escape');
+
+  const pagePreference = page.getByRole('checkbox', { name: 'Include SDK references' });
+  await expect(pagePreference).not.toBeChecked();
+  await page.reload();
+  await expect(pagePreference).not.toBeChecked();
+  await page.getByRole('searchbox').fill('docs-only-query');
+  await expect.poll(() => docsQueries).toContain('docs-only-query');
+  await expect(docsResult).toBeVisible();
+  expect(sdkQueries).not.toContain('docs-only-query');
+
+  await pagePreference.check();
+  await typescriptFilter.uncheck();
+  await page.getByRole('searchbox').fill('Client#start_workflow');
+  const rubyReference = page.getByRole('region', { name: 'Ruby SDK reference' });
+  await expect(rubyReference.getByRole('link', { name: 'Temporalio::Client#start_workflow' })).toBeVisible();
+  await expect.poll(() => rubyReference.evaluate((reference) =>
+    Boolean(reference.compareDocumentPosition(document.querySelector('.search-page-result')) & Node.DOCUMENT_POSITION_FOLLOWING)
+  )).toBe(true);
 });
