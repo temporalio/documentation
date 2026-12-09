@@ -67,6 +67,39 @@ At a high level, you will want to track these 3 categories of metrics:
   Use `workflow_success`, `workflow_failed`, `workflow_timeout`, `workflow_terminate` and `workflow_cancel` counters for each type of Workflow Execution completion.
   These include the `namespace` tag.
 
+### What drives database load {/* #database-load */}
+
+Most persistence store load comes from the History Service, and it follows the number of state changes your Workflows
+make, not the number of Workflow Executions you start or keep open.
+Each time a Workflow Execution moves forward, such as when a Workflow Task completes, an Activity completes, a Timer
+fires, or a Signal arrives, the History Service writes the new Events, the updated Workflow state, and any Tasks it
+creates in one database transaction.
+A Workflow Execution that waits on a long Timer adds no writes until the Timer fires.
+
+A short load test can miss these other sources of load:
+
+- When no Worker is polling a Task Queue, the Matching Service writes each new Task to the database and reads it back
+  when a Worker is free.
+  When a Worker is already waiting, the Matching Service hands it the Task without storing it, so enough polling
+  Workers reduce database load.
+- When a closed Workflow Execution's [Retention Period](/temporal-service/temporal-server#retention-period) ends, the
+  Temporal Service deletes its Event History and state.
+  Many Workflow Executions that close together produce a burst of deletes one Retention Period later.
+  On PostgreSQL and MySQL, those deletes also add write-ahead log volume.
+- Many Timers or Schedules that fire at the same moment cause a spike of writes.
+  Add [jitter](/schedule#other-spec-features) to Schedules that don't need to start at an exact time.
+- Each [Shard](/temporal-service/temporal-server#history-shard) renews its ownership and records its queue progress
+  whether or not any Workflow is running, so a Temporal Service with more Shards makes more database calls when idle.
+- When a Workflow Execution's state isn't in the History Service cache, the History Service reloads it from the
+  database with several reads.
+
+To see which operations load the database, graph `persistence_requests` by its `operation` tag, for example
+`sum by (operation) (rate(persistence_requests[1m]))`.
+To keep the Temporal Service from overloading the database, set the
+[persistence QPS limits](/references/dynamic-configuration#qps-limits-for-persistence-store) to what the database can
+sustain.
+No formula converts a workload into database size or IOPS, so size the database by load testing your own Workflows.
+
 ## Availability
 
 A high level of availability and reliability (99.99%) is a requirement for mission critical deployments. Temporal recommends testing for this availability level while load testing. We also recommend validating this level of reliability while doing server upgrades, to ensure no loss of service availability.
