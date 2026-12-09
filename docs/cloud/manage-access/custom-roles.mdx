@@ -282,20 +282,8 @@ Then pass the file with `@`:
 temporal cloud custom-role create --spec @role.json
 ```
 
-To create a Project-level role, add `--project-id`, or set `project_id` in the spec. If you set both, they must match.
-
-```bash
-temporal cloud custom-role create --spec @role.json --project-id proj-123
-```
-
-To list a Project's roles, pass `--project-id`. Without it, `list` returns Account-level roles only.
-
-```bash
-temporal cloud custom-role list --project-id proj-123
-```
-
-`temporal cloud custom-role apply` creates or updates a role by name. When the spec sets `project_id`, it matches the
-name against roles in that Project. Otherwise, it matches against Account-level roles.
+The Cloud CLI creates and lists Account-level Custom Roles only. To create or list Project-level roles, use the Cloud
+UI, the Cloud Ops API, or Terraform.
 
   </TabItem>
 </Tabs>
@@ -360,22 +348,23 @@ resource "temporalcloud_user" "dev" {
   </TabItem>
   <TabItem value="cloud-cli" label="Cloud CLI">
 
-Use `set-custom-roles` with `--project-id` to set a principal's Project-level Custom Roles. Repeat `--custom-role` for
-each role. The command replaces the principal's Project-level Custom Roles in that Project and keeps their predefined
-Project role. If the principal has no access to the Project yet, they get only the Custom Roles. To remove all of
-their Project-level Custom Roles in that Project, pass no `--custom-role` flags.
+Use `set-custom-roles` to set a principal's Account-level Custom Roles. Repeat `--custom-role` for each role. The
+command replaces the principal's Account-level Custom Roles.
 
 ```bash
 temporal cloud user set-custom-roles \
   --user-email alice@example.com \
-  --project-id proj-123 \
   --custom-role role-abc
 ```
 
-Without `--project-id`, `set-custom-roles` sets the principal's Account-level Custom Roles instead, and rejects a
-Project-level role ID.
+The Cloud CLI can't assign Project-level Custom Roles. Use the Cloud UI, the Cloud Ops API, or Terraform.
 
-`set-project-access` changes the principal's predefined Project role and keeps their Project-level Custom Roles.
+:::warning `set-project-access` removes Project-level Custom Roles
+
+Don't use `set-project-access` on a principal who holds Project-level Custom Roles. It sends only the predefined
+Project role, so it removes every Project-level Custom Role the principal holds in that Project.
+
+:::
 
 The same commands are on `temporal cloud user-group` and `temporal cloud service-account`.
 
@@ -426,10 +415,10 @@ To update a role, pass its ID and the new spec:
 temporal cloud custom-role update --role-id my-role-id --spec @role.json
 ```
 
-If the spec leaves out `project_id`, the CLI keeps the role's existing Project. To set the resource version yourself,
-pass `--resource-version`. Otherwise, the CLI fetches and uses the latest version.
+The Cloud CLI updates Account-level Custom Roles only. To set the resource version yourself, pass
+`--resource-version`. Otherwise, the CLI fetches and uses the latest version.
 
-To delete a role:
+To delete a role at either level:
 
 ```bash
 temporal cloud custom-role delete --role-id my-role-id
