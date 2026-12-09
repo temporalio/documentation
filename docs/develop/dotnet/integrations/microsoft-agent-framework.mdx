@@ -22,7 +22,7 @@ The agent's function-invocation loop, in-Workflow tools, context providers and a
 crash or a Worker restart, Temporal replays the Workflow from Event History and the agent resumes after the last
 completed Activity instead of starting over.
 
-<ReleaseNoteHeader type="prerelease" />
+<ReleaseNoteHeader type="publicPreview" />
 
 Code snippets in this guide are taken from the
 [Agent Framework plugin samples](https://github.com/temporalio/samples-dotnet/tree/main/src/MicrosoftAgentFramework).
@@ -1319,7 +1319,7 @@ shows the tracer provider and exporter setup.
   members marked experimental (`MAAI001`), the `InvokingContext` and `InvokedContext` constructors of
   `ChatHistoryProvider` and `AIContextProvider`, so constructing the plugin checks that they are present and fails with
   `MicrosoftAgentFrameworkConfigurationError` naming the tested version, 1.26.0, if a release changed them. The plugin
-  is Pre-release: the package and its interfaces may change before General Availability.
+  is in [Public Preview](/evaluate/product-release-stages#public-preview) and may change before General Availability.
 - **Out of scope.** The Agent Framework Workflows pillar (`Microsoft.Agents.AI.Workflows`: `WorkflowBuilder`, executors,
   checkpoints and the orchestrations built on them) is not routed through the plugin. Compose agents with Temporal
   Workflow code instead: a sub-agent's `RunAsync` wrapped in an `AIFunction`, Signals, Timers and Child Workflows.
