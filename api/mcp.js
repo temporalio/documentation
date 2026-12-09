@@ -3,8 +3,8 @@ const { ERRORS, agentFromUserAgent, handleMessage } = require('./_mcp-lib');
 const { saveReport } = require('./_feedback-core');
 const { createRecord, finishRecord, searchDocs } = require('./_retrieve-core');
 
-// A no-auth MCP server over the same search as /api/retrieve, for agents that
-// can't complete the OAuth flow of the Kapa-hosted Temporal Docs MCP server.
+// The no-auth Temporal Docs MCP Server, over the same search as /api/retrieve.
+// The Kapa-hosted server at temporal.mcp.kapa.ai needs an OAuth sign-in.
 // Stateless Streamable HTTP: every POST is one JSON-RPC message (or a batch)
 // answered with application/json, with no sessions and no SSE stream. Served at
 // /api/mcp; /mcp redirects here (vercel.json). See readme/AGENT-RETRIEVE.md.
@@ -67,7 +67,7 @@ module.exports = async (request, response) => {
       error: {
         code: ERRORS.invalidRequest,
         message:
-          'Use POST with a JSON-RPC message. This is the Temporal Docs MCP server that needs no sign-in: add https://docs.temporal.io/api/mcp to an MCP client. For the server with sign-in, see https://docs.temporal.io/with-ai.',
+          'Use POST with a JSON-RPC message. This is the Temporal Docs MCP Server, which needs no sign-in: add https://docs.temporal.io/api/mcp to an MCP client. For setup instructions, see https://docs.temporal.io/with-ai#temporal-docs-mcp-server.',
       },
     });
     return;
