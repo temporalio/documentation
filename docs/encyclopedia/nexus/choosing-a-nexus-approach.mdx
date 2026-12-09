@@ -46,7 +46,7 @@ This is particularly useful across teams and isolated Namespaces.
 ## Choose how to call the Nexus Service
 
 - **Call from a Workflow** when the caller needs durable business logic, coordination, or state. An existing Workflow can also call a single [Nexus Operation](/nexus/operations).
-- **Use a Standalone Nexus Operation** when code outside a Workflow needs to invoke the service. The called Operation can still run a complex Workflow; a Standalone Nexus Operation removes only the need for a *caller* Workflow. That is, when the Nexus Operation is the only work you need to do, and there is no other processing required.
+- **Use a Standalone Nexus Operation** when code outside a Workflow needs to invoke the service. The called Operation can still run a complex Workflow; a Standalone Nexus Operation removes only the need for a *caller* Workflow. That is, when the Nexus Operation is the only work you need to do, or when one more step after it is enough and you run that step with a [completion callback](/nexus/standalone-operation-callbacks) (experimental).
 - An HTTP endpoint or webhook receiver can use a Standalone Nexus Operation through an adapter that makes the SDK Client call. A Standalone Nexus Operation does not itself provide a public HTTP endpoint.
 
 ## Choose how to implement the Nexus Operation
