@@ -54,8 +54,6 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
     ruby: ['Temporalio::Client#start_workflow'],
     typescript: [relatedSymbol, matchingSymbol],
   };
-  const sdkQueries: string[] = [];
-  const docsQueries: string[] = [];
 
   await page.route(/\/1\/indexes\/(?:\*|%2A)\/queries/, async (route) => {
     await route.fulfill({
@@ -66,13 +64,12 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
           const filters = JSON.stringify(facetFilters ?? searchParams.get('facetFilters'));
           const isReference = indexName === ALGOLIA_SDK_REFERENCE_INDEX_NAME;
           const language = Object.keys(symbols).find((id) => filters.includes('sdk_language:' + id));
-          (isReference ? sdkQueries : docsQueries).push(query);
           const hits = isReference
             ? (symbols[language] ?? []).map((symbol) => ({
                   objectID: symbol,
                   symbol,
                   _highlightResult: { symbol: { value: symbol } },
-                  url: `https://typescript.temporal.io/api/#${symbol}`,
+                  url: `https://${language}.temporal.io/api/#${symbol}`,
                 }))
             : [docsTitle, 'Configure a Worker', 'Deploy a Worker'].map((title, index) => ({
                 objectID: `worker-doc-${index}`,
@@ -97,6 +94,7 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
     });
   });
 
+  await page.addInitScript(() => localStorage.setItem('temporal-docs-include-sdk-references', 'false'));
   await page.goto('/search?q=worker.create');
   const typescript = page.getByRole('region', { name: 'TypeScript SDK reference' });
   const python = page.getByRole('region', { name: 'Python SDK reference' });
@@ -105,6 +103,8 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   const related = typescript.getByRole('link', { name: relatedSymbol, exact: true });
 
   await expect(exact).toBeVisible();
+  await expect(typescript.getByText('typescript.temporal.io', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Include SDK references' })).toHaveCount(0);
   await expect(exact).toHaveAccessibleDescription('External site');
   await expect(exact.locator('.sdk-reference-external-icon svg')).toBeVisible();
   await expect(python).toBeVisible();
@@ -121,6 +121,8 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   const modalReference = modal.getByRole('region', { name: 'TypeScript SDK reference' });
   const modalMatch = modalReference.getByRole('option', { name: matchingSymbol, exact: true });
   await expect(modalMatch).toHaveAccessibleDescription('External site');
+  await expect(modalReference.getByText('typescript.temporal.io', { exact: true })).toBeVisible();
+  await expect(modal.getByRole('checkbox', { name: 'Include SDK references' })).toHaveCount(0);
   await expect(modalMatch.locator('.sdk-reference-external-icon svg')).toBeVisible();
   await expect(modalReference.getByRole('link', { name: 'See more TypeScript results' }))
     .not.toHaveAttribute('aria-description', 'External site');
@@ -159,24 +161,9 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   await expect.poll(() => docsBeforeReference(modal)).toBe(2);
   await expect(modal.getByRole('option', { name: 'Deploy a Worker', exact: true })).toBeVisible();
 
-  const modalPreference = modal.getByRole('checkbox', { name: 'Include SDK references' });
-  await expect(modalPreference).toBeChecked();
-  await modalPreference.uncheck();
-  await expect(modalReference).toHaveCount(0);
-  await expect(typescript).toHaveCount(0);
+  await modal.getByRole('checkbox', { name: 'TypeScript', exact: true }).uncheck();
   await modal.getByRole('searchbox').press('Escape');
 
-  const pagePreference = page.getByRole('checkbox', { name: 'Include SDK references' });
-  await expect(pagePreference).not.toBeChecked();
-  await page.reload();
-  await expect(pagePreference).not.toBeChecked();
-  await page.getByRole('searchbox').fill('docs-only-query');
-  await expect.poll(() => docsQueries).toContain('docs-only-query');
-  await expect(docsResult).toBeVisible();
-  expect(sdkQueries).not.toContain('docs-only-query');
-
-  await pagePreference.check();
-  await typescriptFilter.uncheck();
   await page.getByRole('searchbox').fill('Client#start_workflow');
   const rubyReference = page.getByRole('region', { name: 'Ruby SDK reference' });
   await expect(rubyReference.getByRole('link', { name: 'Temporalio::Client#start_workflow' })).toBeVisible();

@@ -17,7 +17,6 @@ import {
   SdkReferenceResults,
   useReferenceSearch,
 } from '../theme/SearchBar/SdkReferenceResults';
-import { SdkReferencePreference } from '../theme/SearchBar/SdkReferencePreference';
 import { getLanguageLabel, getSectionLabel } from '../theme/SearchBar/sectionLabel';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../constants/algolia';
 import '../theme/SearchBar/styles.css';
@@ -329,7 +328,6 @@ function LanguageFilter({
           </label>
         ))}
       </div>
-      <SdkReferencePreference />
       {selectedLanguages.length > 0 && (
         <div className="search-page-language-filter-note">Showing {selectedLabels} and language-agnostic content</div>
       )}

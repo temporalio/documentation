@@ -932,29 +932,29 @@
 }
 
 /* SDK API reference results */
-.sdk-reference-preference {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  margin-top: 12px;
-  color: var(--ifm-font-color-secondary);
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.sdk-reference-preference input {
-  margin: 0;
-  accent-color: var(--ifm-color-primary);
-}
-
 .sdk-reference-modal {
   padding-bottom: 12px;
 }
 
-.sdk-reference-modal .custom-search-section-header {
-  margin: 0;
+.sdk-reference-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
   text-transform: none;
+}
+
+.sdk-reference-heading h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.sdk-reference-host {
+  color: var(--ifm-font-color-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 /* Align the result icon with the title when a synopsis wraps. */
@@ -1010,7 +1010,7 @@
   margin-bottom: 16px;
 }
 
-.sdk-reference-panel h2 {
+.sdk-reference-panel .sdk-reference-heading {
   margin-bottom: 8px;
   font-size: 18px;
 }

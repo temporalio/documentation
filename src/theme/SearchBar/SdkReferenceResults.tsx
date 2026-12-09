@@ -10,12 +10,13 @@ import {
 import { ALGOLIA_SDK_REFERENCE_INDEX_NAME } from '../../constants/algolia';
 import { Hit } from './Hit';
 import { ExternalSiteIcon } from './Icons';
-import { SDK_LANGUAGES } from './SDKLanguageFilter';
-import { useIncludeSdkReferences } from './SdkReferencePreference';
+import { SDKS } from '../../constants/sdks';
 import { trackSearchClick } from './trackSearchEvent';
 
 const indexedSdkIds = ['dotnet', 'php', 'python', 'ruby', 'typescript'];
-const SDK_REFERENCE_LANGUAGES = SDK_LANGUAGES.filter(({ id }) => indexedSdkIds.includes(id));
+const SDK_REFERENCE_LANGUAGES = SDKS.filter(({ id }) => indexedSdkIds.includes(id)).map(
+  ({ id, label, apiReferenceHref }) => ({ id, label, hostname: new URL(apiReferenceHref).hostname })
+);
 const referenceAttributes = ['symbol', 'content', 'url'];
 
 export const DOCS_BEFORE_FILTERED_REFERENCES = 2;
@@ -28,6 +29,7 @@ type ReferenceHit = {
 type ReferenceGroup = {
   id: string;
   label: string;
+  hostname: string;
   promoted: boolean;
   count: number;
 };
@@ -55,12 +57,11 @@ function isExactSymbol(query: string, symbol?: string): boolean {
 }
 
 export function useReferenceSearch(query: string, selectedLanguages: string[]) {
-  const includeReferences = useIncludeSdkReferences();
   const [referenceUnavailable, setReferenceUnavailable] = useState(false);
   const { results, scopedResults, status } = useInstantSearch({ catchError: true });
   const firstPageMatches = useRef(new Map<string, { query: string; promoted: boolean }>());
 
-  const languages = !includeReferences || referenceUnavailable || !query.trim()
+  const languages = referenceUnavailable || !query.trim()
     ? []
     : SDK_REFERENCE_LANGUAGES.filter(({ id }) => !selectedLanguages.length || selectedLanguages.includes(id));
 
@@ -135,6 +136,23 @@ export function SdkReferenceResults({ group, query, modal }: ReferenceResultsPro
   );
 }
 
+function ReferenceHeading({
+  group,
+  titleId,
+  modal = false,
+}: {
+  group: ReferenceGroup;
+  titleId: string;
+  modal?: boolean;
+}) {
+  return (
+    <div className={modal ? 'custom-search-section-header sdk-reference-heading' : 'sdk-reference-heading'}>
+      <h2 id={titleId}>{group.label} SDK reference</h2>
+      <span className="sdk-reference-host">{group.hostname}</span>
+    </div>
+  );
+}
+
 function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits<ReferenceHit>(infiniteHitsOptions);
   const [expandedQuery, setExpandedQuery] = useState<string>();
@@ -162,9 +180,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   if (modal) {
     return (
       <section className="custom-search-section sdk-reference-modal" aria-labelledby={titleId}>
-        <h2 id={titleId} className="custom-search-section-header">
-          {group.label} SDK reference
-        </h2>
+        <ReferenceHeading group={group} titleId={titleId} modal />
         <div className="custom-search-section-hits">
           {visibleHits.map((hit) => (
             <Hit
@@ -202,7 +218,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
       id={id}
       aria-labelledby={titleId}
     >
-      <h2 id={titleId}>{group.label} SDK reference</h2>
+      <ReferenceHeading group={group} titleId={titleId} />
       {visibleHits.map((hit) => (
         <a
           key={hit.objectID}
