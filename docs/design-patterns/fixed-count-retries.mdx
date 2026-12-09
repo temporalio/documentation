@@ -74,13 +74,17 @@ The count includes the initial attempt, so `maximum_attempts=3` means one attemp
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-fixed-count-retries-capped-->
+[python-sandbox/design-patterns/fixed-count-retries/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/fixed-count-retries/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, RetryState
+
 import activities
+
 
 @workflow.defn
 class PaymentWorkflow:
@@ -103,53 +107,58 @@ class PaymentWorkflow:
                 )
             raise
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-fixed-count-retries-capped-->
+[go-sandbox/design-patterns/fixed-count-retries/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/fixed-count-retries/workflow.go)
 ```go
-// workflow.go
 package payments
 
 import (
-    "errors"
-    "time"
+	"errors"
+	"time"
 
-    enumspb "go.temporal.io/api/enums/v1"
-    "go.temporal.io/sdk/temporal"
-    "go.temporal.io/sdk/workflow"
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 )
 
 func PaymentWorkflow(ctx workflow.Context, orderID string) (string, error) {
-    ao := workflow.ActivityOptions{
-        StartToCloseTimeout: 10 * time.Second,
-        RetryPolicy: &temporal.RetryPolicy{
-            MaximumAttempts: 3,
-        },
-    }
-    ctx = workflow.WithActivityOptions(ctx, ao)
+	ao := workflow.ActivityOptions{
+		StartToCloseTimeout: 10 * time.Second,
+		RetryPolicy: &temporal.RetryPolicy{
+			MaximumAttempts: 3,
+		},
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-    var result string
-    err := workflow.ExecuteActivity(ctx, ChargePaymentAPI, orderID).Get(ctx, &result)
-    if err != nil {
-        var actErr *temporal.ActivityError
-        if errors.As(err, &actErr) && actErr.RetryState() == enumspb.RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED {
-            // All retries exhausted — handle the failure here.
-            // Options: alert on-call, trigger a compensation activity, or escalate to a human.
-            workflow.GetLogger(ctx).Error("Payment failed: all 3 attempts exhausted",
-                "orderID", orderID)
-        }
-        return "", err
-    }
-    return result, nil
+	var result string
+	err := workflow.ExecuteActivity(ctx, ChargePaymentAPI, orderID).Get(ctx, &result)
+	if err != nil {
+		var actErr *temporal.ActivityError
+		if errors.As(err, &actErr) && actErr.RetryState() == enumspb.RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED {
+			// All retries exhausted — handle the failure here.
+			// Options: alert on-call, trigger a compensation activity, or escalate to a human.
+			workflow.GetLogger(ctx).Error("Payment failed: all 3 attempts exhausted",
+				"orderID", orderID)
+		}
+		return "", err
+	}
+	return result, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-fixed-count-retries-capped-->
+[java-sandbox/design-patterns/fixed-count-retries/src/main/java/io/temporal/docs/designpatterns/fixedcountretries/PaymentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/fixed-count-retries/src/main/java/io/temporal/docs/designpatterns/fixedcountretries/PaymentWorkflowImpl.java)
 ```java
-// PaymentWorkflowImpl.java
 import io.temporal.activity.ActivityOptions;
 import io.temporal.api.enums.v1.RetryState;
 import io.temporal.common.RetryOptions;
@@ -158,60 +167,61 @@ import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
 public class PaymentWorkflowImpl implements PaymentWorkflow {
-    private final PaymentActivities activities = Workflow.newActivityStub(
-        PaymentActivities.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(10))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setMaximumAttempts(3)
-                .build())
-            .build()
-    );
+  private final PaymentActivities activities =
+      Workflow.newActivityStub(
+          PaymentActivities.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(10))
+              .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(3).build())
+              .build());
 
-    @Override
-    public String run(String orderId) {
-        try {
-            return activities.chargePaymentApi(orderId);
-        } catch (ActivityFailure e) {
-            if (e.getRetryState() == RetryState.RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED) {
-                // All retries exhausted — handle the failure here.
-                // Options: alert on-call, trigger a compensation activity, or escalate to a human.
-                Workflow.getLogger(getClass()).error(
-                    "Payment failed: all 3 attempts exhausted: " + orderId, e);
-            }
-            throw e;
-        }
+  @Override
+  public String run(String orderId) {
+    try {
+      return activities.chargePaymentApi(orderId);
+    } catch (ActivityFailure e) {
+      if (e.getRetryState() == RetryState.RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED) {
+        // All retries exhausted — handle the failure here.
+        // Options: alert on-call, trigger a compensation activity, or escalate to a human.
+        Workflow.getLogger(getClass())
+            .error("Payment failed: all 3 attempts exhausted: " + orderId, e);
+      }
+      throw e;
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-fixed-count-retries-capped-->
+[typescript-sandbox/src/design-patterns/fixed-count-retries/payment-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/fixed-count-retries/payment-workflow.ts)
+```ts
 import { RetryState } from '@temporalio/common';
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const { chargePaymentApi } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '10s',
-    retry: { maximumAttempts: 3 },
+  startToCloseTimeout: '10s',
+  retry: { maximumAttempts: 3 },
 });
 
 export async function paymentWorkflow(orderId: string): Promise<string> {
-    try {
-        return await chargePaymentApi(orderId);
-    } catch (err) {
-        if (err instanceof wf.ActivityFailure && err.retryState === RetryState.MAXIMUM_ATTEMPTS_REACHED) {
-            // All retries exhausted — handle the failure here.
-            // Options: alert on-call, trigger a compensation activity, or escalate to a human.
-            wf.log.error('Payment failed: all 3 attempts exhausted', { orderId });
-        }
-        throw err;
+  try {
+    return await chargePaymentApi(orderId);
+  } catch (err) {
+    if (err instanceof wf.ActivityFailure && err.retryState === RetryState.MAXIMUM_ATTEMPTS_REACHED) {
+      // All retries exhausted — handle the failure here.
+      // Options: alert on-call, trigger a compensation activity, or escalate to a human.
+      wf.log.error('Payment failed: all 3 attempts exhausted', { orderId });
     }
+    throw err;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -225,8 +235,9 @@ This is appropriate when the operation is not idempotent and a second attempt wo
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-fixed-count-retries-disabled {"enable_code_dedenting": true}-->
+[python-sandbox/design-patterns/fixed-count-retries/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/fixed-count-retries/workflows.py)
+```py
 result = await workflow.execute_activity(
     activities.send_welcome_email,
     user_id,
@@ -234,43 +245,48 @@ result = await workflow.execute_activity(
     retry_policy=RetryPolicy(maximum_attempts=1),
 )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-fixed-count-retries-disabled {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/fixed-count-retries/welcome_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/fixed-count-retries/welcome_workflow.go)
 ```go
-// workflow.go
 ao := workflow.ActivityOptions{
-    StartToCloseTimeout: 10 * time.Second,
-    RetryPolicy: &temporal.RetryPolicy{
-        MaximumAttempts: 1,
-    },
+	StartToCloseTimeout: 10 * time.Second,
+	RetryPolicy: &temporal.RetryPolicy{
+		MaximumAttempts: 1,
+	},
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-fixed-count-retries-disabled {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/fixed-count-retries/src/main/java/io/temporal/docs/designpatterns/fixedcountretries/WelcomeWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/fixed-count-retries/src/main/java/io/temporal/docs/designpatterns/fixedcountretries/WelcomeWorkflowImpl.java)
 ```java
-// Workflow.java
 ActivityOptions.newBuilder()
     .setStartToCloseTimeout(Duration.ofSeconds(10))
-    .setRetryOptions(RetryOptions.newBuilder()
-        .setMaximumAttempts(1)
-        .build())
+    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(1).build())
     .build()
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-fixed-count-retries-disabled-->
+[typescript-sandbox/src/design-patterns/fixed-count-retries/welcome-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/fixed-count-retries/welcome-workflow.ts)
+```ts
 const { sendWelcomeEmail } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '10s',
-    retry: { maximumAttempts: 1 },
+  startToCloseTimeout: '10s',
+  retry: { maximumAttempts: 1 },
 });
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

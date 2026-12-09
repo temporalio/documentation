@@ -65,24 +65,37 @@ Each SDK uses its own API to atomically start the Workflow (if needed) and deliv
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# client.py
+<!--SNIPSTART python-pattern-signal-with-start-client-->
+[python-sandbox/design-patterns/signal-with-start/client.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/signal-with-start/client.py)
+```py
 from temporalio.client import Client
-from workflows import ShoppingCartWorkflow, AddItemSignal
 
-async def add_item(client: Client, cart_id: str, item_id: str, product_id: str, quantity: int) -> None:
+from workflows import AddItemSignal, ShoppingCartWorkflow
+
+
+async def add_item(
+    client: Client, cart_id: str, item_id: str, product_id: str, quantity: int
+) -> None:
     # Atomically start workflow (if needed) and deliver signal
     await client.start_workflow(
         ShoppingCartWorkflow.run,
         id=f"cart-{cart_id}",
         task_queue="carts",
         start_signal="add_item",
-        start_signal_args=[AddItemSignal(item_id=item_id, product_id=product_id, quantity=quantity)],
+        start_signal_args=[
+            AddItemSignal(item_id=item_id, product_id=product_id, quantity=quantity)
+        ],
     )
+```
+<!--SNIPEND-->
 
-# workflows.py
+<!--SNIPSTART python-pattern-signal-with-start-workflow-->
+[python-sandbox/design-patterns/signal-with-start/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/signal-with-start/workflows.py)
+```py
 from dataclasses import dataclass
+
 from temporalio import workflow
+
 
 @dataclass
 class AddItemSignal:
@@ -90,10 +103,12 @@ class AddItemSignal:
     product_id: str
     quantity: int
 
+
 @dataclass
 class CartItem:
     product_id: str
     quantity: int
+
 
 @workflow.defn
 class ShoppingCartWorkflow:
@@ -111,16 +126,28 @@ class ShoppingCartWorkflow:
             return  # Idempotency: ignore duplicate signals
         self.processed_items.add(sig.item_id)
         self.items.append(CartItem(product_id=sig.product_id, quantity=sig.quantity))
+
+    # Queries return the cart's contents, because Signals don't return values
+    @workflow.query
+    def get_items(self) -> list[CartItem]:
+        return self.items
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-signal-with-start-client-->
+[go-sandbox/design-patterns/signal-with-start/client.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/signal-with-start/client.go)
 ```go
-// client.go
-func AddItem(ctx context.Context, cartID, itemID, productID string, quantity int) error {
+import (
+	"context"
+
+	"go.temporal.io/sdk/client"
+)
+
+func AddItem(ctx context.Context, c client.Client, cartID, itemID, productID string, quantity int) error {
 	opts := client.StartWorkflowOptions{
-		ID:        "cart-" + cartID,
 		TaskQueue: "carts",
 	}
 
@@ -130,10 +157,36 @@ func AddItem(ctx context.Context, cartID, itemID, productID string, quantity int
 	return err
 }
 
-// workflow.go
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART go-pattern-signal-with-start-workflow-->
+[go-sandbox/design-patterns/signal-with-start/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/signal-with-start/workflow.go)
+```go
+import "go.temporal.io/sdk/workflow"
+
+type AddItemSignal struct {
+	ItemID    string
+	ProductID string
+	Quantity  int
+}
+
+type CartItem struct {
+	ProductID string
+	Quantity  int
+}
+
 func ShoppingCartWorkflow(ctx workflow.Context) error {
 	processedItems := make(map[string]bool)
 	var items []CartItem
+
+	// Queries return the cart's contents, because Signals don't return values
+	err := workflow.SetQueryHandler(ctx, "items", func() ([]CartItem, error) {
+		return items, nil
+	})
+	if err != nil {
+		return err
+	}
 
 	addItemCh := workflow.GetSignalChannel(ctx, "addItem")
 	workflow.Go(ctx, func(ctx workflow.Context) {
@@ -148,17 +201,25 @@ func ShoppingCartWorkflow(ctx workflow.Context) error {
 		}
 	})
 
-	workflow.Await(ctx, func() bool { return false }) // Run forever (entity workflow)
-	return nil
+	return workflow.Await(ctx, func() bool { return false }) // Run forever (entity workflow)
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-signal-with-start-client-->
+[java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartManager.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartManager.java)
 ```java
-// ShoppingCartManager.java
 public class ShoppingCartManager {
+  private final WorkflowClient workflowClient;
+
+  public ShoppingCartManager(WorkflowClient workflowClient) {
+    this.workflowClient = workflowClient;
+  }
+
   public void addItem(String cartId, String itemId, String productId, int quantity) {
     WorkflowOptions options = WorkflowOptions.newBuilder()
         .setWorkflowId("cart-" + cartId)
@@ -175,8 +236,12 @@ public class ShoppingCartManager {
     workflowClient.signalWithStart(request);
   }
 }
+```
+<!--SNIPEND-->
 
-// ShoppingCartWorkflow.java
+<!--SNIPSTART java-pattern-signal-with-start-workflow-interface-->
+[java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartWorkflow.java)
+```java
 @WorkflowInterface
 public interface ShoppingCartWorkflow {
   @WorkflowMethod
@@ -184,8 +249,17 @@ public interface ShoppingCartWorkflow {
 
   @SignalMethod
   void addItem(String itemId, String productId, int quantity);
-}
 
+  // Queries return the cart's contents, because Signals don't return values
+  @QueryMethod
+  List<CartItem> getItems();
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-signal-with-start-workflow-->
+[java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/signal-with-start/src/main/java/io/temporal/docs/designpatterns/signalwithstart/ShoppingCartWorkflowImpl.java)
+```java
 public class ShoppingCartWorkflowImpl implements ShoppingCartWorkflow {
   private Set<String> processedItems = new HashSet<>();
   private List<CartItem> items = new ArrayList<>();
@@ -202,34 +276,55 @@ public class ShoppingCartWorkflowImpl implements ShoppingCartWorkflow {
     }
     items.add(new CartItem(productId, quantity));
   }
+
+  @Override
+  public List<CartItem> getItems() {
+    return items;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// client.ts
-export async function addItem(
-  cartId: string,
-  itemId: string,
-  productId: string,
-  quantity: number
-) {
+<!--SNIPSTART typescript-pattern-signal-with-start-client-->
+[typescript-sandbox/src/design-patterns/signal-with-start/client.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/signal-with-start/client.ts)
+```ts
+import { Client } from '@temporalio/client';
+import { addItemSignal, shoppingCartWorkflow } from './workflows';
+
+export async function addItem(client: Client, cartId: string, itemId: string, productId: string, quantity: number) {
   // Atomically start workflow (if needed) and deliver signal
-  const handle = await client.workflow.signalWithStart(shoppingCartWorkflow, {
+  await client.workflow.signalWithStart(shoppingCartWorkflow, {
     workflowId: `cart-${cartId}`,
     taskQueue: 'carts',
-    signal: 'addItem',
+    signal: addItemSignal,
     signalArgs: [itemId, productId, quantity],
   });
 }
+```
+<!--SNIPEND-->
 
-// workflow.ts
+<!--SNIPSTART typescript-pattern-signal-with-start-workflow-->
+[typescript-sandbox/src/design-patterns/signal-with-start/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/signal-with-start/workflows.ts)
+```ts
+import { condition, defineQuery, defineSignal, setHandler } from '@temporalio/workflow';
+
+export interface CartItem {
+  productId: string;
+  quantity: number;
+}
+
+export const addItemSignal = defineSignal<[string, string, number]>('addItem');
+// Queries return the cart's contents, because Signals don't return values
+export const itemsQuery = defineQuery<CartItem[]>('items');
+
 export async function shoppingCartWorkflow(): Promise<void> {
   const processedItems = new Set<string>();
   const items: CartItem[] = [];
 
+  setHandler(itemsQuery, () => items);
   setHandler(addItemSignal, (itemId: string, productId: string, quantity: number) => {
     if (processedItems.has(itemId)) {
       return; // Idempotency: ignore duplicate signals
@@ -240,9 +335,8 @@ export async function shoppingCartWorkflow(): Promise<void> {
 
   await condition(() => false); // Run forever (entity workflow)
 }
-
-export const addItemSignal = defineSignal<[string, string, number]>('addItem');
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
