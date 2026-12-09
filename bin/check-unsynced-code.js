@@ -361,8 +361,8 @@ function renderMarkdown(report, { examplesPr, examplesPrStatus } = {}) {
   const word = blocks.length === 1 ? 'block' : 'blocks';
   out.push(
     `The pages this pull request changes have ${blocks.length} SDK code ${word} outside Snipsync markers. ` +
-      `Code in a page isn't compiled or tested. Code in [\`${EXAMPLES_REPO}\`](https://github.com/${EXAMPLES_REPO}) ` +
-      'is compiled on every pull request there and synced into the page with Snipsync.',
+      `Code in a page isn't compiled or tested. Please move this snippet to a fully working example in [\`${EXAMPLES_REPO}\`](https://github.com/${EXAMPLES_REPO}) ` +
+      'where it will be compiled on every pull request there and synced into the page with Snipsync.',
     ''
   );
 
@@ -375,7 +375,7 @@ function renderMarkdown(report, { examplesPr, examplesPrStatus } = {}) {
     out.push(
       '#### Already in a snippet',
       '',
-      'Replace each block with the markers for its snippet. Run `yarn snipsync` to fill them in. ' +
+      'Replace each block with the markers for its snippet.' +
         'When the block is only part of the snippet, use `selectedLines` to show that part.',
       ''
     );
