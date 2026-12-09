@@ -123,55 +123,118 @@ If there is any chance that the code provided to the Side Effect could fail, use
 
 ## What is Principal Attribution? {/* #principal-attribution */}
 
-<ReleaseNoteHeader type="prerelease">
-  Email addresses can be displayed, which may be considered Personally Identifiable information (PII data), and should be handled according to your organization’s privacy, access control, logging, and retention policies.
+<ReleaseNoteHeader type="publicPreview">
+  Email addresses can be displayed, which may be considered Personally Identifiable Information (PII), and should be handled according to your organization's privacy, access control, logging, and retention policies.
 </ReleaseNoteHeader>
 
-Principal Attribution lets you see who triggered each event in a Workflow's Event history. For example, you can determine which user or service started a Workflow, sent a Signal, or requested cancellation.
+Principal Attribution records the authenticated caller of the API request that created an Event or changed an Activity Execution.
+On a Workflow Execution, that Principal is stored on each Event the call creates, including a Workflow start, a Signal, or a cancellation request.
+When a Worker completes a Workflow Task or an Activity, the Event carries that Worker's Principal.
+A call that creates no record, such as a Query, is not attributed.
+See the recorded Events in [Event History](#event-history).
+For a [Standalone Activity](/standalone-activity), which has no Event History, see [Standalone Activities](#standalone-activities).
 
-These identity fields are set by the Temporal Service itself based on the authenticated caller, so they can't be forged by client code. To populate them, you need a custom Authorizer that sets the `Principal` field on the authorization result.
+The Temporal Service sets the Principal from the authenticated caller. Client code can't forge it.
+Don't use the `identity` field as an audit record. SDK clients and Workers set it themselves. See [Worker Identity](/workers#worker-identity).
+Temporal Cloud sets the Principal for you. On self-hosted Temporal, the Authorizer sets it.
 
-This is especially valuable for:
-
-- compliance and audit use cases
-- incident investigation and root cause analysis
-- access governance and internal accountability
-
-Principal Attribution records who made the API call that created each event. API calls that create no events, such as Queries, aren't recorded.
-It's an audit record, not an authorization check on work that runs later.
-When an Authorizer is configured, the Temporal Service authorizes each API call with the credentials of the caller that made it, so when a Worker runs an Activity, the Temporal Service doesn't re-check the permissions of the user who started the Workflow.
+The Temporal Service authorizes each API call with the credentials of the caller that made it.
+When a Worker runs an Activity, the Temporal Service doesn't re-check the permissions of the user who started the Workflow or Standalone Activity.
 If a side effect requires that user to still be authorized, check their current permissions in your application, for example in the Activity.
-To make the user's identity available to the Activity, use [Context Propagation](/encyclopedia/context-propagation).
+To pass that user's identity into the Activity, use [Context Propagation](/encyclopedia/context-propagation).
 
-### Temporal Cloud
+### Principal values {/* #principal-values */}
 
-When enabled, Temporal Cloud populates the `Principal` value (with `Principal Type` and `Principal Name` fields).
+A Principal has a Type and a Name.
+The Name is stored as it was at write time. It doesn't change if the user or service account is later renamed, and Names aren't guaranteed to be unique. Several mTLS certificates can share one Common Name.
 
-Possible values are as follows:
+### Standalone Activities {/* #standalone-activities */}
+
+A Standalone Activity has no Event History, so Principal Attribution is stored as three fields on the Activity Execution.
+Each field contains the Principal's `type` and `name_at_write_time`.
+
+| Field | Meaning |
+| ----- | ------- |
+| `started_by_principal` | Caller of `StartActivityExecution`. Written once. |
+| `last_worker_principal` | Worker that most recently polled for the Activity Task, started it eagerly, or completed, failed, or acknowledged cancellation. A later Worker response replaces it. A Worker response with no Principal clears it and still updates `last_worker_identity`. |
+| `closed_by_principal` | Principal on the request that first closes the Activity Execution. Written once. |
+
+`closed_by_principal` is set only by the request that closes the Activity Execution:
+
+- When a Worker completes the Activity, fails it with a non-retryable Failure or after retries are exhausted, or acknowledges a cancellation, that Worker's Principal is recorded.
+- The caller of `TerminateActivityExecution` is recorded.
+- When no attempt is in progress, the caller of `RequestCancelActivityExecution` is recorded.
+- When a Worker already has the attempt, the cancel request leaves the Activity open. The Worker that acknowledges the cancellation is recorded. The user who requested cancellation is not.
+
+A retryable Failure leaves the Activity open and updates `last_worker_principal` only.
+A timeout closes the Activity with no caller, so `closed_by_principal` is not set.
+A Heartbeat, a timeout, Terminate, Pause, Unpause, Reset, or Update Options leaves `last_worker_principal` unchanged.
+Pause, Unpause, Reset, and Update Options aren't stored on any Principal field.
+
+Open the Standalone Activity in the Web UI, or call `DescribeActivityExecution`, to view the Principals.
+
+The Web UI **Principals** section shows Started by, Last Worker (with the Worker's identity), and Closed by.
+The section appears only when at least one Principal has a name and the UI server is Temporal UI 2.58.0 or later.
+
+`DescribeActivityExecution` returns the fields on `ActivityExecutionInfo` as `started_by_principal`, `last_worker_principal`, and `closed_by_principal`.
+List APIs don't return them.
+Anyone who can read Event History or describe the Activity Execution can see the Principals, including email addresses.
+
+### Temporal Cloud {/* #temporal-cloud */}
+
+When Principal Attribution is enabled, Temporal Cloud sets the Principal Type and Principal Name:
 
 | Type | Name |
 | ---- | ---- |
 | `users` | user email address |
 | `service-accounts` | service account name |
-| `mtls` | Common Name (CN) or Subject Domain Name (DN) if CN is not present |
+| `mtls` | Common Name (CN), or the Subject Distinguished Name (DN) when the CN is not present |
 | `temporal` | Temporal internal services |
 
-Anyone who has permission to read Event history in the Namespace (ReadOnly access and above) can see the Principal (and the metadata such as email address).
+On Temporal Cloud, Workflow attribution is off by default and Standalone Activity attribution is on by default.
+To change either setting for a Namespace, contact [Temporal Cloud support](/evaluate/cloud/support#support-ticket).
+The flags and their effects are in the [self-hosted table](#self-hosted).
 
-To enable Principal Attribution for a Namespace, contact [Temporal Cloud support](/evaluate/cloud/support#support-ticket).
+Recording a Principal increases the size of each attributed Event and adds data to Standalone Activity Execution state.
 
-### Self-hosted Temporal
+After you turn a setting off, `started_by_principal` and `closed_by_principal` stay.
+The next Worker poll, completion, Failure, or cancellation acknowledgement clears `last_worker_principal`.
 
-In self-hosted Temporal, you can control Principal Attribution with a dynamic config flag scoped to the Namespace. 
-When enabled, the Principal returned by the `Authorizer` is stamped on Event history events.
-To enable, set `frontend.enablePrincipalPropagation` to `true` for the appropriate Namespace.
+### Self-hosted Temporal {/* #self-hosted */}
 
-When using the default `Authorizer` with the default JWT `ClaimMapper`, the following values are populated:
+Self-hosted Temporal uses Namespace-scoped dynamic config flags:
+
+| Dynamic config | Effect | Default |
+| -------------- | ------ | ------- |
+| `frontend.enablePrincipalHeader` | Required for Workflow and Standalone Activity attribution. Setting it to `false` stops new Principals for both. | `true` |
+| `frontend.enablePrincipalPropagation` | Writes the Principal onto Workflow Event History. It has no effect on Standalone Activities. | `false` |
+| `frontend.enableStandaloneActivityPrincipalPropagation` | Writes the Principal onto Standalone Activity Execution state. It has no effect on Workflow Event History. | `true` |
+
+To enable Workflow attribution for one Namespace:
+
+```yaml
+frontend.enablePrincipalPropagation:
+  - value: true
+    constraints:
+      namespace: "my-namespace"
+```
+
+To disable Standalone Activity attribution for one Namespace without changing Workflow attribution:
+
+```yaml
+frontend.enableStandaloneActivityPrincipalPropagation:
+  - value: false
+    constraints:
+      namespace: "my-namespace"
+```
+
+With the default Authorizer and the default JWT ClaimMapper, the Principal is:
 
 | Type | Name |
 | ---- | ---- |
-| `jwt ` | value of the JWT `sub` claim |
+| `jwt` | value of the JWT `sub` claim |
 | `temporal` | `internal` (for internal frontend requests) |
 
-A custom `Authorizer` must set the Principal field on `authorization.Result` for the request to be attributed.
-Custom `ClaimMapper` implementations control the `AuthType` and `Subject` values that the default `Authorizer` then copies into the `Principal`.
+A custom Authorizer must set the `Principal` field on `authorization.Result`.
+A custom ClaimMapper controls the `AuthType` and `Subject` values that the default Authorizer copies into the Principal.
+If a request has no Principal, nothing is recorded for that request.
