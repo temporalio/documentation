@@ -69,7 +69,7 @@ This pattern works well when you have many tenants with different service tiers 
 Use this pattern when tenants need compute isolation or dedicated Worker capacity, which Fairness doesn't provide. Each tenant gets dedicated Task Queue(s), with [Workers](/workers) polling multiple tenant Task Queues in a single process.
 
 **Pros:**
-- Strong compute isolation between tenants
+- Separate Task Queues and backlogs per tenant, with compute isolation when you give a tenant its own Worker pool
 - Efficient resource utilization
 - Flexible worker scaling
 - Easy to add new tenants
