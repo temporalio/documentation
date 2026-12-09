@@ -41,8 +41,8 @@ Install the package, then run one agent inside a Workflow.
 - Set up your local development environment by following
   [Set up your local development environment](/develop/dotnet/set-up-your-local-dotnet). Leave the Temporal development
   server running if you want to test your code locally.
-- Use .NET 8 or later. The package targets `net8.0`, so it runs on .NET 8, 9 and 10; the samples build with the .NET 10
-  SDK. It needs `Temporalio` 1.20.0 or later and `Microsoft.Agents.AI` from 1.26.0 up to, and not including, 2.0.0.
+- Use .NET 10 or later. The package targets `net10.0`, so it runs on .NET 10 and 11. It needs `Temporalio` 1.20.0 or
+  later and `Microsoft.Agents.AI` from 1.26.0 up to, and not including, 2.0.0.
 - Export `OPENAI_API_KEY` in the Worker's environment. The samples use OpenAI's `gpt-4o-mini`; the Workflow never sees
   the key.
 
@@ -1314,7 +1314,7 @@ shows the tracer provider and exporter setup.
 - **Agent identity is stable across replay.** `AIAgent` generates a random identifier on construction and
   `TemporalAgent` never reads it: `Id` is `TemporalAgentOptions.Id`, then `Name`, then `temporal-agent`, so
   `AgentResponse.AgentId` is the same on every replay.
-- **Versions and release stage.** The package targets `net8.0`, so it runs on .NET 8, 9 and 10, and needs `Temporalio`
+- **Versions and release stage.** The package targets `net10.0`, so it runs on .NET 10 and 11, and needs `Temporalio`
   1.20.0 or later and `Microsoft.Agents.AI` from 1.26.0 up to, and not including, 2.0.0. It calls Agent Framework
   members marked experimental (`MAAI001`), the `InvokingContext` and `InvokedContext` constructors of
   `ChatHistoryProvider` and `AIContextProvider`, so constructing the plugin checks that they are present and fails with
