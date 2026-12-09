@@ -3,7 +3,7 @@ import { useSearchBox, useStats } from 'react-instantsearch';
 import { GroupedHits } from './GroupedHits';
 import AskAIButton from './AskAIButton';
 import { trackNoResults } from './trackSearchEvent';
-import { SdkReferenceResults, useReferenceSearch } from './SdkReferenceResults';
+import { DOCS_BEFORE_FILTERED_REFERENCES, SdkReferenceResults, useReferenceSearch } from './SdkReferenceResults';
 
 interface SearchResultsProps {
   onClose: () => void;
@@ -44,15 +44,17 @@ export function SearchResults({ onClose, selectedHitId, selectedLanguages, onRes
       <SdkReferenceResults key={group.id} group={group} query={query} modal={{ selectedHitId, onClose }} />
     ),
   }));
-  const sections = [
-    ...referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section),
-    query && <GroupedHits key="docs" selectedHitId={selectedHitId} onNavigate={onClose} />,
-    ...referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section),
-  ];
-
   return (
     <div className="custom-search-results" role="listbox" aria-label="Search results">
-      {sections}
+      {query && (
+        <GroupedHits
+          selectedHitId={selectedHitId}
+          onNavigate={onClose}
+          leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
+          promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
+          relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
+        />
+      )}
       {query && references.settled && totalHits === 0 && (
         <div className="custom-search-no-results">
           No results found for "{query}"

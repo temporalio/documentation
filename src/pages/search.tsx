@@ -12,6 +12,7 @@ import {
   SDK_LANGUAGE_STORAGE_KEY,
 } from '../theme/SearchBar/SDKLanguageFilter';
 import {
+  DOCS_BEFORE_FILTERED_REFERENCES,
   referenceSectionId,
   SdkReferenceResults,
   useReferenceSearch,
@@ -135,24 +136,27 @@ function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string
     promoted: group.promoted,
     section: <SdkReferenceResults key={group.id} group={group} query={query} />,
   }));
-  const sections = [
-    ...referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section),
-    <SearchResultsList key="docs" query={query} settled={references.settled} hasReferences={hasReferences} />,
-    ...referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section),
-  ];
+  const showReferenceSidebar = relatedGroups.length > 0 && !references.prioritizeRelated;
 
   return (
     <>
-      {relatedGroups.map(({ id, label }) => (
+      {showReferenceSidebar && relatedGroups.map(({ id, label }) => (
         <a className="sdk-reference-jump-link" key={id} href={`#${referenceSectionId(id)}`}>
           Jump to {label}
         </a>
       ))}
       <div
-        className={relatedGroups.length ? 'search-page-columns' : undefined}
+        className={showReferenceSidebar ? 'search-page-columns' : undefined}
         style={{ '--sdk-reference-panel-count': relatedGroups.length } as React.CSSProperties}
       >
-        {sections}
+        <SearchResultsList
+          query={query}
+          settled={references.settled}
+          hasReferences={hasReferences}
+          leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
+          promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
+          relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
+        />
       </div>
     </>
   );
@@ -162,10 +166,16 @@ function SearchResultsList({
   query,
   settled,
   hasReferences,
+  leadCount,
+  promotedReferences,
+  relatedReferences,
 }: {
   query: string;
   settled: boolean;
   hasReferences: boolean;
+  leadCount?: number;
+  promotedReferences: React.ReactNode[];
+  relatedReferences: React.ReactNode[];
 }) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits();
   const { nbHits } = useStats();
@@ -189,31 +199,43 @@ function SearchResultsList({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isLastPage, showMore]);
+  }, [isLastPage, showMore, items.length, leadCount]);
 
-  if (items.length === 0) {
-    if (!settled) return null;
-    return (
-      <div className="search-page-no-results">
-        No {hasReferences ? 'documentation ' : ''}results found for "{query}"
-      </div>
-    );
-  }
-
-  return (
-    <div className="search-page-docs">
-      <div className="search-page-stats">{nbHits.toLocaleString()} documents found</div>
-      <div className="search-page-results">
-        {items.map((hit: any) => (
-          <SearchResultItem key={hit.objectID} hit={hit} sendEvent={sendEvent} />
-        ))}
-      </div>
-      {/* Sentinel element for infinite scroll */}
-      <div ref={sentinelRef} className="search-page-sentinel">
-        {!isLastPage && <div className="search-page-loading">Loading more results...</div>}
-      </div>
+  const lead = leadCount === undefined ? items : items.slice(0, leadCount);
+  const remaining = items.slice(lead.length);
+  const renderHits = (hits: typeof items) => (
+    <div className="search-page-results">
+      {hits.map((hit) => <SearchResultItem key={hit.objectID} hit={hit} sendEvent={sendEvent} />)}
     </div>
   );
+  const sentinel = (
+    <div ref={sentinelRef} className="search-page-sentinel">
+      {!isLastPage && <div className="search-page-loading">Loading more results...</div>}
+    </div>
+  );
+  const docs = items.length ? (
+    <div key="docs" className="search-page-docs">
+      <div className="search-page-stats">{nbHits.toLocaleString()} documents found</div>
+      {renderHits(lead)}
+      {remaining.length === 0 && sentinel}
+    </div>
+  ) : settled && (
+    <div key="docs" className="search-page-no-results">
+      No {hasReferences ? 'documentation ' : ''}results found for "{query}"
+    </div>
+  );
+
+  return [
+    ...promotedReferences,
+    docs,
+    ...relatedReferences,
+    remaining.length > 0 && (
+      <div key="remaining-docs" className="search-page-docs">
+        {renderHits(remaining)}
+        {sentinel}
+      </div>
+    ),
+  ];
 }
 
 function SearchInput() {

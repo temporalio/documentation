@@ -43,7 +43,7 @@ test('docs search still returns hits when the SDK reference index is unavailable
   await expect(page.getByRole('region', { name: /^(Python|TypeScript) SDK reference$/ })).toHaveCount(0);
 });
 
-test('qualified SDK matches lead the results under their language heading', async ({ page }) => {
+test('exact symbols and SDK filters prioritize reference results', async ({ page }) => {
   const docsTitle = 'Run a Worker';
   const matchingSymbol = 'worker.Worker.create';
   const relatedSymbol = 'worker.NativeConnection.create';
@@ -64,13 +64,13 @@ test('qualified SDK matches lead the results under their language heading', asyn
                   _highlightResult: { symbol: { value: symbol } },
                   url: `https://typescript.temporal.io/api/#${symbol}`,
                 }))
-            : [{
-                objectID: 'run-a-worker',
+            : [docsTitle, 'Configure a Worker', 'Deploy a Worker'].map((title, index) => ({
+                objectID: `worker-doc-${index}`,
                 type: 'lvl1',
-                hierarchy: { lvl1: docsTitle },
-                _highlightResult: { hierarchy: { lvl1: { value: docsTitle } } },
-                url: 'https://docs.temporal.io/develop/typescript/workers/run-worker-process',
-              }];
+                hierarchy: { lvl1: title },
+                _highlightResult: { hierarchy: { lvl1: { value: title } } },
+                url: `https://docs.temporal.io/develop/typescript/workers/${index}`,
+              }));
           return {
             index: indexName,
             query,
@@ -122,4 +122,30 @@ test('qualified SDK matches lead the results under their language heading', asyn
   await expect.poll(() => docsResult.evaluate((link) =>
     Boolean(link.compareDocumentPosition(document.getElementById('typescript-reference')) & Node.DOCUMENT_POSITION_FOLLOWING)
   )).toBe(true);
+
+  const docsBeforeReference = (scope: typeof page | typeof modal) => scope
+    .getByRole('region', { name: 'TypeScript SDK reference' })
+    .evaluate((reference) => {
+      const container = reference.closest('[role="dialog"]') ?? document;
+      return [...container.querySelectorAll('.search-page-result, [data-search-hit-id]')].filter(
+        (hit) => !hit.closest('.sdk-reference-modal, .sdk-reference-panel') &&
+          Boolean(hit.compareDocumentPosition(reference) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ).length;
+    });
+
+  const typescriptFilter = page.getByRole('checkbox', { name: 'TypeScript', exact: true });
+  await expect.poll(() => docsBeforeReference(page)).toBe(3);
+  await typescriptFilter.check();
+  await expect.poll(() => docsBeforeReference(page)).toBe(2);
+  await expect(python).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Deploy a Worker', exact: true })).toBeVisible();
+  await typescriptFilter.uncheck();
+  await expect.poll(() => docsBeforeReference(page)).toBe(3);
+
+  await page.keyboard.press('Control+k');
+  await modal.getByRole('searchbox').fill('worker');
+  await expect.poll(() => docsBeforeReference(modal)).toBe(3);
+  await modal.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
+  await expect.poll(() => docsBeforeReference(modal)).toBe(2);
+  await expect(modal.getByRole('option', { name: 'Deploy a Worker', exact: true })).toBeVisible();
 });

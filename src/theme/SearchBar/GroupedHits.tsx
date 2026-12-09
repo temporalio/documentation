@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { useHits } from 'react-instantsearch';
 import { Hit } from './Hit';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
@@ -8,8 +8,14 @@ interface GroupedHitsProps {
   onNavigate: () => void;
 }
 
-export function GroupedHits({ selectedHitId, onNavigate }: GroupedHitsProps) {
+export function GroupedHits({
+  leadCount,
+  promotedReferences,
+  relatedReferences,
+  ...props
+}: GroupedHitsProps & { leadCount?: number; promotedReferences: ReactNode[]; relatedReferences: ReactNode[] }) {
   const { items, sendEvent } = useHits();
+  const lead = leadCount === undefined ? items : items.slice(0, leadCount);
   const titleCounts = items.reduce((counts: Map<string, number>, hit: any) => {
     const title = hit.hierarchy?.[hit.type] || hit.hierarchy?.lvl1;
     if (title) {
@@ -18,6 +24,29 @@ export function GroupedHits({ selectedHitId, onNavigate }: GroupedHitsProps) {
     return counts;
   }, new Map<string, number>());
 
+  return [
+    ...promotedReferences,
+    <DocHitGroups key="docs" items={lead} sendEvent={sendEvent} titleCounts={titleCounts} {...props} />,
+    ...relatedReferences,
+    lead.length < items.length && (
+      <DocHitGroups
+        key="remaining-docs"
+        items={items.slice(lead.length)}
+        sendEvent={sendEvent}
+        titleCounts={titleCounts}
+        {...props}
+      />
+    ),
+  ];
+}
+
+function DocHitGroups({
+  items,
+  sendEvent,
+  titleCounts,
+  selectedHitId,
+  onNavigate,
+}: GroupedHitsProps & Pick<ReturnType<typeof useHits>, 'items' | 'sendEvent'> & { titleCounts: Map<string, number> }) {
   // Group hits by their top-level category (hierarchy.lvl0)
   const groupedByCategory = items.reduce((acc: any, hit: any) => {
     const category = hit.hierarchy?.lvl0 || 'Other';

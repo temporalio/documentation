@@ -16,6 +16,8 @@ import { trackSearchClick } from './trackSearchEvent';
 const SDK_REFERENCE_LANGUAGES = SDK_LANGUAGES.filter(({ id }) => id === 'python' || id === 'typescript');
 const referenceAttributes = ['symbol', 'content', 'url'];
 
+export const DOCS_BEFORE_FILTERED_REFERENCES = 2;
+
 type ReferenceHit = {
   symbol: string;
   url: string;
@@ -91,6 +93,7 @@ export function useReferenceSearch(query: string, selectedLanguages: string[]) {
 
   return {
     groups,
+    prioritizeRelated: selectedLanguages.length > 0 && groups.some((group) => group.count > 0 && !group.promoted),
     count: groups.reduce((count, group) => count + group.count, 0),
     settled:
       status === 'idle' && results.query === query && languageResults.every(({ result }) => result?.query === query),
