@@ -754,7 +754,7 @@ When sending a Signal, Update, or Query to a Workflow, your Client might encount
 
 - **The Workflow does not exist**:
   You'll receive a [`WorkflowNotFoundException`](https://javadoc.io/doc/io.temporal/temporal-sdk/latest/io/temporal/client/WorkflowNotFoundException.html).
-  You get the same error when you send a Signal or an Update to a Workflow Execution that has already closed, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
+  Sending a Signal or an Update to a closed Workflow Execution raises the same error, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 
 See [Exceptions in message handlers](/handling-messages#exceptions) for a non–Java-specific discussion of this topic.
 

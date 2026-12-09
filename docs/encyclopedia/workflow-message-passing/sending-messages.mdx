@@ -81,6 +81,9 @@ The sending Workflow gets a Signal failure with the cause `EXTERNAL_WORKFLOW_EXE
 Handle the error where you send the Signal instead of checking the Workflow Execution's status first, because the Workflow Execution can close between the check and the Signal.
 If the Signal should start a new Workflow Execution when none is running, use [Signal-With-Start](#signal-with-start).
 
+An Update sent to a closed Workflow Execution gets the same `NOT_FOUND` error.
+For an Update that arrives while the Workflow Execution is closing, see [Finishing handlers before the Workflow completes](/handling-messages#finishing-message-handlers).
+
 ### Sending Updates {/* #sending-updates */}
 
 :::note
