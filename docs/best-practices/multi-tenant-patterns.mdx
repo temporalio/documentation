@@ -286,8 +286,7 @@ While testing, also pay attention to your [metrics capacity and cardinality](/cl
 Your multi-tenant architecture also determines how much isolation you get from Namespaces and access controls:
 
 - **Shared Namespace with Fairness or per-tenant Task Queues**: Best for scale and operational simplicity, but tenant isolation is
-  mostly enforced by your application and worker routing logic rather than by Temporal credentials, because Temporal
-  Cloud permissions apply to a whole Namespace.
+  mostly enforced by your application and worker routing logic rather than by Temporal credentials.
 - **Separate Namespaces for domains or services**: Useful when teams need separate credentials, dashboards, APS
   envelopes, or on-call boundaries.
 - **Namespace per tenant**: Strongest isolation, but highest provisioning and credential-management overhead.

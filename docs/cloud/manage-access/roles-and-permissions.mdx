@@ -93,8 +93,7 @@ You can grant Namespace Admin, Write, or Read-Only permissions to principals wit
 Finance Admin, or Read-Only. Account Owners and Global Admins already have Namespace Admin permissions on all Namespaces
 in the account and do not need to be manually assigned Namespace-level permissions.
 
-A Namespace-level permission applies to the whole Namespace. The smallest resource a permission or a
-[Custom Role](/cloud/manage-access/custom-roles) can name is a Namespace, so you can't limit a credential to one Task
+The smallest resource a permission or a [Custom Role](/cloud/manage-access/custom-roles) can name is a Namespace, so you can't limit a credential to one Task
 Queue or one Workflow Type. For example, a Service Account with Write permission can poll every Task Queue in the
 Namespace and Signal any Workflow Execution in it. To give two groups of Workers credentials that can't reach each
 other's Task Queues, run them in separate Namespaces.
