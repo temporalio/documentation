@@ -12,7 +12,16 @@ The site records clicks in two ways:
   can't identify the action: a keyboard shortcut, an icon-only button, or a control whose result matters more than the
   click itself.
 
-Both kinds of tracking only run after the reader grants analytics consent in the consent banner.
+Both kinds of tracking only run when the reader has analytics consent. Amplitude itself loads through Google Tag
+Manager (container `GTM-TSXFPF2`), which `static/scripts/googletag.js` starts with the reader's consent state on every
+page load.
+
+Check consent with `hasDocsAnalyticsConsent()` from `src/utils/analyticsConsent.js` (`trackEvent()` already does), not
+by reading the `consent` cookie alone. In US states with an opt-out privacy law, the consent banner grants analytics by
+default but records that only in localStorage. The banner sends the `consent_granted` event that loads Amplitude only
+the first time, so `googletag.js` reads the same localStorage record to load Amplitude on return visits.
+`googletag.js` can't import the helper, so it repeats the rule. Tests in `src/utils/analyticsConsent.test.js` check
+that the two agree.
 
 ## Navbar
 
@@ -22,7 +31,7 @@ Both kinds of tracking only run after the reader grants analytics consent in the
 | Logo | `[Amplitude] Element Clicked` | `Element Attributes.nav-item`: `Logo` |
 | Search | `Docs Search Opened` | `method`: `button` or `shortcut`. `shortcut`: `mod+k` or `/` |
 | Theme toggle | `Docs Theme Changed` | `from`, `to`: `light`, `dark`, or `system` |
-| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar` or `search`. `widget_loaded` (navbar only): `false` when the Kapa script didn't load. `query` (search only): the search text |
+| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar` or `search`. `widget_loaded` (navbar only): `false` when the Kapa script didn't load. The widget loads on the first Ask AI click, so this event is sent once the load finishes or fails. `query` (search only): the search text |
 
 `nav-item` stays in English when a reader's browser translates the page, so group by it rather than by
 `[Amplitude] Element Text`. The attributes are set in `src/components/TemporalNavbarLink.js` and `src/theme/Logo/index.js`.

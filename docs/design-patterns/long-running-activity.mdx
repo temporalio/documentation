@@ -70,9 +70,13 @@ On retry, it retrieves the last processed line number and skips ahead:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-long-running-activity-progress-->
+[python-sandbox/design-patterns/long-running-activity/progress_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/long-running-activity/progress_activities.py)
+```py
 from temporalio import activity
+
+from work import process_line
+
 
 @activity.defn
 async def process_large_file(file_path: str) -> None:
@@ -84,17 +88,27 @@ async def process_large_file(file_path: str) -> None:
             if i < start_line:
                 continue
 
-            process_line(line)
+            await process_line(line)
 
             if (i + 1) % 100 == 0:
                 activity.heartbeat(i + 1)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-long-running-activity-progress-->
+[go-sandbox/design-patterns/long-running-activity/progress/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/long-running-activity/progress/activities.go)
 ```go
-// activities.go
+import (
+	"bufio"
+	"context"
+	"os"
+
+	"go.temporal.io/sdk/activity"
+)
+
 func ProcessLargeFile(ctx context.Context, filePath string) error {
 	startLine := 0
 	if activity.HasHeartbeatDetails(ctx) {
@@ -126,18 +140,26 @@ func ProcessLargeFile(ctx context.Context, filePath string) error {
 	}
 	return scanner.Err()
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-long-running-activity-interface-->
+[java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/FileProcessingActivity.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/FileProcessingActivity.java)
 ```java
-// FileProcessingActivityImpl.java
 @ActivityInterface
 public interface FileProcessingActivity {
   void processLargeFile(String filePath);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-long-running-activity-progress-->
+[java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/progress/FileProcessingActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/progress/FileProcessingActivityImpl.java)
+```java
 public class FileProcessingActivityImpl implements FileProcessingActivity {
   @Override
   public void processLargeFile(String filePath) {
@@ -160,19 +182,26 @@ public class FileProcessingActivityImpl implements FileProcessingActivity {
           context.heartbeat(currentLine);
         }
       }
+    } catch (IOException e) {
+      throw Activity.wrap(e);
     }
   }
+
+  protected void processLine(String line) {}
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-long-running-activity-progress-->
+[typescript-sandbox/src/design-patterns/long-running-activity/progress-tracking.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/long-running-activity/progress-tracking.ts)
+```ts
 import { heartbeat, activityInfo } from '@temporalio/activity';
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
+import { processLine } from './work';
 
 export async function processLargeFile(filePath: string): Promise<void> {
   const startLine = activityInfo().heartbeatDetails ?? 0;
@@ -197,6 +226,7 @@ export async function processLargeFile(filePath: string): Promise<void> {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -213,10 +243,15 @@ The Activity checks for cancellation on each heartbeat and cleans up resources b
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-long-running-activity-cancellation-->
+[python-sandbox/design-patterns/long-running-activity/cancellation_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/long-running-activity/cancellation_activities.py)
+```py
 import asyncio
+
 from temporalio import activity
+
+from work import cleanup_resources, process_line
+
 
 @activity.defn
 async def process_large_file(file_path: str) -> None:
@@ -230,22 +265,33 @@ async def process_large_file(file_path: str) -> None:
                     continue
 
                 activity.heartbeat(i)
-                process_line(line)
+                # Cancellation is raised at an await, so the loop must await between heartbeats
+                await process_line(line)
                 current_line = i + 1
     except asyncio.CancelledError:
         cleanup_resources()
         raise
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-long-running-activity-cancellation-->
+[go-sandbox/design-patterns/long-running-activity/cancellation/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/long-running-activity/cancellation/activities.go)
 ```go
-// activities.go
+import (
+	"bufio"
+	"context"
+	"os"
+
+	"go.temporal.io/sdk/activity"
+)
+
 func ProcessLargeFile(ctx context.Context, filePath string) error {
-	currentLine := 0
+	startLine := 0
 	if activity.HasHeartbeatDetails(ctx) {
-		if err := activity.GetHeartbeatDetails(ctx, &currentLine); err != nil {
+		if err := activity.GetHeartbeatDetails(ctx, &startLine); err != nil {
 			return err
 		}
 	}
@@ -257,9 +303,10 @@ func ProcessLargeFile(ctx context.Context, filePath string) error {
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
+	currentLine := 0
 	for scanner.Scan() {
-		if currentLine > 0 {
-			currentLine--
+		if currentLine < startLine {
+			currentLine++
 			continue
 		}
 
@@ -278,13 +325,16 @@ func ProcessLargeFile(ctx context.Context, filePath string) error {
 	}
 	return scanner.Err()
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-long-running-activity-cancellation-->
+[java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/cancellation/FileProcessingActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/cancellation/FileProcessingActivityImpl.java)
 ```java
-// FileProcessingActivityImpl.java
 public class FileProcessingActivityImpl implements FileProcessingActivity {
   @Override
   public void processLargeFile(String filePath) {
@@ -306,20 +356,29 @@ public class FileProcessingActivityImpl implements FileProcessingActivity {
     } catch (ActivityCompletionException e) {
       cleanupResources();
       throw e;
+    } catch (IOException e) {
+      throw Activity.wrap(e);
     }
   }
+
+  protected void processLine(String line) {}
+
+  protected void cleanupResources() {}
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
-import { heartbeat, activityInfo, sleep } from '@temporalio/activity';
+<!--SNIPSTART typescript-pattern-long-running-activity-cancellation-->
+[typescript-sandbox/src/design-patterns/long-running-activity/cancellation.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/long-running-activity/cancellation.ts)
+```ts
+import { heartbeat, activityInfo, Context } from '@temporalio/activity';
 import { CancelledFailure } from '@temporalio/common';
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
+import { cleanupResources, processLine } from './work';
 
 export async function processLargeFile(filePath: string): Promise<void> {
   const startLine = activityInfo().heartbeatDetails ?? 0;
@@ -337,6 +396,8 @@ export async function processLargeFile(filePath: string): Promise<void> {
       }
 
       heartbeat(currentLine);
+      // heartbeat() doesn't throw. Check for cancellation, which arrives with a heartbeat response.
+      Context.current().cancellationSignal.throwIfAborted();
       processLine(line);
       currentLine++;
     }
@@ -348,14 +409,15 @@ export async function processLargeFile(filePath: string): Promise<void> {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 Cancellation is delivered to the Activity when it heartbeats.
 In Java, the next `heartbeat()` call throws an `ActivityCompletionException` (an `ActivityCanceledException` for cancellation).
-In TypeScript, cancellation is delivered as a `CancelledFailure` via `sleep()` or `Context.current().cancelled`.
-In Python, cancellation is delivered as an `asyncio.CancelledError`.
+In TypeScript, `heartbeat()` doesn't throw, so the Activity calls `Context.current().cancellationSignal.throwIfAborted()` after each heartbeat, which throws a `CancelledFailure`. Awaiting `sleep()` or `Context.current().cancelled` also throws it.
+In Python, cancellation is raised as an `asyncio.CancelledError` at the Activity's next `await`, so the loop awaits `process_line()` on each line.
 In Go, the context is cancelled and `ctx.Done()` becomes readable.
 The catch/error handling block performs cleanup before re-throwing the error.
 
@@ -366,10 +428,15 @@ The following implementation tracks multiple progress fields -- processed count,
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-long-running-activity-batch-->
+[python-sandbox/design-patterns/long-running-activity/batch_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/long-running-activity/batch_activities.py)
+```py
 from dataclasses import dataclass
+
 from temporalio import activity
+
+from work import process_item
+
 
 @dataclass
 class ProgressState:
@@ -377,10 +444,12 @@ class ProgressState:
     failed_count: int = 0
     last_processed_id: str = ""
 
+
 @activity.defn
 async def process_batch(item_ids: list[str]) -> dict:
     details = activity.info().heartbeat_details
-    progress = details[0] if details else ProgressState()
+    # Heartbeat details are decoded without type hints, so the saved state is a dict
+    progress = ProgressState(**details[0]) if details else ProgressState()
 
     start_index = (
         item_ids.index(progress.last_processed_id) + 1
@@ -405,12 +474,20 @@ async def process_batch(item_ids: list[str]) -> dict:
         "failed_count": progress.failed_count,
     }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-long-running-activity-batch-->
+[go-sandbox/design-patterns/long-running-activity/batch/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/long-running-activity/batch/activities.go)
 ```go
-// activities.go
+import (
+	"context"
+
+	"go.temporal.io/sdk/activity"
+)
+
 type ProgressState struct {
 	ProcessedCount  int    `json:"processedCount"`
 	FailedCount     int    `json:"failedCount"`
@@ -458,13 +535,16 @@ func ProcessBatch(ctx context.Context, itemIDs []string) (BatchResult, error) {
 		FailedCount:    progress.FailedCount,
 	}, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-long-running-activity-batch-->
+[java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/BatchProcessingActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/long-running-activity/src/main/java/io/temporal/docs/designpatterns/longrunningactivity/BatchProcessingActivityImpl.java)
 ```java
-// BatchProcessingActivityImpl.java
 public class BatchProcessingActivityImpl implements BatchProcessingActivity {
 
   static class ProgressState {
@@ -497,20 +577,30 @@ public class BatchProcessingActivityImpl implements BatchProcessingActivity {
 
     return new BatchResult(progress.processedCount, progress.failedCount);
   }
+
+  protected void processItem(String itemId) {}
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-long-running-activity-batch-->
+[typescript-sandbox/src/design-patterns/long-running-activity/batch.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/long-running-activity/batch.ts)
+```ts
 import { heartbeat, activityInfo } from '@temporalio/activity';
+import { processItem } from './work';
 
 interface ProgressState {
   processedCount: number;
   failedCount: number;
   lastProcessedId: string;
+}
+
+export interface BatchResult {
+  processedCount: number;
+  failedCount: number;
 }
 
 export async function processBatch(itemIds: string[]): Promise<BatchResult> {
@@ -520,9 +610,7 @@ export async function processBatch(itemIds: string[]): Promise<BatchResult> {
     lastProcessedId: '',
   };
 
-  const startIndex = saved.lastProcessedId
-    ? itemIds.indexOf(saved.lastProcessedId) + 1
-    : 0;
+  const startIndex = saved.lastProcessedId ? itemIds.indexOf(saved.lastProcessedId) + 1 : 0;
 
   const progress = { ...saved };
 
@@ -543,6 +631,7 @@ export async function processBatch(itemIds: string[]): Promise<BatchResult> {
   return { processedCount: progress.processedCount, failedCount: progress.failedCount };
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

@@ -10,7 +10,7 @@ tags:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-:::info[TLDR]
+:::info[Summary]
 **Process one page at a time** and call Continue-as-New with the next offset after each page so the Workflow's event history never grows without bound. With this method you can process infinite pages. Use this when your record set is arbitrarily large, you need a durable checkpoint after every page, and sequential page-by-page throughput is acceptable.
 :::
 
@@ -66,20 +66,18 @@ The following examples show how each SDK implements the Batch Iterator pattern.
 <Tabs groupId="language" queryString>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import { continueAsNew, log, proxyActivities } from "@temporalio/workflow";
-import type * as activities from "./activities";
-import { PAGE_SIZE } from "./shared";
+<!--SNIPSTART typescript-pattern-batch-iterator-workflow-->
+[typescript-sandbox/src/design-patterns/batch-iterator/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/batch-iterator/workflows.ts)
+```ts
+import { continueAsNew, log, proxyActivities } from '@temporalio/workflow';
+import type * as activities from './activities';
+import { PAGE_SIZE } from './shared';
 
 const { fetchPage, processRecord } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "10 seconds",
+  startToCloseTimeout: '10 seconds',
 });
 
-export async function batchIteratorWorkflow(
-  offset: number = 0,
-  totalProcessed: number = 0
-): Promise<number> {
+export async function batchIteratorWorkflow(offset: number = 0, totalProcessed: number = 0): Promise<number> {
   const page = await fetchPage(offset, PAGE_SIZE);
 
   for (const record of page) {
@@ -96,17 +94,21 @@ export async function batchIteratorWorkflow(
   return totalProcessed;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
-from temporalio.workflow import continue_as_new
+<!--SNIPSTART python-pattern-batch-iterator-workflow-->
+[python-sandbox/design-patterns/batch-iterator/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/batch-iterator/workflows.py)
+```py
 from datetime import timedelta
-from activities import fetch_page, process_record
-from shared import PAGE_SIZE
+
+from temporalio import workflow
+
+with workflow.unsafe.imports_passed_through():
+    from activities import fetch_page, process_record
+    from shared import PAGE_SIZE
 
 
 @workflow.defn
@@ -132,18 +134,18 @@ class BatchIteratorWorkflow:
         )
 
         if len(page) == PAGE_SIZE:
-            continue_as_new(args=[offset + PAGE_SIZE, total_processed])
+            workflow.continue_as_new(args=[offset + PAGE_SIZE, total_processed])
 
         return total_processed
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-batch-iterator-workflow-->
+[go-sandbox/design-patterns/batch-iterator/workflows.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/batch-iterator/workflows.go)
 ```go
-// workflows.go
-package main
-
 import (
 	"time"
 
@@ -179,62 +181,77 @@ func BatchIteratorWorkflow(ctx workflow.Context, offset int, totalProcessed int)
 
 	return totalProcessed, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-batch-iterator-interface-->
+[java-sandbox/design-patterns/batch-iterator/src/main/java/io/temporal/docs/designpatterns/batchiterator/BatchIteratorWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/batch-iterator/src/main/java/io/temporal/docs/designpatterns/batchiterator/BatchIteratorWorkflow.java)
 ```java
-// BatchIteratorWorkflow.java
-import io.temporal.activity.ActivityOptions;
-import io.temporal.workflow.*;
-import java.time.Duration;
-import java.util.List;
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
 
 @WorkflowInterface
 public interface BatchIteratorWorkflow {
-    @WorkflowMethod
-    int run(int offset, int totalProcessed);
-}
-
-// BatchIteratorWorkflowImpl.java
-public class BatchIteratorWorkflowImpl implements BatchIteratorWorkflow {
-    private final Activities activities = Workflow.newActivityStub(
-        Activities.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(10))
-            .build()
-    );
-
-    @Override
-    public int run(int offset, int totalProcessed) {
-        List<Record> page = activities.fetchPage(offset, Shared.PAGE_SIZE);
-
-        for (Record record : page) {
-            activities.processRecord(record);
-            totalProcessed++;
-        }
-
-        Workflow.getLogger(BatchIteratorWorkflowImpl.class).info(
-            "Processed page at offset " + offset + " (" + page.size() + " records, total: " + totalProcessed + ")"
-        );
-
-        if (page.size() == Shared.PAGE_SIZE) {
-            BatchIteratorWorkflow next = Workflow.newContinueAsNewStub(BatchIteratorWorkflow.class);
-            next.run(offset + Shared.PAGE_SIZE, totalProcessed);
-        }
-
-        return totalProcessed;
-    }
+  @WorkflowMethod
+  int run(int offset, int totalProcessed);
 }
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-batch-iterator-workflow-->
+[java-sandbox/design-patterns/batch-iterator/src/main/java/io/temporal/docs/designpatterns/batchiterator/BatchIteratorWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/batch-iterator/src/main/java/io/temporal/docs/designpatterns/batchiterator/BatchIteratorWorkflowImpl.java)
+```java
+import io.temporal.activity.ActivityOptions;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
+import java.util.List;
+
+public class BatchIteratorWorkflowImpl implements BatchIteratorWorkflow {
+  private final Activities activities =
+      Workflow.newActivityStub(
+          Activities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(10)).build());
+
+  @Override
+  public int run(int offset, int totalProcessed) {
+    List<Record> page = activities.fetchPage(offset, Shared.PAGE_SIZE);
+
+    for (Record record : page) {
+      activities.processRecord(record);
+      totalProcessed++;
+    }
+
+    Workflow.getLogger(BatchIteratorWorkflowImpl.class)
+        .info(
+            "Processed page at offset "
+                + offset
+                + " ("
+                + page.size()
+                + " records, total: "
+                + totalProcessed
+                + ")");
+
+    if (page.size() == Shared.PAGE_SIZE) {
+      BatchIteratorWorkflow next = Workflow.newContinueAsNewStub(BatchIteratorWorkflow.class);
+      next.run(offset + Shared.PAGE_SIZE, totalProcessed);
+    }
+
+    return totalProcessed;
+  }
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 ## Best practices
 
-- **Choose a page size that keeps history under 2,000 events.** Each page produces roughly `3 × pageSize` history events (`ActivityTaskScheduled` + `ActivityTaskStarted` + `ActivityTaskCompleted`). A page size of 500–800 records is a safe target.
+- **Choose a page size that keeps history under 2,000 events.** Each record processed in sequence adds six history events: `ActivityTaskScheduled`, `ActivityTaskStarted`, and `ActivityTaskCompleted`, plus the Workflow Task scheduled, started, and completed events that schedule the next Activity. A page size of 300 records or fewer keeps each run under 2,000 events.
 - **Include `totalProcessed` (or a similar counter) in the `continueAsNew` args.** This lets you observe overall progress via the Workflow input visible in the UI without querying internal state.
 - **Fetch inside an Activity, not the Workflow.** The `fetchPage` call must be an Activity — not inline Workflow code — so it can interact with external systems and be retried independently.
 - **Make `processRecord` idempotent.** Activities have at-least-once execution semantics. If a worker crashes after an Activity completes externally but before the completion is recorded in history, Temporal will retry it. Your downstream system must tolerate receiving the same record more than once.

@@ -17,8 +17,8 @@ One registered Docusaurus plugin (in `docusaurus.config.js`) owns the build inte
 **`plugins/markdown-pages`** — a `postBuild({ outDir })` hook that walks `docs/`, resolves each
 page's URL path, runs the MDX through the transformer, and writes `outDir/<url-path>.md`. Pages
 with an `llm_exclude` frontmatter field are skipped (it writes the exclusion message instead).
-Each generated `.md` opens with an agent directive blockquote under the H1 (see
-[Agent discovery](#agent-discovery)). The same pass produces three things from one transform of
+Each generated `.md` opens with a YAML frontmatter block (see [Frontmatter](#frontmatter)),
+then the H1 and an agent directive blockquote under it (see [Agent discovery](#agent-discovery)). The same pass produces three things from one transform of
 each page:
 
 | Output | What it is |
@@ -100,6 +100,7 @@ rule because `/ai-cookbook/:path*` would otherwise send it to `/ai/cookbook/basi
 | Path | Purpose |
 |------|---------|
 | `plugins/markdown-pages/index.js` | **Production integration.** `postBuild` hook: walks `docs/`, resolves URL paths, calls the transformer, writes `outDir/<path>.md`. Honors `llm_exclude`. |
+| `plugins/markdown-pages/frontmatter.js` | Builds the YAML frontmatter block and canonical URL for each `.md`. Unit-tested in `frontmatter.test.js`. |
 | `scripts/mdx-to-md.mjs` | **The transformer.** Exports `transformMdx()` + parsing helpers and `COMPONENT_REGISTRY`. Zero-dependency ES module. |
 | `scripts/component-handlers/data-tables.mjs` | Handler for `<JsonTable>` — resolves a `static/json/*.json` file into a Markdown table. |
 | `scripts/component-handlers/integrations.mjs` | Handler for `<IntegrationsGrid>` — reads `src/components/IntegrationsGrid/integrations-data.json`, filters by the `defaultSdks` prop, and emits a Markdown list. |
@@ -116,8 +117,8 @@ rule because `/ai-cookbook/:path*` would otherwise send it to `/ai/cookbook/basi
 ## How the transformer works
 
 `transformMdx(mdxContent, { sourceFile, projectRoot })` returns `{ markdown, warnings }`. It
-parses frontmatter (emitting `title` as an H1 and `description` as a blockquote), then runs a
-line-oriented state machine that:
+parses frontmatter (emitting `title` as an H1; the plugin writes the rest of the metadata into the
+`.md` frontmatter), then runs a line-oriented state machine that:
 
 1. Suspends all JSX parsing inside fenced code blocks (``` / ~~~).
 2. Strips `import` / `export` statements and `{/* MDX comments */}`.
@@ -232,6 +233,36 @@ During a real build the `markdown-pages` plugin logs a count of transform warnin
 (`[markdown-pages] Generated N clean markdown files, … M transform warnings`), which surfaces
 any unknown components in the live docs.
 
+## Frontmatter
+
+Each generated `.md` starts with a YAML frontmatter block so an agent can read the page's
+metadata without parsing the body:
+
+```yaml
+---
+title: Versioning - Python SDK
+description: One sentence from the page's description field.
+canonical: https://docs.temporal.io/develop/python/workflows/versioning
+last-updated: '2026-11-20'
+---
+```
+
+| Key | Source |
+| --- | --- |
+| `title` | Page `title` with its `section_title` appended, the same title as the HTML `<title>` and `llms.txt` |
+| `description` | Page `description` |
+| `canonical` | The HTML page the `.md` was made from; `/` for the homepage |
+| `last-updated` | The page's last significant change (see [Last updated dates](#last-updated-dates)) |
+
+A key with no value is left out. `last-updated` is hyphenated because that's the key
+agent-readiness checks such as ora.ai's `markdown-frontmatter` look for. The H1 stays in the body
+because those checks also expect a top-level heading. `llms-full.txt` has no frontmatter; each entry
+keeps its `Source:` URL and description blockquote.
+
+`plugins/markdown-pages/frontmatter.js` builds the block with `js-yaml`, which quotes values that
+need it (a `: ` in a title, a date-like string). Until 2026-12-03 the description was a blockquote
+under the H1 and the date led the agent directive blockquote.
+
 ## Agent discovery
 
 An agent should be able to find `/llms.txt` and the `.md` convention from any page, no matter
@@ -291,12 +322,54 @@ The same three channels, plus the `.md` 404 page, tell agents how to report a pr
 The `/llms.txt` copy also points from the search endpoint section to `category=docs_search`, for
 a question that gets no useful results. The 404 body is static and never repeats the requested
 path, so a crafted URL can't put its own text in front of an agent. See
-[FEEDBACK.md](./FEEDBACK.md) for the endpoint and the daily digest.
+[FEEDBACK.md](./FEEDBACK.md) for the endpoint and the digest.
 
 Show an endpoint URL as code on every channel: a fenced block, a code span, or `<code>`. Never
 leave it as bare text. Markdown renderers that autolink URLs end the link at the first `<`, so a
 bare `/api/feedback?title=<summary>&...` becomes a link to `/api/feedback?title=`, and crawlers that
 follow it get a 400 for the empty `title`.
+
+## Last updated dates
+
+Each docs page has one last-updated date, published in three places:
+
+| Channel | Where it lives |
+| --- | --- |
+| `<lastmod>` in `/sitemap.xml` | sitemap options in `docusaurus.config.js` |
+| `dateModified` in the page's `WebPage` JSON-LD | `src/theme/DocItem/StructuredData` |
+| `last-updated` in the `.md` frontmatter | `buildFrontmatter()` in the `markdown-pages` plugin |
+
+HTML pages don't show the date. All three read `future.experimental_vcs`, which
+`plugins/shared/lastModified.js` sets up for `docs/`, so they can't disagree.
+
+The date is the page's last **significant** change, not its last commit. Search engines stop
+trusting `lastmod` when it moves without a real content change, and bulk frontmatter edits
+(`keywords`, `section_title`, `sidebar_label`, `description`) would otherwise make every page look
+modified within the last few months.
+
+- Only the page body counts. Frontmatter edits never move the date.
+- Only words count: letters and digits. Punctuation, Markdown formatting, whitespace, and reflowed
+  lines count as zero.
+- A commit moves the date when the body is at least `SIGNIFICANT_WORDS` (20) words added plus
+  removed away from the version at the current date. Small edits accumulate: a typo fix doesn't
+  move it, but several small edits to the same page eventually do.
+- History follows renames, and dates are when a change landed on `main` (first-parent history).
+
+**Mechanical sweeps.** When a sweep is large enough to pass the threshold but changes no meaning,
+such as a site-wide rename or a reorganization that only moves text, add its commit SHA to
+`.lastmod-ignore-revs` with a comment. Those commits never set a date. Their text becomes the
+new baseline, so later edits aren't credited with the sweep's changes.
+
+**Git history.** The computation needs full history. Vercel clones shallow by default, so the
+project sets `VERCEL_DEEP_CLONE=true`. The build log shows
+`[lastmod] is-shallow-repository: false, N commits; dated N docs/ files in Ns`. In a shallow
+clone (for example, GitHub Actions with the default `fetch-depth: 1`), it logs a warning and
+omits the dates instead of reporting the shallow boundary's date for every page. `yarn start`
+uses Docusaurus's placeholder dates and skips the computation.
+
+The `Last updated` line was added to the `.md` blockquote on 2026-11-20 and moved to the
+`last-updated` frontmatter key on 2026-12-03. The endpoint copy in the blockquote didn't change
+either time.
 
 ## Page actions (the buttons)
 
