@@ -12,8 +12,7 @@ import {
   SDK_LANGUAGE_STORAGE_KEY,
 } from '../theme/SearchBar/SDKLanguageFilter';
 import {
-  SDK_REFERENCE_SECTION_ID,
-  SdkReferenceIndex,
+  referenceSectionId,
   SdkReferenceResults,
   useReferenceSearch,
 } from '../theme/SearchBar/SdkReferenceResults';
@@ -122,12 +121,6 @@ function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string
   const hasReferences = references.count > 0;
 
   useEffect(() => {
-    if (hasReferences && window.location.hash === `#${SDK_REFERENCE_SECTION_ID}`) {
-      document.getElementById(SDK_REFERENCE_SECTION_ID)?.scrollIntoView();
-    }
-  }, [hasReferences]);
-
-  useEffect(() => {
     if (query && references.settled && nbHits === 0 && !hasReferences) {
       trackNoResults(query);
     }
@@ -137,20 +130,29 @@ function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string
     return <div className="search-page-empty">Enter a search term to find documentation</div>;
   }
 
+  const relatedGroups = references.groups.filter((group) => group.count > 0 && !group.promoted);
+  const referenceSections = references.groups.map((group) => ({
+    promoted: group.promoted,
+    section: <SdkReferenceResults key={group.id} group={group} query={query} />,
+  }));
+  const sections = [
+    ...referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section),
+    <SearchResultsList key="docs" query={query} settled={references.settled} hasReferences={hasReferences} />,
+    ...referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section),
+  ];
+
   return (
     <>
-      {hasReferences && (
-        <a className="sdk-reference-jump-link" href={`#${SDK_REFERENCE_SECTION_ID}`}>
-          Jump to SDK API Reference
+      {relatedGroups.map(({ id, label }) => (
+        <a className="sdk-reference-jump-link" key={id} href={`#${referenceSectionId(id)}`}>
+          Jump to {label}
         </a>
-      )}
-      <div className={hasReferences ? 'search-page-columns' : undefined}>
-        <SearchResultsList query={query} settled={references.settled} hasReferences={hasReferences} />
-        {references.enabled && (
-          <SdkReferenceIndex languages={references.languages} hitsPerPage={8}>
-            <SdkReferenceResults />
-          </SdkReferenceIndex>
-        )}
+      ))}
+      <div
+        className={relatedGroups.length ? 'search-page-columns' : undefined}
+        style={{ '--sdk-reference-panel-count': relatedGroups.length } as React.CSSProperties}
+      >
+        {sections}
       </div>
     </>
   );

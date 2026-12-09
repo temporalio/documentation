@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Configure,
   Highlight,
@@ -9,89 +9,153 @@ import {
 } from 'react-instantsearch';
 import { ALGOLIA_SDK_REFERENCE_INDEX_NAME } from '../../constants/algolia';
 import { Hit } from './Hit';
+import { SDK_LANGUAGES } from './SDKLanguageFilter';
 import { trackSearchClick } from './trackSearchEvent';
 
-const SDK_REFERENCE_LANGUAGES = ['python', 'typescript'];
-const referenceAttributes = ['symbol', 'content', 'sdk_language', 'section_title', 'url'];
-
-export const SDK_REFERENCE_SECTION_ID = 'sdk-api-reference';
+const SDK_REFERENCE_LANGUAGES = SDK_LANGUAGES.filter(({ id }) => id === 'python' || id === 'typescript');
+const referenceAttributes = ['symbol', 'content', 'url'];
 
 type ReferenceHit = {
   symbol: string;
-  section_title: string;
   url: string;
 };
 
-function getReferenceLanguages(selectedLanguages: string[]): string[] {
-  return selectedLanguages.length
-    ? SDK_REFERENCE_LANGUAGES.filter((language) => selectedLanguages.includes(language))
-    : SDK_REFERENCE_LANGUAGES;
+type ReferenceGroup = {
+  id: string;
+  label: string;
+  promoted: boolean;
+  count: number;
+};
+
+function referenceIndexId(language: string) {
+  return `${ALGOLIA_SDK_REFERENCE_INDEX_NAME}-${language}`;
+}
+
+export function referenceSectionId(language: string) {
+  return `${language}-reference`;
+}
+
+function isExactSymbol(query: string, symbol?: string): boolean {
+  const name = query.trim().replace(/\(\)$/, '').toLowerCase();
+  // A qualified name can identify a member without its package prefix.
+  // Generic terms such as "worker" or "create" keep documentation first.
+  if (!/^(?:[a-z_$][\w$]*\.)+[a-z_$][\w$]*$/.test(name)) return false;
+  if (!symbol) return false;
+  const qualifiedSymbol = symbol.toLowerCase();
+  return qualifiedSymbol === name || qualifiedSymbol.endsWith(`.${name}`);
 }
 
 export function useReferenceSearch(query: string, selectedLanguages: string[]) {
-  const languages = getReferenceLanguages(selectedLanguages);
   const [referenceUnavailable, setReferenceUnavailable] = useState(false);
-  const enabled = !referenceUnavailable && Boolean(query.trim() && languages.length);
   const { results, scopedResults, status } = useInstantSearch({ catchError: true });
+  const firstPageMatches = useRef(new Map<string, { query: string; promoted: boolean }>());
+
+  const languages = referenceUnavailable || !query.trim()
+    ? []
+    : SDK_REFERENCE_LANGUAGES.filter(({ id }) => !selectedLanguages.length || selectedLanguages.includes(id));
 
   // A failed subquery rejects the entire Algolia batch. Removing the reference
-  // index lets InstantSearch rerun the search against the docs index alone.
+  // indices lets InstantSearch rerun the search against the docs index alone.
+  const enabled = languages.length > 0;
   useEffect(() => {
     if (enabled && status === 'error') setReferenceUnavailable(true);
   }, [enabled, status]);
-  const references = enabled
-    ? scopedResults.find(({ indexId }) => indexId === ALGOLIA_SDK_REFERENCE_INDEX_NAME)?.results
-    : undefined;
+
+  const languageResults = languages.map((language) => ({
+    language,
+    result: scopedResults.find(({ indexId }) => indexId === referenceIndexId(language.id))?.results,
+  }));
+
+  useEffect(() => {
+    // A language stays promoted while the reader loads subsequent pages.
+    for (const { id } of SDK_REFERENCE_LANGUAGES) {
+      const result = scopedResults.find(({ indexId }) => indexId === referenceIndexId(id))?.results;
+      if (result?.query === query && result.page === 0) {
+        firstPageMatches.current.set(id, {
+          query,
+          promoted: result.hits.some((hit) => isExactSymbol(query, hit.symbol)),
+        });
+      }
+    }
+  }, [scopedResults, query]);
+
+  const groups = languageResults.map(({ language, result }): ReferenceGroup => {
+    const count = result?.query === query ? result.nbHits : 0;
+    const firstPage = firstPageMatches.current.get(language.id);
+    const promoted = result?.page === 0
+      ? result.hits.some((hit) => isExactSymbol(query, hit.symbol))
+      : firstPage?.query === query && firstPage.promoted;
+    return { ...language, count, promoted: count > 0 && Boolean(promoted) };
+  });
 
   return {
-    enabled,
-    languages,
-    count: references?.query === query ? references.nbHits : 0,
-    settled: status === 'idle' && results.query === query && (!enabled || references?.query === query),
+    groups,
+    count: groups.reduce((count, group) => count + group.count, 0),
+    settled:
+      status === 'idle' && results.query === query && languageResults.every(({ result }) => result?.query === query),
   };
-}
-
-export function SdkReferenceIndex({
-  languages,
-  hitsPerPage,
-  children,
-}: {
-  languages: string[];
-  hitsPerPage: number;
-  children: ReactNode;
-}) {
-  return (
-    <Index indexName={ALGOLIA_SDK_REFERENCE_INDEX_NAME}>
-      <Configure
-        hitsPerPage={hitsPerPage}
-        facetFilters={[languages.map((language) => `sdk_language:${language}`)]}
-        attributesToRetrieve={referenceAttributes}
-        attributesToHighlight={['symbol']}
-        attributesToSnippet={['content:24']}
-      />
-      {children}
-    </Index>
-  );
 }
 
 type ModalNavigation = {
   selectedHitId: string | null;
   onClose: () => void;
-  query: string;
 };
 
 const infiniteHitsOptions: UseInfiniteHitsProps<ReferenceHit> = { showPrevious: false };
 
-export function SdkReferenceResults({ modal }: { modal?: ModalNavigation }) {
+type ReferenceResultsProps = {
+  group: ReferenceGroup;
+  query: string;
+  modal?: ModalNavigation;
+};
+
+export function SdkReferenceResults({ group, query, modal }: ReferenceResultsProps) {
+  return (
+    <Index indexName={ALGOLIA_SDK_REFERENCE_INDEX_NAME} indexId={referenceIndexId(group.id)}>
+      <Configure
+        hitsPerPage={8}
+        facetFilters={[`sdk_language:${group.id}`]}
+        attributesToRetrieve={referenceAttributes}
+        attributesToHighlight={['symbol']}
+        attributesToSnippet={['content:24']}
+      />
+      <ReferenceHits group={group} query={query} modal={modal} />
+    </Index>
+  );
+}
+
+function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits<ReferenceHit>(infiniteHitsOptions);
-  if (!items.length) return null;
+  const [expandedQuery, setExpandedQuery] = useState<string>();
+  const id = referenceSectionId(group.id);
+  const titleId = `${modal ? 'modal-' : ''}${id}-title`;
+  const hasResults = group.count > 0 && items.length > 0;
+
+  useEffect(() => {
+    if (!modal && hasResults && window.location.hash === `#${id}`) {
+      document.getElementById(id)?.scrollIntoView();
+    }
+  }, [hasResults, id, modal]);
+
+  if (!hasResults) return null;
+
+  const matchingHits = group.promoted ? items.filter((hit) => isExactSymbol(query, hit.symbol)) : items;
+  const showRelated = group.promoted && !modal && expandedQuery === query;
+  const visibleHits = showRelated
+    ? [...matchingHits, ...items.filter((hit) => !isExactSymbol(query, hit.symbol))]
+    : modal
+      ? matchingHits.slice(0, 3)
+      : matchingHits;
+  const hasMore = visibleHits.length < items.length || !isLastPage;
 
   if (modal) {
     return (
-      <div className="custom-search-section sdk-reference-modal">
-        <div className="custom-search-section-header">SDK API Reference</div>
+      <section className="custom-search-section sdk-reference-modal" aria-labelledby={titleId}>
+        <h2 id={titleId} className="custom-search-section-header">
+          {group.label}
+        </h2>
         <div className="custom-search-section-hits">
-          {items.map((hit) => (
+          {visibleHits.map((hit) => (
             <Hit
               key={hit.objectID}
               hit={hit}
@@ -102,23 +166,32 @@ export function SdkReferenceResults({ modal }: { modal?: ModalNavigation }) {
             />
           ))}
         </div>
-        {!isLastPage && (
+        {hasMore && (
           <a
             className="sdk-reference-more"
-            href={`/search?q=${encodeURIComponent(modal.query)}#${SDK_REFERENCE_SECTION_ID}`}
+            href={`/search?q=${encodeURIComponent(query)}#${id}`}
             onClick={modal.onClose}
           >
-            See more SDK API results
+            See more {group.label} results
           </a>
         )}
-      </div>
+      </section>
     );
   }
 
+  const handleShowMore = () => {
+    if (group.promoted) setExpandedQuery(query);
+    if (visibleHits.length === items.length) showMore();
+  };
+
   return (
-    <section className="sdk-reference-panel" id={SDK_REFERENCE_SECTION_ID} aria-labelledby="sdk-reference-title">
-      <h2 id="sdk-reference-title">SDK API Reference</h2>
-      {items.map((hit) => (
+    <section
+      className={`sdk-reference-panel${group.promoted ? ' sdk-reference-promoted' : ''}`}
+      id={id}
+      aria-labelledby={titleId}
+    >
+      <h2 id={titleId}>{group.label}</h2>
+      {visibleHits.map((hit) => (
         <a
           key={hit.objectID}
           className="sdk-reference-result"
@@ -126,12 +199,11 @@ export function SdkReferenceResults({ modal }: { modal?: ModalNavigation }) {
           onClick={() => trackSearchClick(sendEvent, hit)}
         >
           <Highlight attribute="symbol" hit={hit} />
-          <span className="sdk-reference-source">{hit.section_title}</span>
         </a>
       ))}
-      {!isLastPage && (
-        <button className="sdk-reference-more" type="button" onClick={showMore}>
-          Show more SDK API results
+      {hasMore && (
+        <button className="sdk-reference-more" type="button" onClick={handleShowMore}>
+          Show more {group.label} results
         </button>
       )}
     </section>

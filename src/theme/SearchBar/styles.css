@@ -936,6 +936,11 @@
   padding-bottom: 12px;
 }
 
+.sdk-reference-modal .custom-search-section-header {
+  margin: 0;
+  text-transform: none;
+}
+
 .sdk-reference-more {
   display: inline-block;
   margin-top: 12px;
@@ -951,7 +956,7 @@
 
 .sdk-reference-jump-link {
   display: inline-block;
-  margin-bottom: 16px;
+  margin: 0 16px 16px 0;
 }
 
 .search-page-docs {
@@ -965,6 +970,7 @@
   border: 1px solid var(--ifm-toc-border-color);
   border-radius: 6px;
   scroll-margin-top: calc(var(--ifm-navbar-height) + 16px);
+  margin-bottom: 16px;
 }
 
 .sdk-reference-panel h2 {
@@ -995,17 +1001,24 @@
   font-weight: 600;
 }
 
-.sdk-reference-source {
-  display: block;
-  color: var(--ifm-font-color-secondary);
-  font-size: 13px;
-}
-
 @media (min-width: 1100px) {
   .search-page-columns {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-    gap: 32px;
+    gap: 0 32px;
+  }
+
+  .search-page-columns > :is(.search-page-docs, .search-page-no-results) {
+    grid-column: 1;
+    grid-row: span var(--sdk-reference-panel-count);
+  }
+
+  .search-page-columns > .sdk-reference-panel:not(.sdk-reference-promoted) {
+    grid-column: 2;
+  }
+
+  .search-page-columns > .sdk-reference-promoted {
+    grid-column: 1 / -1;
   }
 
   .sdk-reference-jump-link {

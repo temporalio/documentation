@@ -40,5 +40,72 @@ test('docs search still returns hits when the SDK reference index is unavailable
   await page.goto(`/search?q=${encodeURIComponent(query)}`);
   await expect.poll(() => referenceRequests).toBeGreaterThan(0);
   await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'SDK API Reference' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^(Python|TypeScript)$/ })).toHaveCount(0);
+});
+
+test('qualified SDK matches lead the results under their language heading', async ({ page }) => {
+  const docsTitle = 'Run a Worker';
+  const matchingSymbol = 'worker.Worker.create';
+  const relatedSymbol = 'worker.NativeConnection.create';
+
+  await page.route(/\/1\/indexes\/(?:\*|%2A)\/queries/, async (route) => {
+    await route.fulfill({
+      json: {
+        results: route.request().postDataJSON().requests.map(({ indexName, params, query: requestQuery, facetFilters }) => {
+          const searchParams = new URLSearchParams(params);
+          const query = requestQuery ?? searchParams.get('query') ?? '';
+          const filters = JSON.stringify(facetFilters ?? searchParams.get('facetFilters'));
+          const isReference = indexName === ALGOLIA_SDK_REFERENCE_INDEX_NAME;
+          const hits = isReference
+            ? (filters.includes('sdk_language:typescript') ? [relatedSymbol, matchingSymbol] : ['temporalio.worker.Worker'])
+                .map((symbol) => ({
+                  objectID: symbol,
+                  symbol,
+                  _highlightResult: { symbol: { value: symbol } },
+                  url: `https://typescript.temporal.io/api/#${symbol}`,
+                }))
+            : [{
+                objectID: 'run-a-worker',
+                type: 'lvl1',
+                hierarchy: { lvl1: docsTitle },
+                _highlightResult: { hierarchy: { lvl1: { value: docsTitle } } },
+                url: 'https://docs.temporal.io/develop/typescript/workers/run-worker-process',
+              }];
+          return {
+            index: indexName,
+            query,
+            params: '',
+            hits,
+            nbHits: hits.length,
+            page: 0,
+            nbPages: 1,
+            hitsPerPage: 8,
+            processingTimeMS: 1,
+          };
+        }),
+      },
+    });
+  });
+
+  await page.goto('/search?q=worker.create');
+  const typescript = page.getByRole('region', { name: 'TypeScript' });
+  const python = page.getByRole('region', { name: 'Python' });
+  const docsResult = page.getByRole('link', { name: docsTitle, exact: true });
+  const exact = typescript.getByRole('link', { name: matchingSymbol, exact: true });
+  const related = typescript.getByRole('link', { name: relatedSymbol, exact: true });
+
+  await expect(exact).toBeVisible();
+  await expect(python).toBeVisible();
+  await expect(related).toHaveCount(0);
+  expect(await exact.evaluate((link) =>
+    Boolean(link.compareDocumentPosition(document.querySelector('.search-page-result')) & Node.DOCUMENT_POSITION_FOLLOWING)
+  )).toBe(true);
+  await typescript.getByRole('button', { name: 'Show more TypeScript results' }).click();
+  await expect(related).toBeVisible();
+
+  await page.getByRole('searchbox').fill('worker');
+  await expect(docsResult).toBeVisible();
+  await expect.poll(() => docsResult.evaluate((link) =>
+    Boolean(link.compareDocumentPosition(document.getElementById('typescript-reference')) & Node.DOCUMENT_POSITION_FOLLOWING)
+  )).toBe(true);
 });
