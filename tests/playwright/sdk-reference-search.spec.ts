@@ -40,7 +40,7 @@ test('docs search still returns hits when the SDK reference index is unavailable
   await page.goto(`/search?q=${encodeURIComponent(query)}`);
   await expect.poll(() => referenceRequests).toBeGreaterThan(0);
   await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: /^(Python|TypeScript)$/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^(Python|TypeScript) SDK reference$/ })).toHaveCount(0);
 });
 
 test('qualified SDK matches lead the results under their language heading', async ({ page }) => {
@@ -88,13 +88,15 @@ test('qualified SDK matches lead the results under their language heading', asyn
   });
 
   await page.goto('/search?q=worker.create');
-  const typescript = page.getByRole('region', { name: 'TypeScript' });
-  const python = page.getByRole('region', { name: 'Python' });
+  const typescript = page.getByRole('region', { name: 'TypeScript SDK reference' });
+  const python = page.getByRole('region', { name: 'Python SDK reference' });
   const docsResult = page.getByRole('link', { name: docsTitle, exact: true });
   const exact = typescript.getByRole('link', { name: matchingSymbol, exact: true });
   const related = typescript.getByRole('link', { name: relatedSymbol, exact: true });
 
   await expect(exact).toBeVisible();
+  await expect(exact).toHaveAccessibleDescription('External site');
+  await expect(exact.locator('.sdk-reference-external-icon svg')).toBeVisible();
   await expect(python).toBeVisible();
   await expect(related).toHaveCount(0);
   expect(await exact.evaluate((link) =>
@@ -103,8 +105,20 @@ test('qualified SDK matches lead the results under their language heading', asyn
   await typescript.getByRole('button', { name: 'Show more TypeScript results' }).click();
   await expect(related).toBeVisible();
 
+  await page.keyboard.press('Control+k');
+  const modal = page.getByRole('dialog', { name: 'Search documentation' });
+  await modal.getByRole('searchbox').fill('worker.create');
+  const modalReference = modal.getByRole('region', { name: 'TypeScript SDK reference' });
+  const modalMatch = modalReference.getByRole('option', { name: matchingSymbol, exact: true });
+  await expect(modalMatch).toHaveAccessibleDescription('External site');
+  await expect(modalMatch.locator('.sdk-reference-external-icon svg')).toBeVisible();
+  await expect(modalReference.getByRole('link', { name: 'See more TypeScript results' }))
+    .not.toHaveAttribute('aria-description', 'External site');
+  await modal.getByRole('searchbox').press('Escape');
+
   await page.getByRole('searchbox').fill('worker');
   await expect(docsResult).toBeVisible();
+  await expect(docsResult.locator('.sdk-reference-external-icon')).toHaveCount(0);
   await expect.poll(() => docsResult.evaluate((link) =>
     Boolean(link.compareDocumentPosition(document.getElementById('typescript-reference')) & Node.DOCUMENT_POSITION_FOLLOWING)
   )).toBe(true);

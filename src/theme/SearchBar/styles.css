@@ -941,6 +941,22 @@
   text-transform: none;
 }
 
+/* Align the result icon with the title when a synopsis wraps. */
+.sdk-reference-modal .custom-search-hit-icon-wrapper {
+  align-self: flex-start;
+  margin-top: 14px;
+}
+
+.sdk-reference-modal .custom-search-hit-content {
+  overflow-wrap: anywhere;
+}
+
+.sdk-reference-external-icon {
+  display: inline-block;
+  margin-inline-start: 0.3rem;
+  color: var(--ifm-font-color-secondary);
+}
+
 .sdk-reference-more {
   display: inline-block;
   margin-top: 12px;
@@ -952,6 +968,11 @@
   font: inherit;
   font-size: 14px;
   text-decoration: underline;
+}
+
+.sdk-reference-modal .sdk-reference-more {
+  /* Match the icon gutter and gap on the result row. */
+  margin-inline: 54px 20px;
 }
 
 .sdk-reference-jump-link {

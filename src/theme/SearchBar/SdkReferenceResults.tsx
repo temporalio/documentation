@@ -9,6 +9,7 @@ import {
 } from 'react-instantsearch';
 import { ALGOLIA_SDK_REFERENCE_INDEX_NAME } from '../../constants/algolia';
 import { Hit } from './Hit';
+import { ExternalSiteIcon } from './Icons';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
 import { trackSearchClick } from './trackSearchEvent';
 
@@ -152,7 +153,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
     return (
       <section className="custom-search-section sdk-reference-modal" aria-labelledby={titleId}>
         <h2 id={titleId} className="custom-search-section-header">
-          {group.label}
+          {group.label} SDK reference
         </h2>
         <div className="custom-search-section-hits">
           {visibleHits.map((hit) => (
@@ -160,6 +161,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
               key={hit.objectID}
               hit={hit}
               titleAttribute="symbol"
+              externalSite
               isSelected={hit.objectID === modal.selectedHitId}
               onNavigate={modal.onClose}
               sendEvent={sendEvent}
@@ -190,15 +192,17 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
       id={id}
       aria-labelledby={titleId}
     >
-      <h2 id={titleId}>{group.label}</h2>
+      <h2 id={titleId}>{group.label} SDK reference</h2>
       {visibleHits.map((hit) => (
         <a
           key={hit.objectID}
           className="sdk-reference-result"
           href={hit.url}
+          aria-description="External site"
           onClick={() => trackSearchClick(sendEvent, hit)}
         >
           <Highlight attribute="symbol" hit={hit} />
+          <ExternalSiteIcon />
         </a>
       ))}
       {hasMore && (
