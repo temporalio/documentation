@@ -1,0 +1,90 @@
+---
+id: standalone-nexus-operation-callbacks
+title: Completion callbacks for Standalone Nexus Operations
+sidebar_label: Standalone Operation Callbacks
+description: Completion callbacks run a Nexus Operation on a Worker when a Standalone Nexus Operation finishes, passing its result or failure and any source context.
+toc_max_heading_level: 4
+slug: /nexus/standalone-operation-callbacks
+tags:
+  - Nexus
+  - Concepts
+---
+
+import { ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader type="prerelease" languages={["Python", "TypeScript", ".NET"]} guidePath="nexus/standalone-operations">
+  APIs are experimental and may be subject to backwards-incompatible changes.
+</ReleaseNoteHeader>
+
+A [Standalone Nexus Operation](/standalone-nexus-operation) can carry completion callbacks.
+When the Operation succeeds, fails, times out, is canceled, or is terminated, the Temporal Service delivers its result or failure to each callback, so the code that started it doesn't have to poll for the outcome.
+
+Completion callbacks require Python SDK 1.38.0, TypeScript SDK 1.27.0 {/* TODO: replace with release that includes temporalio/sdk-typescript#2757 */}, or .NET SDK 1.23.0 or later.
+The Go and Java SDKs don't support them.
+
+## When to use completion callbacks {/* #when-to-use */}
+
+Use a completion callback to run one more step after a Standalone Nexus Operation without wrapping the Operation in a Workflow.
+For example, post the result to a webhook, send a notification, or clean up after a failure.
+For more than one step, call the Operation from a [Workflow](/workflows) instead.
+See [Choosing a Nexus approach](/nexus/choosing-an-approach).
+
+## How completion callbacks work {/* #how-it-works */}
+
+You attach completion callbacks in the options you pass when you start the Operation.
+One start request can carry more than one callback.
+
+Each callback stays in the `Standby` state until the Operation closes.
+The Temporal Service then delivers each callback and retries failed deliveries.
+
+To see the state of each callback, open the Operation in the Temporal UI.
+To get it programmatically, call the `DescribeNexusOperationExecution` gRPC API and read `completion_callbacks` in the response.
+The SDKs' describe methods don't return callback state.
+
+### Add callbacks to a running Operation {/* #use-existing */}
+
+To add callbacks to a running Operation, send a start request with the Operation's ID, the ID conflict policy `USE_EXISTING`, and the new callbacks.
+The Temporal Service adds the callbacks to the running Operation instead of starting a new one.
+
+## Handle the completion on a Worker {/* #handler */}
+
+When you create a completion callback, set the Task Queue, Nexus Service, and Operation to call.
+When the Standalone Nexus Operation closes, the callback starts that Operation on the Task Queue, and a Worker polling it in the same Namespace runs it.
+
+Register the target as an ordinary Nexus Operation on the Worker.
+It takes an `OnCompleteRequest`, which carries the source Operation's result or failure.
+To accept the output of any source Operation, use your SDK's raw value type for the result.
+The handler returns an empty `OnCompleteResponse`, which tells the Temporal Service the callback was delivered.
+
+Do short work in the handler itself.
+Start a Workflow or Activity for work that can run past the [10-second handler deadline](/evaluate/cloud/limits#nexus-operation-request-timeout).
+If the handler starts a Workflow or Activity, the callback is done once that work starts.
+Get the work's result from the Workflow or Activity itself.
+
+The Temporal Service can deliver a callback more than once, so make the handler idempotent.
+If the handler times out or returns a retryable error, the Temporal Service retries the callback.
+Other failures aren't retried.
+
+### Pass context to the handler {/* #source-context */}
+
+A callback can carry a source context value that you set when you start the Operation.
+The handler receives it unchanged in `OnCompleteRequest`, so it can tell which request the result belongs to without storing that mapping elsewhere.
+The SDK encodes the source context with the client's [Data Converter](/dataconversion).
+
+By default, a source context can be up to 1 MiB, and all callbacks on an execution together can be up to 2 MiB.
+On a self-hosted Temporal Service, change these limits with the `callback.nexusHandler.sourceContext.maxSize` and `callback.totalMaxSizePerExecution` dynamic config settings.
+
+## Enable completion callbacks {/* #enable */}
+
+Temporal Cloud supports completion callbacks.
+
+On a self-hosted Temporal Service, completion callbacks are off by default. {/* TODO: add the Server version (expected v1.33.0) once it's released */}
+To turn them on, add `nexusHandler` to the `nexusoperation.enabledCallbackKinds` dynamic config setting:
+
+```yaml
+nexusoperation.enabledCallbackKinds:
+  - value: ["nexusHandler"]
+```
+
+For local development, install the [v1.9.2-nexus-handler-callbacks Temporal CLI pre-release](https://github.com/temporalio/cli/releases/tag/v1.9.2-nexus-handler-callbacks), which turns on completion callbacks by default.
+If a Nexus Operation, including a callback's handler, is backed by a [Nexus Standalone Activity](/nexus/standalone-activity), also set the `activity.enableCallbacks` dynamic config setting to `true`.
