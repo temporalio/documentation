@@ -105,7 +105,7 @@ function cloneSvgMarkupWithUniqueIds(svg: SVGSVGElement): string {
   return clone.outerHTML;
 }
 
-type ModalState = { html: string; width: number };
+type ModalState = { html: string };
 
 /**
  * Wraps `MermaidDiagram` to add the same Stripe-style click-to-expand zoom
@@ -126,23 +126,18 @@ export default function MermaidZoomWrapper({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const isZoomableRef = useRef(false);
-  const intrinsicWidthRef = useRef(0);
   const [modalState, setModalState] = useState<ModalState | null>(null);
 
   const handleSvgClick = useCallback(() => {
     if (!isZoomableRef.current || !svgRef.current) {
       return;
     }
-    setModalState({
-      html: cloneSvgMarkupWithUniqueIds(svgRef.current),
-      width: intrinsicWidthRef.current,
-    });
+    setModalState({ html: cloneSvgMarkupWithUniqueIds(svgRef.current) });
   }, []);
 
   const measure = useCallback((svg: SVGSVGElement) => {
     const { width: intrinsicWidth, height: intrinsicHeight } = getIntrinsicSize(svg);
     const renderedWidth = svg.getBoundingClientRect().width;
-    intrinsicWidthRef.current = intrinsicWidth;
     // A diagram can overflow its column width-wise yet still render
     // *smaller* in the modal once the ~90vh height cap clamps it (tall
     // sequence diagrams in a short window are the common case) — only offer
@@ -231,7 +226,6 @@ export default function MermaidZoomWrapper({
         onClose={() => setModalState(null)}
         label="Expanded diagram"
         html={modalState?.html ?? ''}
-        naturalWidth={modalState?.width}
       />
     </>
   );
