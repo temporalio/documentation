@@ -66,8 +66,9 @@ The following examples show how each SDK implements the Sliding Window pattern.
 <Tabs groupId="language" queryString>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-sliding-window-workflow-->
+[typescript-sandbox/src/design-patterns/sliding-window/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/sliding-window/workflows.ts)
+```ts
 import {
   ApplicationFailure,
   ParentClosePolicy,
@@ -79,12 +80,12 @@ import {
   setHandler,
   startChild,
   workflowInfo,
-} from "@temporalio/workflow";
-import type * as activities from "./activities";
-import { COMPLETION_SIGNAL, TASK_QUEUE, WINDOW_SIZE, type SlidingWindowInput } from "./shared";
+} from '@temporalio/workflow';
+import type * as activities from './activities';
+import { COMPLETION_SIGNAL, TASK_QUEUE, WINDOW_SIZE, type SlidingWindowInput } from './shared';
 
 const { processRecord } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "30 seconds",
+  startToCloseTimeout: '30 seconds',
 });
 
 export const completionSignal = defineSignal<[string]>(COMPLETION_SIGNAL);
@@ -94,12 +95,12 @@ export async function recordProcessorWorkflow(recordId: string): Promise<void> {
   await processRecord(recordId);
   // Read the parent's Workflow ID from context. It is stable across the parent's
   // Continue-as-New runs, so signaling by Workflow ID (no run ID) always reaches
-  // the current run. Ignore NOT_FOUND — the parent's final run may have completed.
+  // the current run. Ignore the not-found error: the parent may have already closed.
   try {
     const parent = getExternalWorkflowHandle(workflowInfo().parent!.workflowId);
     await parent.signal(completionSignal, recordId);
   } catch (err) {
-    if (!(err instanceof ApplicationFailure && err.type === "NOT_FOUND")) throw err;
+    if (!(err instanceof ApplicationFailure && err.type === 'ExternalWorkflowExecutionNotFound')) throw err;
   }
 }
 
@@ -141,7 +142,13 @@ export async function slidingWindowWorkflow(input: SlidingWindowInput): Promise<
     // history stays bounded. Carry active so the next run knows how many children
     // will still signal it.
     if (dispatched >= windowSize) {
-      await continueAsNew<typeof slidingWindowWorkflow>({ recordIds, windowSize, startIndex: nextIndex, totalProcessed, active });
+      await continueAsNew<typeof slidingWindowWorkflow>({
+        recordIds,
+        windowSize,
+        startIndex: nextIndex,
+        totalProcessed,
+        active,
+      });
     }
   }
 
@@ -150,18 +157,23 @@ export async function slidingWindowWorkflow(input: SlidingWindowInput): Promise<
   return totalProcessed;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-sliding-window-workflow-->
+[python-sandbox/design-patterns/sliding-window/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/sliding-window/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.exceptions import ApplicationError
-from temporalio.workflow import ParentClosePolicy, continue_as_new
-from activities import process_record
-from shared import COMPLETION_SIGNAL, TASK_QUEUE, WINDOW_SIZE, SlidingWindowInput
+from temporalio.workflow import ParentClosePolicy
+
+with workflow.unsafe.imports_passed_through():
+    from activities import process_record
+    from shared import COMPLETION_SIGNAL, TASK_QUEUE, SlidingWindowInput
 
 
 @workflow.defn
@@ -177,12 +189,12 @@ class RecordProcessorWorkflow:
         )
         # Read the parent's Workflow ID from context. It is stable across the parent's
         # continue_as_new runs, so signaling by Workflow ID always reaches the current
-        # run. Ignore NOT_FOUND — the parent's final run may have already completed.
+        # run. Ignore the not-found error: the parent may have already closed.
         parent = workflow.get_external_workflow_handle(workflow.info().parent.workflow_id)
         try:
             await parent.signal(COMPLETION_SIGNAL, record_id)
         except ApplicationError as e:
-            if "not found" not in str(e).lower():
+            if e.type != "ExternalWorkflowExecutionNotFound":
                 raise
 
 
@@ -236,36 +248,37 @@ class SlidingWindowWorkflow:
             # history stays bounded. Carry _active so the next run knows how many children
             # will still signal it.
             if dispatched >= window_size:
-                continue_as_new(args=[SlidingWindowInput(
-                    record_ids=record_ids,
-                    window_size=window_size,
-                    start_index=next_index,
-                    total_processed=self._total_processed,
-                    active=self._active,
-                )])
+                workflow.continue_as_new(
+                    SlidingWindowInput(
+                        record_ids=record_ids,
+                        window_size=window_size,
+                        start_index=next_index,
+                        total_processed=self._total_processed,
+                        active=self._active,
+                    )
+                )
 
         # Wait for all remaining in-flight children to complete.
         await workflow.wait_condition(lambda: self._active == 0)
         return self._total_processed
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-sliding-window-workflow-->
+[go-sandbox/design-patterns/sliding-window/workflows.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/sliding-window/workflows.go)
 ```go
-// workflows.go
-package main
-
 import (
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	enums "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
-
-const CompletionSignal = "recordCompleted"
 
 // RecordProcessorWorkflow is the child Workflow: it processes one record and
 // signals the parent on completion.
@@ -279,10 +292,11 @@ func RecordProcessorWorkflow(ctx workflow.Context, recordID string) error {
 
 	// Read the parent's Workflow ID from context. It is stable across the parent's
 	// ContinueAsNew runs, so signaling by Workflow ID (empty run ID) always reaches
-	// the current run. Ignore not-found — the parent's final run may have completed.
+	// the current run. Ignore the not-found error: the parent may have already closed.
 	parentID := workflow.GetInfo(ctx).ParentWorkflowExecution.ID
 	err := workflow.SignalExternalWorkflow(ctx, parentID, "", CompletionSignal, recordID).Get(ctx, nil)
-	if err != nil && strings.Contains(err.Error(), "not found") {
+	var notFound *temporal.UnknownExternalWorkflowExecutionError
+	if errors.As(err, &notFound) {
 		return nil
 	}
 	return err
@@ -319,8 +333,18 @@ func SlidingWindowWorkflow(ctx workflow.Context, input SlidingWindowInput) (int,
 		return future.GetChildWorkflowExecution().Get(ctx, nil)
 	}
 
+	// countCompleted counts the completion Signals already delivered, without blocking.
+	// A Signal left unread in the channel is lost when the run continues as new.
+	countCompleted := func() {
+		for completedCh.ReceiveAsync(nil) {
+			totalProcessed++
+			active--
+		}
+	}
+
 	// Slide the window: keep it full, starting one child per free slot.
 	for nextIndex < len(recordIDs) {
+		countCompleted()
 		// Backpressure: if the window is full, block on the completion channel until an
 		// in-flight child signals, freeing a slot. Otherwise start without waiting.
 		if active >= windowSize {
@@ -339,6 +363,7 @@ func SlidingWindowWorkflow(ctx workflow.Context, input SlidingWindowInput) (int,
 		// history stays bounded. Carry active so the next run knows how many children
 		// will still signal it.
 		if dispatched >= windowSize {
+			countCompleted()
 			return 0, workflow.NewContinueAsNewError(ctx, SlidingWindowWorkflow, SlidingWindowInput{
 				RecordIDs:      recordIDs,
 				WindowSize:     windowSize,
@@ -357,131 +382,162 @@ func SlidingWindowWorkflow(ctx workflow.Context, input SlidingWindowInput) (int,
 	}
 	return totalProcessed, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-sliding-window-parent-interface-->
+[java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/SlidingWindowWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/SlidingWindowWorkflow.java)
 ```java
-// SlidingWindowWorkflow.java
-import io.temporal.activity.ActivityOptions;
-import io.temporal.api.enums.v1.ParentClosePolicy;
-import io.temporal.workflow.*;
-import java.time.Duration;
-import java.util.List;
+import io.temporal.workflow.SignalMethod;
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
 
+/** Parent Workflow: maintains a fixed window of concurrent Child Workflows. */
+@WorkflowInterface
 public interface SlidingWindowWorkflow {
+  @WorkflowMethod
+  int run(SlidingWindowInput input);
 
-    /** Parent Workflow: maintains a fixed window of concurrent Child Workflows. */
-    @WorkflowInterface
-    interface Parent {
-        @WorkflowMethod
-        int run(Shared.SlidingWindowInput input);
-
-        @SignalMethod
-        void recordCompleted(String recordId);
-    }
-
-    /** Child Workflow: processes one record and signals the parent on completion. */
-    @WorkflowInterface
-    interface Child {
-        @WorkflowMethod
-        void run(String recordId);
-    }
-
-    final class ParentImpl implements Parent {
-        // Live in-flight count: +1 per start, -1 per completion signal, carried across
-        // runs. An instance field (not a run() local) because the signal handler is a
-        // separate method and completions can signal before run() starts.
-        private int active = 0;
-        // Total records completed across all runs, carried over via Continue-as-New.
-        private int totalProcessed = 0;
-
-        @Override
-        public void recordCompleted(String recordId) {
-            active--;
-            totalProcessed++;
-        }
-
-        @Override
-        public int run(Shared.SlidingWindowInput input) {
-            // Use += so completions that signal before run() starts are preserved.
-            this.totalProcessed += input.totalProcessed;
-            this.active += input.active;
-            int windowSize = input.windowSize > 0 ? input.windowSize : Shared.WINDOW_SIZE;
-            List<String> recordIds = input.recordIds;
-            String parentId = Workflow.getInfo().getWorkflowId();
-            int nextIndex = input.startIndex;
-            // Children started in this run; triggers Continue-as-New once it hits windowSize.
-            int dispatched = 0;
-
-            // Slide the window: keep it full, starting one child per free slot. The first
-            // (windowSize - active) slots are already free, so those children start without
-            // waiting; after that, each start waits for an in-flight child to free a slot.
-            while (nextIndex < recordIds.size()) {
-                // Backpressure: block until the window has a free slot.
-                Workflow.await(() -> active < windowSize);
-
-                String recordId = recordIds.get(nextIndex);
-                ChildWorkflowOptions opts = ChildWorkflowOptions.newBuilder()
-                        .setWorkflowId(parentId + "/record-" + recordId)
-                        .setTaskQueue(Shared.TASK_QUEUE)
-                        .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
-                        .build();
-                Child child = Workflow.newChildWorkflowStub(Child.class, opts);
-                Async.procedure(child::run, recordId);
-                // Wait until the child has started before counting it (and before any
-                // Continue-as-New, which would otherwise race child startup).
-                Workflow.getWorkflowExecution(child).get();
-                nextIndex++;
-                dispatched++;
-                active++;
-
-                // Once this run has filled the window with fresh children, Continue-as-New
-                // so history stays bounded. Carry active so the next run knows how many
-                // children will still signal it.
-                if (dispatched >= windowSize) {
-                    Workflow.newContinueAsNewStub(Parent.class)
-                            .run(new Shared.SlidingWindowInput(
-                                    recordIds, windowSize, nextIndex, this.totalProcessed, active));
-                    return 0; // unreachable; Continue-as-New throws
-                }
-            }
-
-            // Wait for all remaining in-flight children to complete.
-            Workflow.await(() -> active == 0);
-            return this.totalProcessed;
-        }
-    }
-
-    final class ChildImpl implements Child {
-        private final Activities activities = Workflow.newActivityStub(
-                Activities.class,
-                ActivityOptions.newBuilder()
-                        .setStartToCloseTimeout(Duration.ofSeconds(30))
-                        .build());
-
-        @Override
-        public void run(String recordId) {
-            activities.processRecord(recordId);
-
-            // Read the parent's Workflow ID from context. It is stable across the parent's
-            // Continue-as-New runs, so signaling by Workflow ID always reaches the current
-            // run. Ignore not-found — the parent's final run may have already completed.
-            String parentWorkflowId = Workflow.getInfo().getParentWorkflowId().orElseThrow();
-            ExternalWorkflowStub parent = Workflow.newUntypedExternalWorkflowStub(parentWorkflowId);
-            try {
-                parent.signal(Shared.COMPLETION_SIGNAL, recordId);
-            } catch (Exception e) {
-                String msg = e.getMessage() != null ? e.getMessage() : "";
-                if (!msg.toLowerCase().contains("not found")) {
-                    throw e;
-                }
-            }
-        }
-    }
+  @SignalMethod(name = Shared.COMPLETION_SIGNAL)
+  void recordCompleted(String recordId);
 }
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-sliding-window-parent-->
+[java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/SlidingWindowWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/SlidingWindowWorkflowImpl.java)
+```java
+import io.temporal.api.enums.v1.ParentClosePolicy;
+import io.temporal.workflow.Async;
+import io.temporal.workflow.ChildWorkflowOptions;
+import io.temporal.workflow.Workflow;
+import java.util.List;
+
+public class SlidingWindowWorkflowImpl implements SlidingWindowWorkflow {
+  // Live in-flight count: +1 per start, -1 per completion signal, carried across
+  // runs. An instance field (not a run() local) because the signal handler is a
+  // separate method and completions can signal before run() starts.
+  private int active = 0;
+  // Total records completed across all runs, carried over via Continue-as-New.
+  private int totalProcessed = 0;
+
+  @Override
+  public void recordCompleted(String recordId) {
+    active--;
+    totalProcessed++;
+  }
+
+  @Override
+  public int run(SlidingWindowInput input) {
+    // Use += so completions that signal before run() starts are preserved.
+    this.totalProcessed += input.totalProcessed;
+    this.active += input.active;
+    int windowSize = input.windowSize > 0 ? input.windowSize : Shared.WINDOW_SIZE;
+    List<String> recordIds = input.recordIds;
+    String parentId = Workflow.getInfo().getWorkflowId();
+    int nextIndex = input.startIndex;
+    // Children started in this run; triggers Continue-as-New once it hits windowSize.
+    int dispatched = 0;
+
+    // Slide the window: keep it full, starting one child per free slot. The first
+    // (windowSize - active) slots are already free, so those children start without
+    // waiting; after that, each start waits for an in-flight child to free a slot.
+    while (nextIndex < recordIds.size()) {
+      // Backpressure: block until the window has a free slot.
+      Workflow.await(() -> active < windowSize);
+
+      String recordId = recordIds.get(nextIndex);
+      ChildWorkflowOptions opts =
+          ChildWorkflowOptions.newBuilder()
+              .setWorkflowId(parentId + "/record-" + recordId)
+              .setTaskQueue(Shared.TASK_QUEUE)
+              .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
+              .build();
+      RecordProcessorWorkflow child =
+          Workflow.newChildWorkflowStub(RecordProcessorWorkflow.class, opts);
+      Async.procedure(child::run, recordId);
+      // Wait until the child has started before counting it (and before any
+      // Continue-as-New, which would otherwise race child startup).
+      Workflow.getWorkflowExecution(child).get();
+      nextIndex++;
+      dispatched++;
+      active++;
+
+      // Once this run has filled the window with fresh children, Continue-as-New
+      // so history stays bounded. Carry active so the next run knows how many
+      // children will still signal it.
+      if (dispatched >= windowSize) {
+        Workflow.newContinueAsNewStub(SlidingWindowWorkflow.class)
+            .run(
+                new SlidingWindowInput(
+                    recordIds, windowSize, nextIndex, this.totalProcessed, active));
+        return 0; // unreachable; Continue-as-New throws
+      }
+    }
+
+    // Wait for all remaining in-flight children to complete.
+    Workflow.await(() -> active == 0);
+    return this.totalProcessed;
+  }
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-sliding-window-child-interface-->
+[java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/RecordProcessorWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/RecordProcessorWorkflow.java)
+```java
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
+
+/** Child Workflow: processes one record and signals the parent on completion. */
+@WorkflowInterface
+public interface RecordProcessorWorkflow {
+  @WorkflowMethod
+  void run(String recordId);
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-sliding-window-child-->
+[java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/RecordProcessorWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/sliding-window/src/main/java/io/temporal/docs/designpatterns/slidingwindow/RecordProcessorWorkflowImpl.java)
+```java
+import io.temporal.activity.ActivityOptions;
+import io.temporal.failure.ApplicationFailure;
+import io.temporal.workflow.ExternalWorkflowStub;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
+
+public class RecordProcessorWorkflowImpl implements RecordProcessorWorkflow {
+  private final Activities activities =
+      Workflow.newActivityStub(
+          Activities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30)).build());
+
+  @Override
+  public void run(String recordId) {
+    activities.processRecord(recordId);
+
+    // Read the parent's Workflow ID from context. It is stable across the parent's
+    // Continue-as-New runs, so signaling by Workflow ID always reaches the current
+    // run. Ignore the not-found error: the parent may have already closed.
+    String parentWorkflowId = Workflow.getInfo().getParentWorkflowId().orElseThrow();
+    ExternalWorkflowStub parent = Workflow.newUntypedExternalWorkflowStub(parentWorkflowId);
+    try {
+      parent.signal(Shared.COMPLETION_SIGNAL, recordId);
+    } catch (ApplicationFailure e) {
+      if (!"SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND"
+          .equals(e.getType())) {
+        throw e;
+      }
+    }
+  }
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -496,7 +552,7 @@ public interface SlidingWindowWorkflow {
 
 ## Common pitfalls
 
-- **Not draining the Signal Channel before Continue-As-New in Go.** A Go Workflow loses a completion Signal left in the Signal Channel when it returns. Drain the channel with `ReceiveAsync` before returning the Continue-As-New error. In other SDKs, register the Signal handler before any await, not conditionally. See [Handling messages](/handling-messages).
+- **Not draining the Signal Channel before Continue-As-New in Go.** In Go, a Signal waits in its channel until the Workflow reads it, and a run that continues as new drops any Signal still unread. Read the buffered Signals with `ReceiveAsync` before returning the Continue-As-New error. In other SDKs, register the Signal handler before any await, not conditionally. See [Handling messages](/handling-messages).
 - **Race between Continue-as-New and remaining signal draining.** After `continueAsNew`, the new run must handle signals from children started by the previous run. Pass `startIndex` (the next *unstarted* record) and `active` (the live in-flight count at the moment of CAN) to the new run so it knows how many carried-over children to expect signals from, without re-starting them. The new run folds `active` in with `+=`, so a completion that arrives before `run()` executes is still counted correctly.
 - **Thundering herd on startup.** Starting hundreds of children simultaneously causes a burst of Activity polls. Ramp up the window gradually or use the [Batch Iterator](/design-patterns/batch-iterator) if rate limiting is more important than throughput.
 

@@ -58,13 +58,19 @@ Set `scheduleToCloseTimeout` to bound the whole call, retries included, and `sta
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
+<!--SNIPSTART python-pattern-local-activities-workflow-->
+[python-sandbox/design-patterns/local-activities/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/local-activities/workflows.py)
+```py
 from datetime import timedelta
-from activities import validate_transaction, reserve_funds, settle_transaction
+
+from temporalio import workflow
+
+with workflow.unsafe.imports_passed_through():
+    from activities import reserve_funds, settle_transaction, validate_transaction
+    from shared import Transaction, TransactionRequest
 
 LOCAL_ACTIVITY_TIMEOUT = timedelta(seconds=10)
+
 
 @workflow.defn
 class TransactionWorkflow:
@@ -84,75 +90,91 @@ class TransactionWorkflow:
             schedule_to_close_timeout=LOCAL_ACTIVITY_TIMEOUT,
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import { proxyLocalActivities } from "@temporalio/workflow";
-import type * as activities from "./activities";
+<!--SNIPSTART typescript-pattern-local-activities-workflow-->
+[typescript-sandbox/src/design-patterns/local-activities/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/local-activities/workflows.ts)
+```ts
+import { proxyLocalActivities } from '@temporalio/workflow';
+import type * as activities from './activities';
+import type { Transaction, TransactionRequest } from './shared';
 
-const { validateTransaction, reserveFunds, settleTransaction } =
-  proxyLocalActivities<typeof activities>({ scheduleToCloseTimeout: "10s" });
+const { validateTransaction, reserveFunds, settleTransaction } = proxyLocalActivities<typeof activities>({
+  scheduleToCloseTimeout: '10s',
+});
 
-export async function transactionWorkflow(
-  req: TransactionRequest,
-): Promise<Transaction> {
+export async function transactionWorkflow(req: TransactionRequest): Promise<Transaction> {
   // All three activities run in-process — no server round-trips.
   let tx = await validateTransaction(req);
   tx = await reserveFunds(tx);
   return settleTransaction(tx);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-local-activities-workflow-->
+[go-sandbox/design-patterns/local-activities/workflows.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/local-activities/workflows.go)
 ```go
-// workflows.go
-func TransactionWorkflow(ctx workflow.Context, req TransactionRequest) (Transaction, error) {
-    localCtx := workflow.WithLocalActivityOptions(ctx, workflow.LocalActivityOptions{
-        ScheduleToCloseTimeout: 10 * time.Second,
-    })
+import (
+	"time"
 
-    // All three activities run in-process — no server round-trips.
-    var tx Transaction
-    if err := workflow.ExecuteLocalActivity(localCtx, ValidateTransaction, req).Get(localCtx, &tx); err != nil {
-        return Transaction{}, err
-    }
-    if err := workflow.ExecuteLocalActivity(localCtx, ReserveFunds, tx).Get(localCtx, &tx); err != nil {
-        return Transaction{}, err
-    }
-    if err := workflow.ExecuteLocalActivity(localCtx, SettleTransaction, tx).Get(localCtx, &tx); err != nil {
-        return Transaction{}, err
-    }
-    return tx, nil
+	"go.temporal.io/sdk/workflow"
+)
+
+func TransactionWorkflow(ctx workflow.Context, req TransactionRequest) (Transaction, error) {
+	localCtx := workflow.WithLocalActivityOptions(ctx, workflow.LocalActivityOptions{
+		ScheduleToCloseTimeout: 10 * time.Second,
+	})
+
+	// All three activities run in-process — no server round-trips.
+	var tx Transaction
+	if err := workflow.ExecuteLocalActivity(localCtx, ValidateTransaction, req).Get(localCtx, &tx); err != nil {
+		return Transaction{}, err
+	}
+	if err := workflow.ExecuteLocalActivity(localCtx, ReserveFunds, tx).Get(localCtx, &tx); err != nil {
+		return Transaction{}, err
+	}
+	if err := workflow.ExecuteLocalActivity(localCtx, SettleTransaction, tx).Get(localCtx, &tx); err != nil {
+		return Transaction{}, err
+	}
+	return tx, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-local-activities-workflow-->
+[java-sandbox/design-patterns/local-activities/src/main/java/io/temporal/docs/designpatterns/localactivities/TransactionWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/local-activities/src/main/java/io/temporal/docs/designpatterns/localactivities/TransactionWorkflowImpl.java)
 ```java
-// TransactionWorkflow.java
-public class Impl implements TransactionWorkflow {
-    // All activities run as local — no server round-trips.
-    private final Activities activities = Workflow.newLocalActivityStub(
-        Activities.class,
-        LocalActivityOptions.newBuilder()
-            .setScheduleToCloseTimeout(Duration.ofSeconds(10))
-            .build()
-    );
+import io.temporal.activity.LocalActivityOptions;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
 
-    @Override
-    public Shared.Transaction processTransaction(Shared.TransactionRequest req) {
-        Shared.Transaction tx = activities.validateTransaction(req);
-        tx = activities.reserveFunds(tx);
-        return activities.settleTransaction(tx);
-    }
+public class TransactionWorkflowImpl implements TransactionWorkflow {
+  // All activities run as local — no server round-trips.
+  private final Activities activities =
+      Workflow.newLocalActivityStub(
+          Activities.class,
+          LocalActivityOptions.newBuilder().setScheduleToCloseTimeout(Duration.ofSeconds(10)).build());
+
+  @Override
+  public Transaction processTransaction(TransactionRequest req) {
+    Transaction tx = activities.validateTransaction(req);
+    tx = activities.reserveFunds(tx);
+    return activities.settleTransaction(tx);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

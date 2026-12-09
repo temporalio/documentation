@@ -7,8 +7,8 @@ const path = require("path");
 const GITHUB_CONTENTS_URL =
   "https://api.github.com/repos/temporalio/saas-proto/contents";
 const PERMISSIONS_URL = `${GITHUB_CONTENTS_URL}/protogen/custom_role_permissions.json`;
-const SPEC_URL = "https://saas-api.tmprl.cloud/spec.json";
-const API_DOCS_URL = "https://saas-api.tmprl.cloud/docs/httpapi.html";
+const SPEC_URL = "https://cloud-api.docs.temporal.io/spec.json";
+const API_DOCS_URL = "https://cloud-api.docs.temporal.io/http/";
 const SERVICE_PROTO_URL = `${GITHUB_CONTENTS_URL}/proto/temporal/api/cloud/cloudservice/v1/service.proto`;
 
 // RPCs annotated with these comments in service.proto are not in the public

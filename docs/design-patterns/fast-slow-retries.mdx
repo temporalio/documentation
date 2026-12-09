@@ -80,19 +80,23 @@ In Phase 2, the Temporal Service manages a slow set of retries: long fixed inter
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-fast-slow-retries-workflow-->
+[python-sandbox/design-patterns/fast-slow-retries/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/fast-slow-retries/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError
+
 import activities
+
 
 @workflow.defn
 class FastSlowRetryWorkflow:
     @workflow.run
     async def run(self, request: str) -> str:
-        # Phase 1: fast retries 
+        # Phase 1: fast retries
         fast_policy = RetryPolicy(
             initial_interval=timedelta(seconds=1),
             backoff_coefficient=1.5,
@@ -112,7 +116,7 @@ class FastSlowRetryWorkflow:
                 extra={"request": request},
             )
 
-            # Phase 2: slow retries 
+            # Phase 2: slow retries
             slow_policy = RetryPolicy(
                 initial_interval=timedelta(minutes=5),
                 backoff_coefficient=1.0,
@@ -124,62 +128,69 @@ class FastSlowRetryWorkflow:
                 retry_policy=slow_policy,
             )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-fast-slow-retries-workflow-->
+[go-sandbox/design-patterns/fast-slow-retries/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/fast-slow-retries/workflow.go)
 ```go
-// workflow.go
 package downstream
 
 import (
-    "time"
+	"errors"
+	"time"
 
-    "go.temporal.io/sdk/temporal"
-    "go.temporal.io/sdk/workflow"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 )
 
 func FastSlowRetryWorkflow(ctx workflow.Context, request string) (string, error) {
-    log := workflow.GetLogger(ctx)
+	log := workflow.GetLogger(ctx)
 
-    // Phase 1: fast retries 
-    fastCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-        StartToCloseTimeout: 30 * time.Second,
-        RetryPolicy: &temporal.RetryPolicy{
-            InitialInterval:    time.Second,
-            BackoffCoefficient: 1.5,
-            MaximumInterval:    30 * time.Second,
-            MaximumAttempts:    10,
-        },
-    })
+	// Phase 1: fast retries
+	fastCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 30 * time.Second,
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval:    time.Second,
+			BackoffCoefficient: 1.5,
+			MaximumInterval:    30 * time.Second,
+			MaximumAttempts:    10,
+		},
+	})
 
-    var result string
-    err := workflow.ExecuteActivity(fastCtx, CallDownstream, request).Get(fastCtx, &result)
-    if err != nil {
-        log.Warn("Fast retries exhausted — switching to slow retry phase",
-            "request", request)
+	var result string
+	err := workflow.ExecuteActivity(fastCtx, CallDownstream, request).Get(fastCtx, &result)
+	var activityErr *temporal.ActivityError
+	if errors.As(err, &activityErr) {
+		log.Warn("Fast retries exhausted — switching to slow retry phase",
+			"request", request)
 
-        // Phase 2: slow retries 
-        slowCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-            StartToCloseTimeout: 30 * time.Second,
-            RetryPolicy: &temporal.RetryPolicy{
-                InitialInterval:    5 * time.Minute,
-                BackoffCoefficient: 1.0,
-                // MaximumAttempts defaults to 0 (unlimited)
-            },
-        })
+		// Phase 2: slow retries
+		slowCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			StartToCloseTimeout: 30 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{
+				InitialInterval:    5 * time.Minute,
+				BackoffCoefficient: 1.0,
+				// MaximumAttempts defaults to 0 (unlimited)
+			},
+		})
 
-        err = workflow.ExecuteActivity(slowCtx, CallDownstream, request).Get(slowCtx, &result)
-    }
-    return result, err
+		err = workflow.ExecuteActivity(slowCtx, CallDownstream, request).Get(slowCtx, &result)
+	}
+	return result, err
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-fast-slow-retries-workflow-->
+[java-sandbox/design-patterns/fast-slow-retries/src/main/java/io/temporal/docs/designpatterns/fastslowretries/FastSlowRetryWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/fast-slow-retries/src/main/java/io/temporal/docs/designpatterns/fastslowretries/FastSlowRetryWorkflowImpl.java)
 ```java
-// FastSlowRetryWorkflowImpl.java
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
 import io.temporal.failure.ActivityFailure;
@@ -187,87 +198,93 @@ import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
 public class FastSlowRetryWorkflowImpl implements FastSlowRetryWorkflow {
-    @Override
-    public String run(String request) {
-        // Phase 1: fast retries 
-        DownstreamActivities fastActivities = Workflow.newActivityStub(
+  @Override
+  public String run(String request) {
+    // Phase 1: fast retries
+    DownstreamActivities fastActivities =
+        Workflow.newActivityStub(
             DownstreamActivities.class,
             ActivityOptions.newBuilder()
                 .setStartToCloseTimeout(Duration.ofSeconds(30))
-                .setRetryOptions(RetryOptions.newBuilder()
-                    .setInitialInterval(Duration.ofSeconds(1))
-                    .setBackoffCoefficient(1.5)
-                    .setMaximumInterval(Duration.ofSeconds(30))
-                    .setMaximumAttempts(10)
-                    .build())
-                .build()
-        );
-
-        try {
-            return fastActivities.callDownstream(request);
-        } catch (ActivityFailure e) {
-            Workflow.getLogger(getClass()).warn(
-                "Fast retries exhausted — switching to slow retry phase: " + request
-            );
-
-            // Phase 2: slow retries 
-            DownstreamActivities slowActivities = Workflow.newActivityStub(
-                DownstreamActivities.class,
-                ActivityOptions.newBuilder()
-                    .setStartToCloseTimeout(Duration.ofSeconds(30))
-                    .setRetryOptions(RetryOptions.newBuilder()
-                        .setInitialInterval(Duration.ofMinutes(5))
-                        .setBackoffCoefficient(1.0)
-                        // setMaximumAttempts not set — defaults to unlimited
+                .setRetryOptions(
+                    RetryOptions.newBuilder()
+                        .setInitialInterval(Duration.ofSeconds(1))
+                        .setBackoffCoefficient(1.5)
+                        .setMaximumInterval(Duration.ofSeconds(30))
+                        .setMaximumAttempts(10)
                         .build())
-                    .build()
-            );
+                .build());
 
-            return slowActivities.callDownstream(request);
-        }
+    try {
+      return fastActivities.callDownstream(request);
+    } catch (ActivityFailure e) {
+      Workflow.getLogger(getClass())
+          .warn("Fast retries exhausted — switching to slow retry phase: " + request);
+
+      // Phase 2: slow retries
+      DownstreamActivities slowActivities =
+          Workflow.newActivityStub(
+              DownstreamActivities.class,
+              ActivityOptions.newBuilder()
+                  .setStartToCloseTimeout(Duration.ofSeconds(30))
+                  .setRetryOptions(
+                      RetryOptions.newBuilder()
+                          .setInitialInterval(Duration.ofMinutes(5))
+                          .setBackoffCoefficient(1.0)
+                          // setMaximumAttempts not set — defaults to unlimited
+                          .build())
+                  .build());
+
+      return slowActivities.callDownstream(request);
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-fast-slow-retries-workflow-->
+[typescript-sandbox/src/design-patterns/fast-slow-retries/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/fast-slow-retries/workflows.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const fastDownstream = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '30s',
-    retry: {
-        initialInterval: '1s',
-        backoffCoefficient: 1.5,
-        maximumInterval: '30s',
-        maximumAttempts: 10,
-    },
+  startToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '1s',
+    backoffCoefficient: 1.5,
+    maximumInterval: '30s',
+    maximumAttempts: 10,
+  },
 });
 
 const slowDownstream = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '30s',
-    retry: {
-        initialInterval: '5m',
-        backoffCoefficient: 1,
-        // maximumAttempts defaults to unlimited
-    },
+  startToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '5m',
+    backoffCoefficient: 1,
+    // maximumAttempts defaults to unlimited
+  },
 });
 
 export async function fastSlowRetryWorkflow(request: string): Promise<string> {
-    // Phase 1: fast retries 
-    try {
-        return await fastDownstream.callDownstream(request);
-    } catch {
-        wf.log.warn('Fast retries exhausted — switching to slow retry phase', { request });
+  // Phase 1: fast retries
+  try {
+    return await fastDownstream.callDownstream(request);
+  } catch (err) {
+    // Only an exhausted Activity moves to the slow phase; rethrow anything else, such as cancellation
+    if (!(err instanceof wf.ActivityFailure)) throw err;
+    wf.log.warn('Fast retries exhausted — switching to slow retry phase', { request });
 
-        // Phase 2: slow retries 
-        return await slowDownstream.callDownstream(request);
-    }
+    // Phase 2: slow retries
+    return await slowDownstream.callDownstream(request);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

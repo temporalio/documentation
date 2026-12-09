@@ -67,176 +67,181 @@ The following describes each step in the diagram:
 ## Implementation
 
 The following examples show how each SDK implements the Saga pattern.
-Each language uses a different mechanism to register and execute compensations, but the core principle is the same: register a compensation before or after each step, and run all compensations in reverse order on failure.
+Each language uses a different mechanism to register and execute compensations, but the core principle is the same: register a compensation before each step, and run all compensations in reverse order on failure.
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
-
+<!--SNIPSTART python-pattern-saga-pattern-workflow-->
+[python-sandbox/design-patterns/saga/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/saga/workflows.py)
+```py
 @workflow.defn
 class OpenAccountWorkflow:
     @workflow.run
     async def run(self, req: OpenAccountRequest) -> str:
+        # Compensation Activities, in the order they were registered.
         compensations = []
 
         try:
-            # Step 1: createAccount has no compensation — leaving an empty
+            # Step 1: create_account has no compensation. Leaving an empty
             # account stub on later failure is acceptable.
-            await workflow.execute_activity(
-                create_account, req,
-                start_to_close_timeout=timedelta(seconds=10),
-            )
+            await self.run_step(create_account, req)
 
             # Register compensation for Step 2 BEFORE execution
-            compensations.append(
-                lambda: workflow.execute_activity(
-                    clear_postal_addresses, req,
-                    start_to_close_timeout=timedelta(seconds=10),
-                )
-            )
-            # Step 2: Add postal address
-            await workflow.execute_activity(
-                add_address, req,
-                start_to_close_timeout=timedelta(seconds=10),
-            )
+            compensations.append(clear_postal_addresses)
+            await self.run_step(add_address, req)
 
             # Register compensation for Step 3 BEFORE execution
-            compensations.append(
-                lambda: workflow.execute_activity(
-                    remove_client, req,
-                    start_to_close_timeout=timedelta(seconds=10),
-                )
-            )
-            # Step 3: Add client record
-            await workflow.execute_activity(
-                add_client, req,
-                start_to_close_timeout=timedelta(seconds=10),
-            )
+            compensations.append(remove_client)
+            await self.run_step(add_client, req)
 
             # Register compensation for Step 4 BEFORE execution
-            compensations.append(
-                lambda: workflow.execute_activity(
-                    disconnect_bank_accounts, req,
-                    start_to_close_timeout=timedelta(seconds=10),
-                )
-            )
-            # Step 4: Link bank account (this step fails in the demo)
-            await workflow.execute_activity(
-                add_bank_account, req,
-                start_to_close_timeout=timedelta(seconds=10),
-            )
-        except Exception:
-            # On error, run compensations in reverse order
+            compensations.append(disconnect_bank_accounts)
+            await self.run_step(add_bank_account, req)
+
+            return f"Account {req.account_id} opened"
+        except (ActivityError, asyncio.CancelledError):
+            # On failure or cancellation, run the compensations in reverse order.
             for compensation in reversed(compensations):
-                await compensation()
+                try:
+                    await self.run_step(compensation, req)
+                except ActivityError as err:
+                    # Log the failure and keep compensating.
+                    workflow.logger.error(f"Compensation failed: {err.cause}")
+            # Re-raise so the Workflow Execution reports the original failure
             raise
+
+    @staticmethod
+    async def run_step(step, req: OpenAccountRequest) -> None:
+        await workflow.execute_activity(
+            step, req, start_to_close_timeout=timedelta(seconds=10)
+        )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-saga-pattern-workflow-->
+[go-sandbox/design-patterns/saga/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/saga/workflow.go)
 ```go
-// open_account_workflow.go
-func OpenAccountWorkflow(ctx workflow.Context, req OpenAccountRequest) error {
-    var compensations []func()
-    runCompensations := func() {
-        for i := len(compensations) - 1; i >= 0; i-- {
-            compensations[i]()
-        }
-    }
+func OpenAccount(ctx workflow.Context, req OpenAccountRequest) (result string, err error) {
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 10 * time.Second,
+	})
 
-    // Step 1: CreateAccount has no compensation — leaving an empty account
-    // stub on later failure is acceptable.
-    if err := workflow.ExecuteActivity(ctx, CreateAccount, req).Get(ctx, nil); err != nil {
-        return err
-    }
+	// Compensation Activities, in the order they were registered.
+	var compensations []any
 
-    // Register compensation for Step 2 BEFORE execution
-    compensations = append(compensations, func() {
-        _ = workflow.ExecuteActivity(ctx, ClearPostalAddresses, req).Get(ctx, nil)
-    })
-    if err := workflow.ExecuteActivity(ctx, AddAddress, req).Get(ctx, nil); err != nil {
-        runCompensations()
-        return err
-    }
+	// On failure or cancellation, run the compensations in reverse order.
+	defer func() {
+		if err == nil {
+			return
+		}
+		// A disconnected context keeps the Activity options but not the
+		// cancellation, so compensations still run after the Workflow is canceled.
+		compensateCtx, _ := workflow.NewDisconnectedContext(ctx)
+		for i := len(compensations) - 1; i >= 0; i-- {
+			compErr := workflow.ExecuteActivity(compensateCtx, compensations[i], req).Get(compensateCtx, nil)
+			if compErr != nil {
+				// Log the failure and keep compensating. The original error is still returned.
+				workflow.GetLogger(ctx).Error("Compensation failed", "Error", compErr)
+			}
+		}
+	}()
 
-    // Register compensation for Step 3 BEFORE execution
-    compensations = append(compensations, func() {
-        _ = workflow.ExecuteActivity(ctx, RemoveClient, req).Get(ctx, nil)
-    })
-    if err := workflow.ExecuteActivity(ctx, AddClient, req).Get(ctx, nil); err != nil {
-        runCompensations()
-        return err
-    }
+	// Step 1: CreateAccount has no compensation. Leaving an empty account
+	// stub on later failure is acceptable.
+	if err = workflow.ExecuteActivity(ctx, CreateAccount, req).Get(ctx, nil); err != nil {
+		return "", err
+	}
 
-    // Register compensation for Step 4 BEFORE execution
-    compensations = append(compensations, func() {
-        _ = workflow.ExecuteActivity(ctx, DisconnectBankAccounts, req).Get(ctx, nil)
-    })
-    if err := workflow.ExecuteActivity(ctx, AddBankAccount, req).Get(ctx, nil); err != nil {
-        runCompensations()
-        return err
-    }
+	// Register compensation for Step 2 BEFORE execution
+	compensations = append(compensations, ClearPostalAddresses)
+	if err = workflow.ExecuteActivity(ctx, AddAddress, req).Get(ctx, nil); err != nil {
+		return "", err
+	}
 
-    return nil
+	// Register compensation for Step 3 BEFORE execution
+	compensations = append(compensations, RemoveClient)
+	if err = workflow.ExecuteActivity(ctx, AddClient, req).Get(ctx, nil); err != nil {
+		return "", err
+	}
+
+	// Register compensation for Step 4 BEFORE execution
+	compensations = append(compensations, DisconnectBankAccounts)
+	if err = workflow.ExecuteActivity(ctx, AddBankAccount, req).Get(ctx, nil); err != nil {
+		return "", err
+	}
+
+	return fmt.Sprintf("Account %s opened", req.AccountID), nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-saga-pattern-workflow-->
+[java-sandbox/design-patterns/saga/src/main/java/io/temporal/docs/designpatterns/saga/OpenAccountWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/saga/src/main/java/io/temporal/docs/designpatterns/saga/OpenAccountWorkflowImpl.java)
 ```java
-// OpenAccountWorkflow.java
-@WorkflowInterface
-public interface OpenAccountWorkflow {
-    @WorkflowMethod
-    String openAccount(OpenAccountRequest req);
-}
-
 public class OpenAccountWorkflowImpl implements OpenAccountWorkflow {
-    private final Activities activities = Workflow.newActivityStub(
-        Activities.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(10))
-            .build());
+  private static final Logger logger = Workflow.getLogger(OpenAccountWorkflowImpl.class);
 
-    @Override
-    public String openAccount(OpenAccountRequest req) {
-        // Create a Saga instance with compensation options
-        Saga saga = new Saga(new Saga.Options.Builder()
-            .setParallelCompensation(false) // Run compensations sequentially
-            .build());
+  private final AccountActivities activities =
+      Workflow.newActivityStub(
+          AccountActivities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(10)).build());
 
-        try {
-            // Step 1: createAccount has no compensation — leaving an empty
-            // account stub on later failure is acceptable.
-            activities.createAccount(req);
+  @Override
+  public String openAccount(OpenAccountRequest req) {
+    // Run compensations one at a time, and keep going if one of them fails.
+    Saga saga =
+        new Saga(
+            new Saga.Options.Builder()
+                .setParallelCompensation(false)
+                .setContinueWithError(true)
+                .build());
 
-            // Register compensation for Step 2 BEFORE execution
-            saga.addCompensation(activities::clearPostalAddresses, req);
-            activities.addAddress(req);
+    try {
+      // Step 1: createAccount has no compensation. Leaving an empty account
+      // stub on later failure is acceptable.
+      activities.createAccount(req);
 
-            // Register compensation for Step 3 BEFORE execution
-            saga.addCompensation(activities::removeClient, req);
-            activities.addClient(req);
+      // Register compensation for Step 2 BEFORE execution
+      saga.addCompensation(activities::clearPostalAddresses, req);
+      activities.addAddress(req);
 
-            // Register compensation for Step 4 BEFORE execution
-            saga.addCompensation(activities::disconnectBankAccounts, req);
-            activities.addBankAccount(req);
+      // Register compensation for Step 3 BEFORE execution
+      saga.addCompensation(activities::removeClient, req);
+      activities.addClient(req);
 
-            return "Account " + req.accountId() + " opened";
+      // Register compensation for Step 4 BEFORE execution
+      saga.addCompensation(activities::disconnectBankAccounts, req);
+      activities.addBankAccount(req);
 
-        } catch (Exception e) {
-            // On any error, run all registered compensations in reverse order
-            saga.compensate();
-            throw e;
-        }
+      return "Account " + req.accountId() + " opened";
+    } catch (TemporalFailure e) {
+      // On failure or cancellation, run the compensations in reverse order.
+      // A detached scope keeps them running after the Workflow is canceled.
+      Workflow.newDetachedCancellationScope(
+              () -> {
+                try {
+                  saga.compensate();
+                } catch (Saga.CompensationException compensationFailure) {
+                  // Log the failure. The original error is still re-thrown.
+                  logger.error("Compensation failed", compensationFailure);
+                }
+              })
+          .run();
+      // Re-throw so the Workflow Execution reports the original failure
+      throw e;
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
@@ -268,10 +273,19 @@ export async function openAccount(req: OpenAccountRequest): Promise<string> {
 
     return `Account ${req.accountId} opened`;
   } catch (err) {
-    // On error, run all compensations in reverse order (unshift keeps them in LIFO already)
-    for (const compensate of compensations) {
-      await compensate();
-    }
+    // On failure or cancellation, run the compensations in reverse order
+    // (unshift keeps them in LIFO order). A non-cancellable scope keeps them
+    // running after the Workflow is canceled.
+    await CancellationScope.nonCancellable(async () => {
+      for (const compensate of compensations) {
+        try {
+          await compensate();
+        } catch (compensationErr) {
+          // Log the failure and keep compensating.
+          log.error('Compensation failed', { error: compensationErr });
+        }
+      }
+    });
     // Re-throw so the Workflow Execution reports the original failure
     throw err;
   }
@@ -282,14 +296,14 @@ export async function openAccount(req: OpenAccountRequest): Promise<string> {
 </TabItem>
 </Tabs>
 
-The key differences between SDKs are:
+The SDKs differ in how they track compensations and keep them running after the Workflow is canceled:
 
-- **Go**: Uses a slice of closures and iterates from the end on error. (Some samples use `defer` instead — both achieve LIFO; the slice form makes the rollback trigger explicit.)
-- **Python**: Uses a list with `reversed()` to iterate compensations in LIFO order on error.
-- **TypeScript**: Uses an array with `unshift()` to maintain LIFO order, and manually iterates on error.
-- **Java**: Uses the SDK's `Saga` helper to track compensations and trigger them with `saga.compensate()`.
+- Go keeps a slice of compensation Activities and runs them in reverse order in a deferred function, with a context from `workflow.NewDisconnectedContext`.
+- Python keeps a list of compensation Activities, runs it with `reversed()`, and catches `asyncio.CancelledError` as well as `ActivityError`.
+- TypeScript adds each compensation to the front of an array with `unshift()` and runs the array inside `CancellationScope.nonCancellable`.
+- Java tracks compensations with the SDK's `Saga` helper, where `setContinueWithError(true)` keeps going after a failed compensation, and calls `saga.compensate()` inside `Workflow.newDetachedCancellationScope`.
 
-In all SDKs, compensations are registered before Activity execution and run in reverse order of registration.
+In every SDK, compensations are registered before Activity execution, run in reverse order of registration, and keep running when one of them fails.
 All compensations must be idempotent and able to handle cases where the forward Activity never executed.
 
 ### When to register compensations
@@ -334,7 +348,7 @@ Some operations may not have meaningful compensations.
 - **Register compensations before Activity execution.** This ensures cleanup runs even if the Activity fails after partial completion. The compensation must handle the case where the forward action never occurred (no-op).
 - **Use idempotency keys for forward Activities.** Pass a unique identifier (such as a client ID or Workflow ID) to each Activity so retries do not create duplicate side effects.
 - **Set StartToCloseTimeout on compensation Activities.** Set a `StartToCloseTimeout` but avoid `ScheduleToCloseTimeout` on compensations. Do not set Workflow-level timeouts — let compensations retry until they succeed.
-- **Use a disconnected context for cancellation compensation.** In Go, use `NewDisconnectedContext` to run compensation Activities after Workflow cancellation, since the original context is already cancelled.
+- **Run compensations in a scope that cancellation can't interrupt.** A [canceled scope can't schedule new Activities](/encyclopedia/workflow/cancellation-and-termination#what-happens-when-you-cancel-a-workflow), so compensations started from it fail at once. The [Implementation](#implementation) examples show the mechanism for each SDK.
 - **Keep compensation payloads small.** Pass references (IDs, URLs) instead of full data objects to avoid exceeding the 2 MB payload limit.
 - **Log compensation failures but continue.** If a compensation fails, log the error and continue executing remaining compensations. In production, alert for manual intervention on persistent compensation failures.
 - **Re-throw the original error after compensating.** Always re-throw the original exception after running compensations so the Workflow reports the correct failure reason.

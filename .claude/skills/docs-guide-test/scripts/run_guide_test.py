@@ -28,10 +28,13 @@ import tempfile
 import time
 from pathlib import Path, PurePosixPath
 
+import claims  # scripts/claims.py, alongside this file
+
 SKILL_DIR = Path(__file__).resolve().parent.parent
 MANIFESTS_DIR = SKILL_DIR / "manifests"
 EXTRACT_SCRIPT = SKILL_DIR / "scripts" / "extract_guide.py"
 STATIC_SCRIPT = SKILL_DIR / "scripts" / "static_checks.py"
+CLAIMS_DIR = MANIFESTS_DIR / "claims"
 
 ALL_STATIC_CHECKS = (
     "unused_imports",
@@ -388,6 +391,68 @@ def copy_driver_files(src_dir: Path, mapping: dict) -> None:
 # --------------------------------------------------------------------------- #
 # main run
 # --------------------------------------------------------------------------- #
+def extract_project(
+    guide_path: Path, src_dir: Path, manifest: dict, language: str, mode_override: str | None
+) -> dict | None:
+    """Rebuild the guide's files into `src_dir`. Returns the extractor's result, or None on failure."""
+    extract = manifest.get("extract", {})
+    exclude = ",".join(extract.get("exclude", []))
+    mode = mode_override or extract.get("mode", "concat-header")
+    if mode_override:
+        log(f"extract mode override: {mode}")
+    # The fenced-block tag to extract. Defaults to the language name; a guide
+    # that fences TypeScript as `ts` sets extract.lang.
+    fence_lang = extract.get("lang", language)
+    cmd = [sys.executable, str(EXTRACT_SCRIPT), str(guide_path), str(src_dir), "--lang", fence_lang, "--mode", mode]
+    if exclude:
+        cmd += ["--exclude", exclude]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        log("extraction failed:")
+        print(res.stdout)
+        print(res.stderr, file=sys.stderr)
+        return None
+    extracted = json.loads(res.stdout)
+    log(f"extracted {len(extracted['written'])} files: {', '.join(extracted['written'])}")
+    if extracted.get("excerpts"):
+        log(f"skipped {extracted['excerpts']} block(s) marked excerpt")
+    packages = extracted.get("packages", [])
+    if packages:
+        log(f"created {len(packages)} package marker(s): {', '.join(packages)}")
+    return extracted
+
+
+def read_sources(src_dir: Path, written: list[str]) -> dict[str, str]:
+    """The extracted files' text, kept in memory so claims can be checked after cleanup."""
+    return {rel: (src_dir / rel).read_text(encoding="utf-8") for rel in written}
+
+
+def run_skipped(guide_id: str, manifest: dict, guide_path: Path, language: str, mode_override: str | None, state: dict) -> int:
+    """For a guide that can't run locally: extract the code and run what needs no server.
+
+    That's the static checks and the code and unverifiable claims. A skip
+    doesn't hide defects a reader would hit, such as an unused import or a
+    retry count the prose gets wrong.
+    """
+    log(f"SKIP run for {guide_id}: {manifest['skip']}")
+    log("still extracting the code for static checks and claims")
+    workdir = Path(tempfile.mkdtemp(prefix=f"guide-test-{guide_id}-"))
+    try:
+        src_dir = workdir / "src"
+        extracted = extract_project(guide_path, src_dir, manifest, language, mode_override)
+        if extracted is None:
+            return 1
+        state["sources"] = read_sources(src_dir, extracted["written"])
+        if language == "python":
+            _, static_fatal = run_static_checks(src_dir, manifest.get("checks", {}))
+        else:
+            log("type check skipped: it needs the npm install, which a skipped guide doesn't do.")
+            static_fatal = False
+        return 1 if static_fatal else 0
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def run(
     manifest_arg: str,
     keep: bool,
@@ -398,10 +463,6 @@ def run(
 ) -> int:
     manifest_path, manifest = load_manifest(manifest_arg)
     guide_id = manifest_path.stem
-
-    if manifest.get("skip"):
-        log(f"SKIP {guide_id}: {manifest['skip']}")
-        return 0
 
     language = manifest.get("language", "python")
     if language not in ("python", "typescript"):
@@ -419,6 +480,55 @@ def run(
     if not guide_path.is_file():
         raise SystemExit(f"error: guide not found: {guide_path}")
 
+    claims_doc = claims.load_claims(CLAIMS_DIR, guide_id)
+    state: dict = {"sources": {}, "driver_out": None, "driver_finished": False}
+
+    if manifest.get("skip"):
+        rc = run_skipped(guide_id, manifest, guide_path, language, mode_override, state)
+    else:
+        rc = _run_project(
+            guide_id, manifest, guide_path, language, keep, verbose, auto_install, mode_override, state
+        )
+
+    # Claims check. Runs whatever happened above: claims the run couldn't reach
+    # report not_run, and code and unverifiable claims don't need the run.
+    false_claims = 0
+    if claims_doc is None:
+        log(f"no claims ledger at manifests/claims/{guide_id}.json; claims check not run")
+    else:
+        results = claims.evaluate(
+            claims_doc,
+            guide_path.read_text(encoding="utf-8"),
+            state["sources"],
+            state["driver_out"],
+            state["driver_finished"],
+        )
+        false_claims = claims.report(results)["false"]
+
+    reasons = []
+    if rc != 0:
+        reasons.append("the run or its checks failed")
+    if false_claims:
+        reasons.append(f"{false_claims} claim(s) the code contradicts")
+    if manifest.get("skip"):
+        reasons.append("run skipped")
+    final = 1 if (rc != 0 or false_claims) else 0
+    print(f"\nRESULT: {'FAIL ❌' if final else 'PASS ✅'}" + (f" ({'; '.join(reasons)})" if reasons else ""))
+    return final
+
+
+def _run_project(
+    guide_id: str,
+    manifest: dict,
+    guide_path: Path,
+    language: str,
+    keep: bool,
+    verbose: bool,
+    auto_install: bool,
+    mode_override: str | None,
+    state: dict,
+) -> int:
+    """Extract, check, and run one guide end to end. Fills `state` for the claims check."""
     # Prerequisites.
     ensure_tool("temporal", "temporal", auto_install)
     if language == "python":
@@ -436,31 +546,11 @@ def run(
 
     try:
         # 1. Reconstruct the project from the guide's code blocks.
-        extract = manifest.get("extract", {})
-        exclude = ",".join(extract.get("exclude", []))
-        mode = mode_override or extract.get("mode", "concat-header")
-        if mode_override:
-            log(f"extract mode override: {mode}")
         src_dir = workdir / "src"
-        # The fenced-block tag to extract. Defaults to the language name; a guide
-        # that fences TypeScript as `ts` sets extract.lang.
-        fence_lang = extract.get("lang", language)
-        cmd = [sys.executable, str(EXTRACT_SCRIPT), str(guide_path), str(src_dir), "--lang", fence_lang, "--mode", mode]
-        if exclude:
-            cmd += ["--exclude", exclude]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            log("extraction failed:")
-            print(res.stdout)
-            print(res.stderr, file=sys.stderr)
+        extracted = extract_project(guide_path, src_dir, manifest, language, mode_override)
+        if extracted is None:
             return 1
-        extracted = json.loads(res.stdout)
-        log(f"extracted {len(extracted['written'])} files: {', '.join(extracted['written'])}")
-        if extracted.get("excerpts"):
-            log(f"skipped {extracted['excerpts']} block(s) marked excerpt")
-        packages = extracted.get("packages", [])
-        if packages:
-            log(f"created {len(packages)} package marker(s): {', '.join(packages)}")
+        state["sources"] = read_sources(src_dir, extracted["written"])
 
         copy_driver_files(src_dir, manifest.get("driver_files", {}))
 
@@ -554,6 +644,8 @@ def run(
                 break
         if verbose:
             print(driver_out)
+        state["driver_out"] = driver_out
+        state["driver_finished"] = driver_rc == 0
 
         # 5. Assertions.
         checks = manifest.get("assert", {})
@@ -575,7 +667,7 @@ def run(
                   f"(checks.fail_on_findings is set)")
         all_pass = run_pass and not static_fatal
         print("-" * 60)
-        print("RESULT:", "PASS ✅" if all_pass else "FAIL ❌")
+        print("RUN:", "PASS ✅" if all_pass else "FAIL ❌")
         print("=" * 60)
 
         if not run_pass:

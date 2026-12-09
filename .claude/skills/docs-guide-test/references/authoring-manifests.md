@@ -14,7 +14,10 @@ Not every guide can run cleanly on a local machine. Classify it before writing a
 - **Cloud / environment-bound** — requires Temporal Cloud, a cloud account, or special infrastructure. Out of scope;
   write a `skip` manifest.
 
-A `skip` manifest records the decision so the guide isn't silently untested:
+A `skip` manifest records the decision so the guide isn't silently untested. A skipped guide still gets its code
+extracted, its static checks, and its `code` and `unverifiable` claims checked (see
+[authoring-claims.md](authoring-claims.md)); only the server, worker, and driver are skipped. Add `extract` settings to a
+skip manifest when the guide needs a non-default extraction mode:
 
 ```json
 {

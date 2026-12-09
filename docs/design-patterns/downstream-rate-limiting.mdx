@@ -77,12 +77,15 @@ The following describes each step in the diagram:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# worker.py
+<!--SNIPSTART python-pattern-downstream-rate-limiting-worker-->
+[python-sandbox/design-patterns/downstream-rate-limiting/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/downstream-rate-limiting/worker.py)
+```py
 # This is a dedicated worker for rate-limited activities.
 # You will also need a separate worker registered on your workflow task queue.
 from temporalio.worker import Worker
+
 from activities import call_api
+
 
 async def run_worker(client):
     worker = Worker(
@@ -93,38 +96,48 @@ async def run_worker(client):
     )
     await worker.run()
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-downstream-rate-limiting-worker-->
+[go-sandbox/design-patterns/downstream-rate-limiting/worker.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/downstream-rate-limiting/worker.go)
 ```go
-// main.go
-// This is a dedicated worker for rate-limited activities.
+import (
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+)
+
+// RunRateLimitedWorker runs a dedicated worker for rate-limited activities.
 // You will also need a separate worker registered on your workflow task queue.
-w := worker.New(c, "rate-limited-tq", worker.Options{
-    TaskQueueActivitiesPerSecond: 5.0,
-})
-w.RegisterActivity(CallApi)
-if err := w.Run(worker.InterruptCh()); err != nil {
-    log.Fatalf("worker error: %v", err)
+func RunRateLimitedWorker(c client.Client, interruptCh <-chan interface{}) error {
+	w := worker.New(c, "rate-limited-tq", worker.Options{
+		TaskQueueActivitiesPerSecond: 5.0,
+	})
+	w.RegisterActivity(CallApi)
+	return w.Run(interruptCh)
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-downstream-rate-limiting-worker {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/WorkerSetup.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/WorkerSetup.java)
 ```java
-// WorkerSetup.java
 // This is a dedicated worker for rate-limited activities.
 // You will also need a separate worker registered on your workflow task queue.
-WorkerOptions rateLimitedOptions = WorkerOptions.newBuilder()
-        .setMaxTaskQueueActivitiesPerSecond(5.0)
-        .build();
+WorkerOptions rateLimitedOptions =
+    WorkerOptions.newBuilder().setMaxTaskQueueActivitiesPerSecond(5.0).build();
 
 Worker rateLimitedWorker = factory.newWorker("rate-limited-tq", rateLimitedOptions);
 rateLimitedWorker.registerActivitiesImplementations(new RateLimitedActivitiesImpl());
 factory.start();
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -134,43 +147,65 @@ factory.start();
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-downstream-rate-limiting-activity-->
+[python-sandbox/design-patterns/downstream-rate-limiting/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/downstream-rate-limiting/activities.py)
+```py
 from temporalio import activity
+
+from downstream_api import downstream_api
+
 
 @activity.defn
 async def call_api(input: str) -> str:
     return await downstream_api.call(input)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-downstream-rate-limiting-activity-->
+[go-sandbox/design-patterns/downstream-rate-limiting/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/downstream-rate-limiting/activities.go)
 ```go
-// activities.go
+import "context"
+
 func CallApi(ctx context.Context, input string) (string, error) {
-    return downstreamApi.Call(input)
+	return downstreamApi.Call(input)
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-downstream-rate-limiting-activity-interface-->
+[java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/RateLimitedActivities.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/RateLimitedActivities.java)
 ```java
-// RateLimitedActivities.java
+import io.temporal.activity.ActivityInterface;
+import io.temporal.activity.ActivityMethod;
+
 @ActivityInterface
 public interface RateLimitedActivities {
-    @ActivityMethod
-    String callApi(String input);
-}
-
-public class RateLimitedActivitiesImpl implements RateLimitedActivities {
-    @Override
-    public String callApi(String input) {
-        return downstreamApi.call(input);
-    }
+  @ActivityMethod
+  String callApi(String input);
 }
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-downstream-rate-limiting-activity-->
+[java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/RateLimitedActivitiesImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/RateLimitedActivitiesImpl.java)
+```java
+public class RateLimitedActivitiesImpl implements RateLimitedActivities {
+  private final DownstreamApi downstreamApi = DownstreamApi.INSTANCE;
+
+  @Override
+  public String callApi(String input) {
+    return downstreamApi.call(input);
+  }
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -180,11 +215,16 @@ public class RateLimitedActivitiesImpl implements RateLimitedActivities {
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-downstream-rate-limiting-workflow-->
+[python-sandbox/design-patterns/downstream-rate-limiting/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/downstream-rate-limiting/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
-from activities import call_api
+
+with workflow.unsafe.imports_passed_through():
+    from activities import call_api
+
 
 @workflow.defn
 class MyWorkflow:
@@ -197,45 +237,61 @@ class MyWorkflow:
             start_to_close_timeout=timedelta(seconds=30),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-downstream-rate-limiting-workflow-->
+[go-sandbox/design-patterns/downstream-rate-limiting/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/downstream-rate-limiting/workflow.go)
 ```go
-// workflow.go
-func MyWorkflow(ctx workflow.Context, input string) (string, error) {
-    ao := workflow.ActivityOptions{
-        TaskQueue:           "rate-limited-tq",
-        StartToCloseTimeout: 30 * time.Second,
-    }
-    ctx = workflow.WithActivityOptions(ctx, ao)
+import (
+	"time"
 
-    var result string
-    err := workflow.ExecuteActivity(ctx, CallApi, input).Get(ctx, &result)
-    return result, err
+	"go.temporal.io/sdk/workflow"
+)
+
+func MyWorkflow(ctx workflow.Context, input string) (string, error) {
+	ao := workflow.ActivityOptions{
+		TaskQueue:           "rate-limited-tq",
+		StartToCloseTimeout: 30 * time.Second,
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
+
+	var result string
+	err := workflow.ExecuteActivity(ctx, CallApi, input).Get(ctx, &result)
+	return result, err
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-downstream-rate-limiting-workflow-->
+[java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/MyWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/downstream-rate-limiting/src/main/java/io/temporal/docs/designpatterns/downstreamratelimiting/MyWorkflowImpl.java)
 ```java
-// MyWorkflowImpl.java
-public class MyWorkflowImpl implements MyWorkflow {
-    private final RateLimitedActivities rateLimitedActivities =
-        Workflow.newActivityStub(RateLimitedActivities.class,
-            ActivityOptions.newBuilder()
-                .setTaskQueue("rate-limited-tq")
-                .setStartToCloseTimeout(Duration.ofSeconds(30))
-                .build()
-        );
+import io.temporal.activity.ActivityOptions;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
 
-    @Override
-    public String run(String input) {
-        return rateLimitedActivities.callApi(input);
-    }
+public class MyWorkflowImpl implements MyWorkflow {
+  private final RateLimitedActivities rateLimitedActivities =
+      Workflow.newActivityStub(
+          RateLimitedActivities.class,
+          ActivityOptions.newBuilder()
+              .setTaskQueue("rate-limited-tq")
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .build());
+
+  @Override
+  public String run(String input) {
+    return rateLimitedActivities.callApi(input);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
