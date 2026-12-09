@@ -64,28 +64,32 @@ When the batch is full (indicating more data to process), the Workflow calls Con
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-continue-as-new-batch-->
+[python-sandbox/design-patterns/continue-as-new/data_processor_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/continue-as-new/data_processor_workflow.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from activities import fetchBatch, process
+    from activities import fetch_batch, process
+    from shared import BATCH_SIZE
 
-BATCH_SIZE = 100
 
 @workflow.defn
 class DataProcessorWorkflow:
     @workflow.run
-    async def run(self, cursor: str, total_processed: int = 0) -> None:
+    async def run(self, cursor: str, total_processed: int = 0) -> int:
         batch = await workflow.execute_activity(
-            fetchBatch, args=[cursor, BATCH_SIZE],
+            fetch_batch,
+            args=[cursor, BATCH_SIZE],
             start_to_close_timeout=timedelta(seconds=60),
         )
 
         for record in batch:
             await workflow.execute_activity(
-                process, record,
+                process,
+                record,
                 start_to_close_timeout=timedelta(seconds=60),
             )
             total_processed += 1
@@ -95,59 +99,73 @@ class DataProcessorWorkflow:
             # More data to process - continue as new with updated state
             workflow.continue_as_new(args=[cursor, total_processed])
         # Otherwise complete normally
+        return total_processed
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-continue-as-new-batch-->
+[go-sandbox/design-patterns/continue-as-new/data_processor_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/continue-as-new/data_processor_workflow.go)
 ```go
-// data_processor_workflow.go
-const BatchSize = 100
+func DataProcessorWorkflow(ctx workflow.Context, cursor string, totalProcessed int) (int, error) {
+	ao := workflow.ActivityOptions{StartToCloseTimeout: time.Minute}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-func DataProcessorWorkflow(ctx workflow.Context, cursor string, totalProcessed int) error {
-    ao := workflow.ActivityOptions{StartToCloseTimeout: time.Minute}
-    ctx = workflow.WithActivityOptions(ctx, ao)
+	var batch []Record
+	err := workflow.ExecuteActivity(ctx, FetchBatch, cursor, BatchSize).Get(ctx, &batch)
+	if err != nil {
+		return 0, err
+	}
 
-    var batch []Record
-    err := workflow.ExecuteActivity(ctx, FetchBatch, cursor, BatchSize).Get(ctx, &batch)
-    if err != nil {
-        return err
-    }
+	for _, record := range batch {
+		err = workflow.ExecuteActivity(ctx, Process, record).Get(ctx, nil)
+		if err != nil {
+			return 0, err
+		}
+		totalProcessed++
+		cursor = record.ID
+	}
 
-    for _, record := range batch {
-        err = workflow.ExecuteActivity(ctx, Process, record).Get(ctx, nil)
-        if err != nil {
-            return err
-        }
-        totalProcessed++
-        cursor = record.ID
-    }
-
-    if len(batch) == BatchSize {
-        // More data to process - continue as new with updated state
-        return workflow.NewContinueAsNewError(ctx, DataProcessorWorkflow, cursor, totalProcessed)
-    }
-    // Otherwise complete normally
-    return nil
+	if len(batch) == BatchSize {
+		// More data to process - continue as new with updated state
+		return 0, workflow.NewContinueAsNewError(ctx, DataProcessorWorkflow, cursor, totalProcessed)
+	}
+	// Otherwise complete normally
+	return totalProcessed, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-continue-as-new-batch-interface-->
+[java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWorkflow.java)
 ```java
-// DataProcessorWorkflowImpl.java
 @WorkflowInterface
 public interface DataProcessorWorkflow {
   @WorkflowMethod
-  void processData(String cursor, int totalProcessed);
+  int processData(String cursor, int totalProcessed);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-continue-as-new-batch-->
+[java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWorkflowImpl.java)
+```java
 public class DataProcessorWorkflowImpl implements DataProcessorWorkflow {
   private static final int BATCH_SIZE = 100;
 
+  private final DataActivities activities =
+      Workflow.newActivityStub(
+          DataActivities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofMinutes(1)).build());
+
   @Override
-  public void processData(String cursor, int totalProcessed) {
+  public int processData(String cursor, int totalProcessed) {
     List<Record> batch = activities.fetchBatch(cursor, BATCH_SIZE);
 
     for (Record record : batch) {
@@ -163,28 +181,27 @@ public class DataProcessorWorkflowImpl implements DataProcessorWorkflow {
       continueAsNew.processData(cursor, totalProcessed);
     }
     // Otherwise complete normally
+    return totalProcessed;
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-continue-as-new-batch-->
+[typescript-sandbox/src/design-patterns/continue-as-new/data-processor-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/continue-as-new/data-processor-workflow.ts)
+```ts
 import { continueAsNew, proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
+import { BATCH_SIZE } from './shared';
 
 const { fetchBatch, process } = proxyActivities<typeof activities>({
   startToCloseTimeout: '1 minute',
 });
 
-const BATCH_SIZE = 100;
-
-export async function dataProcessorWorkflow(
-  cursor: string,
-  totalProcessed: number = 0
-): Promise<void> {
+export async function dataProcessorWorkflow(cursor: string, totalProcessed: number = 0): Promise<number> {
   const batch = await fetchBatch(cursor, BATCH_SIZE);
 
   for (const record of batch) {
@@ -198,8 +215,10 @@ export async function dataProcessorWorkflow(
     await continueAsNew<typeof dataProcessorWorkflow>(cursor, totalProcessed);
   }
   // Otherwise complete normally
+  return totalProcessed;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -210,7 +229,7 @@ In Java, `Workflow.newContinueAsNewStub()` creates a typed stub.
 In TypeScript, `continueAsNew()` throws a special error that the runtime intercepts.
 In Python, `workflow.continue_as_new()` immediately stops the current execution and starts a new one.
 In Go, `workflow.NewContinueAsNewError()` returns a special error that signals the runtime to continue as new.
-If the batch is smaller than `BATCH_SIZE`, no more data remains and the Workflow completes.
+If the batch is smaller than `BATCH_SIZE`, no more data remains, and the Workflow completes and returns the total.
 
 ## Implementation
 
@@ -221,134 +240,174 @@ Instead of tracking iteration counts manually, you can use the SDK's built-in su
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-continue-as-new-suggested-->
+[python-sandbox/design-patterns/continue-as-new/data_processor_with_suggestion_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/continue-as-new/data_processor_with_suggestion_workflow.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 
-@workflow.defn
-class DataProcessorWorkflow:
-    @workflow.run
-    async def run(self, cursor: str, total_processed: int = 0) -> None:
-        batch = await workflow.execute_activity(
-            fetchBatch, args=[cursor, BATCH_SIZE],
-            start_to_close_timeout=timedelta(seconds=60),
-        )
+with workflow.unsafe.imports_passed_through():
+    from activities import fetch_batch, process
+    from shared import BATCH_SIZE
 
-        for record in batch:
-            await workflow.execute_activity(
-                process, record,
+
+@workflow.defn
+class DataProcessorWithSuggestionWorkflow:
+    @workflow.run
+    async def run(self, cursor: str, total_processed: int = 0) -> int:
+        while True:
+            batch = await workflow.execute_activity(
+                fetch_batch,
+                args=[cursor, BATCH_SIZE],
                 start_to_close_timeout=timedelta(seconds=60),
             )
-            total_processed += 1
-            cursor = record.id
 
-            # Check if history is getting large
-            if workflow.info().is_continue_as_new_suggested():
-                workflow.continue_as_new(args=[cursor, total_processed])
+            for record in batch:
+                await workflow.execute_activity(
+                    process,
+                    record,
+                    start_to_close_timeout=timedelta(seconds=60),
+                )
+                total_processed += 1
+                cursor = record.id
 
-        # Continue processing or complete
+                # Check if history is getting large
+                if workflow.info().is_continue_as_new_suggested():
+                    workflow.continue_as_new(args=[cursor, total_processed])
+
+            if len(batch) < BATCH_SIZE:
+                # No more data to process
+                return total_processed
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-continue-as-new-suggested-->
+[go-sandbox/design-patterns/continue-as-new/data_processor_with_suggestion_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/continue-as-new/data_processor_with_suggestion_workflow.go)
 ```go
-// data_processor_workflow.go
-func DataProcessorWorkflow(ctx workflow.Context, cursor string, totalProcessed int) error {
-    ao := workflow.ActivityOptions{StartToCloseTimeout: time.Minute}
-    ctx = workflow.WithActivityOptions(ctx, ao)
+func DataProcessorWithSuggestionWorkflow(ctx workflow.Context, cursor string, totalProcessed int) (int, error) {
+	ao := workflow.ActivityOptions{StartToCloseTimeout: time.Minute}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-    var batch []Record
-    err := workflow.ExecuteActivity(ctx, FetchBatch, cursor, BatchSize).Get(ctx, &batch)
-    if err != nil {
-        return err
-    }
+	for {
+		var batch []Record
+		err := workflow.ExecuteActivity(ctx, FetchBatch, cursor, BatchSize).Get(ctx, &batch)
+		if err != nil {
+			return 0, err
+		}
 
-    for _, record := range batch {
-        err = workflow.ExecuteActivity(ctx, Process, record).Get(ctx, nil)
-        if err != nil {
-            return err
-        }
-        totalProcessed++
-        cursor = record.ID
+		for _, record := range batch {
+			err = workflow.ExecuteActivity(ctx, Process, record).Get(ctx, nil)
+			if err != nil {
+				return 0, err
+			}
+			totalProcessed++
+			cursor = record.ID
 
-        // Check if history is getting large
-        if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
-            return workflow.NewContinueAsNewError(ctx, DataProcessorWorkflow, cursor, totalProcessed)
-        }
-    }
+			// Check if history is getting large
+			if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
+				return 0, workflow.NewContinueAsNewError(ctx, DataProcessorWithSuggestionWorkflow, cursor, totalProcessed)
+			}
+		}
 
-    // Continue processing or complete
-    return nil
+		if len(batch) < BatchSize {
+			// No more data to process
+			return totalProcessed, nil
+		}
+	}
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-continue-as-new-suggested-->
+[java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWithSuggestionWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/continue-as-new/src/main/java/io/temporal/docs/designpatterns/continueasnew/DataProcessorWithSuggestionWorkflowImpl.java)
 ```java
-// DataProcessorWorkflowImpl.java
-public class DataProcessorWorkflowImpl implements DataProcessorWorkflow {
+public class DataProcessorWithSuggestionWorkflowImpl
+    implements DataProcessorWithSuggestionWorkflow {
+  private static final int BATCH_SIZE = 100;
+
+  private final DataActivities activities =
+      Workflow.newActivityStub(
+          DataActivities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofMinutes(1)).build());
 
   @Override
-  public void processData(String cursor, int totalProcessed) {
-    List<Record> batch = activities.fetchBatch(cursor, BATCH_SIZE);
+  public int processData(String cursor, int totalProcessed) {
+    while (true) {
+      List<Record> batch = activities.fetchBatch(cursor, BATCH_SIZE);
 
-    for (Record record : batch) {
-      activities.process(record);
-      totalProcessed++;
-      cursor = record.getId();
+      for (Record record : batch) {
+        activities.process(record);
+        totalProcessed++;
+        cursor = record.getId();
 
-      // Check if history is getting large
-      if (Workflow.getInfo().isContinueAsNewSuggested()) {
-        DataProcessorWorkflow continueAsNew =
-            Workflow.newContinueAsNewStub(DataProcessorWorkflow.class);
-        continueAsNew.processData(cursor, totalProcessed);
-        return;
+        // Check if history is getting large
+        if (Workflow.getInfo().isContinueAsNewSuggested()) {
+          DataProcessorWithSuggestionWorkflow continueAsNew =
+              Workflow.newContinueAsNewStub(DataProcessorWithSuggestionWorkflow.class);
+          continueAsNew.processData(cursor, totalProcessed);
+        }
+      }
+
+      if (batch.size() < BATCH_SIZE) {
+        // No more data to process
+        return totalProcessed;
       }
     }
-
-    // Continue processing or complete
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-continue-as-new-suggested-->
+[typescript-sandbox/src/design-patterns/continue-as-new/data-processor-with-suggestion-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/continue-as-new/data-processor-with-suggestion-workflow.ts)
+```ts
 import { continueAsNew, workflowInfo, proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
+import { BATCH_SIZE } from './shared';
 
 const { fetchBatch, process } = proxyActivities<typeof activities>({
   startToCloseTimeout: '1 minute',
 });
 
-export async function dataProcessorWorkflow(
-  cursor: string,
-  totalProcessed: number = 0
-): Promise<void> {
-  const batch = await fetchBatch(cursor, BATCH_SIZE);
+export async function dataProcessorWithSuggestionWorkflow(cursor: string, totalProcessed: number = 0): Promise<number> {
+  for (;;) {
+    const batch = await fetchBatch(cursor, BATCH_SIZE);
 
-  for (const record of batch) {
-    await process(record);
-    totalProcessed++;
-    cursor = record.id;
+    for (const record of batch) {
+      await process(record);
+      totalProcessed++;
+      cursor = record.id;
 
-    // Check if history is getting large
-    if (workflowInfo().continueAsNewSuggested) {
-      await continueAsNew<typeof dataProcessorWorkflow>(cursor, totalProcessed);
+      // Check if history is getting large
+      if (workflowInfo().continueAsNewSuggested) {
+        await continueAsNew<typeof dataProcessorWithSuggestionWorkflow>(cursor, totalProcessed);
+      }
+    }
+
+    if (batch.length < BATCH_SIZE) {
+      // No more data to process
+      return totalProcessed;
     }
   }
-
-  // Continue processing or complete
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
+
+This version keeps fetching batches in the same run and continues as new only when Temporal suggests it, carrying the cursor and total forward. It completes when a batch comes back smaller than `BATCH_SIZE`.
 
 Each SDK provides a method to check if the history is approaching the limit:
 - Java: `Workflow.getInfo().isContinueAsNewSuggested()`

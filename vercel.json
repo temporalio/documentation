@@ -30,12 +30,6 @@
       "maxDuration": 60
     }
   },
-  "crons": [
-    {
-      "path": "/api/feedback-digest",
-      "schedule": "0 15 * * *"
-    }
-  ],
   "rewrites": [
     {
       "source": "/.well-known/ai-catalog.json",

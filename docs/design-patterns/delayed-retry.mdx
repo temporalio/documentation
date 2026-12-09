@@ -70,11 +70,16 @@ The RetryPolicy's `MaximumAttempts` and `ScheduleToCloseTimeout` still apply —
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-delayed-retry-rate-limited-->
+[python-sandbox/design-patterns/delayed-retry/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-retry/activities.py)
+```py
 from datetime import timedelta
+
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
+
+from services import http_client
+
 
 @activity.defn
 async def call_api(endpoint: str) -> str:
@@ -94,92 +99,106 @@ async def call_api(endpoint: str) -> str:
 
     return response.text
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-retry-rate-limited-->
+[go-sandbox/design-patterns/delayed-retry/rate_limited_activity.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-retry/rate_limited_activity.go)
 ```go
-// rate_limited_activity.go
 func CallApi(ctx context.Context, endpoint string) (string, error) {
-    response, err := httpClient.Get(endpoint)
-    if err != nil {
-        return "", err
-    }
+	response, err := httpClient.Get(endpoint)
+	if err != nil {
+		return "", err
+	}
 
-    if response.StatusCode == 429 {
-        if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-            seconds, _ := strconv.Atoi(retryAfter)
-            return "", temporal.NewApplicationErrorWithOptions(
-                fmt.Sprintf("Rate limited — retrying after %ds", seconds),
-                "RateLimitError",
-                temporal.ApplicationErrorOptions{NextRetryDelay: time.Duration(seconds) * time.Second},
-            )
-        }
-        return "", temporal.NewApplicationError("Rate limited — retrying per RetryPolicy", "RateLimitError")
-    }
+	if response.StatusCode == 429 {
+		if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
+			seconds, _ := strconv.Atoi(retryAfter)
+			return "", temporal.NewApplicationErrorWithOptions(
+				fmt.Sprintf("Rate limited — retrying after %ds", seconds),
+				"RateLimitError",
+				temporal.ApplicationErrorOptions{NextRetryDelay: time.Duration(seconds) * time.Second},
+			)
+		}
+		return "", temporal.NewApplicationError("Rate limited — retrying per RetryPolicy", "RateLimitError")
+	}
 
-    return response.Body, nil
+	return response.Body, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-retry-rate-limited-->
+[java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/RateLimitedActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/RateLimitedActivityImpl.java)
 ```java
-// RateLimitedActivityImpl.java
-import io.temporal.activity.Activity;
 import io.temporal.failure.ApplicationFailure;
 import java.time.Duration;
 
 public class RateLimitedActivityImpl implements RateLimitedActivity {
-    @Override
-    public String callApi(String endpoint) {
-        ApiResponse response = httpClient.get(endpoint);
+  private final ApiClient httpClient;
 
-        if (response.getStatusCode() == 429) {
-            int retryAfterSeconds = response.getHeaderInt("Retry-After", 0);
-            if (retryAfterSeconds > 0) {
-                throw ApplicationFailure.newFailureWithCauseAndDelay(
-                    "Rate limited — retrying after " + retryAfterSeconds + "s",
-                    "RateLimitError",
-                    null,
-                    Duration.ofSeconds(retryAfterSeconds)
-                );
-            }
-            throw ApplicationFailure.newFailure("Rate limited — retrying per RetryPolicy", "RateLimitError");
-        }
+  public RateLimitedActivityImpl(ApiClient httpClient) {
+    this.httpClient = httpClient;
+  }
 
-        return response.getBody();
+  @Override
+  public String callApi(String endpoint) {
+    ApiResponse response = httpClient.get(endpoint);
+
+    if (response.getStatusCode() == 429) {
+      int retryAfterSeconds = response.getHeaderInt("Retry-After", 0);
+      if (retryAfterSeconds > 0) {
+        throw ApplicationFailure.newFailureWithCauseAndDelay(
+            "Rate limited — retrying after " + retryAfterSeconds + "s",
+            "RateLimitError",
+            null,
+            Duration.ofSeconds(retryAfterSeconds));
+      }
+      throw ApplicationFailure.newFailure(
+          "Rate limited — retrying per RetryPolicy", "RateLimitError");
     }
+
+    return response.getBody();
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-delayed-retry-rate-limited-->
+[typescript-sandbox/src/design-patterns/delayed-retry/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-retry/activities.ts)
+```ts
 import { ApplicationFailure } from '@temporalio/activity';
 
 export async function callApi(endpoint: string): Promise<string> {
-    const response = await fetch(endpoint);
+  const response = await fetch(endpoint);
 
-    if (response.status === 429) {
-        const retryAfterHeader = response.headers.get('Retry-After');
-        const retryAfterSeconds = retryAfterHeader != null ? parseInt(retryAfterHeader, 10) : undefined;
-        throw ApplicationFailure.create({
-            message: retryAfterSeconds != null
-                ? `Rate limited — retrying after ${retryAfterSeconds}s`
-                : 'Rate limited — retrying per RetryPolicy',
-            type: 'RateLimitError',
-            // Only override the interval when the header is present; fall back to RetryPolicy otherwise
-            nextRetryDelay: retryAfterSeconds != null ? `${retryAfterSeconds}s` : undefined,
-        });
-    }
+  if (response.status === 429) {
+    const retryAfterHeader = response.headers.get('Retry-After');
+    const retryAfterSeconds = retryAfterHeader != null ? parseInt(retryAfterHeader, 10) : undefined;
+    throw ApplicationFailure.create({
+      message:
+        retryAfterSeconds != null
+          ? `Rate limited — retrying after ${retryAfterSeconds}s`
+          : 'Rate limited — retrying per RetryPolicy',
+      type: 'RateLimitError',
+      // Only override the interval when the header is present; fall back to RetryPolicy otherwise
+      nextRetryDelay: retryAfterSeconds != null ? `${retryAfterSeconds}s` : undefined,
+    });
+  }
 
-    return response.text();
+  return response.text();
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -191,11 +210,16 @@ You can also set the delay dynamically based on the attempt number — for examp
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-delayed-retry-attempt-proportional-->
+[python-sandbox/design-patterns/delayed-retry/backoff_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-retry/backoff_activities.py)
+```py
 from datetime import timedelta
+
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
+
+from services import ServiceUnavailableError, downstream_service
+
 
 @activity.defn
 async def process(input: str) -> str:
@@ -211,83 +235,97 @@ async def process(input: str) -> str:
             next_retry_delay=timedelta(seconds=3 * attempt),
         ) from e
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-retry-attempt-proportional-->
+[go-sandbox/design-patterns/delayed-retry/backoff_activity.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-retry/backoff_activity.go)
 ```go
-// backoff_activity.go
 func Process(ctx context.Context, input string) (string, error) {
-    attempt := activity.GetInfo(ctx).Attempt
+	attempt := activity.GetInfo(ctx).Attempt
 
-    result, err := downstreamService.Call(input)
-    if err != nil {
-        // Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
-        return "", temporal.NewApplicationErrorWithOptions(
-            fmt.Sprintf("Service unavailable on attempt %d", attempt),
-            "ServiceUnavailable",
-            temporal.ApplicationErrorOptions{
-                Cause:          err,
-                NextRetryDelay: 3 * time.Second * time.Duration(attempt),
-            },
-        )
-    }
-    return result, nil
+	result, err := downstreamService.Call(input)
+	if err != nil {
+		// Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
+		return "", temporal.NewApplicationErrorWithOptions(
+			fmt.Sprintf("Service unavailable on attempt %d", attempt),
+			"ServiceUnavailable",
+			temporal.ApplicationErrorOptions{
+				Cause:          err,
+				NextRetryDelay: 3 * time.Second * time.Duration(attempt),
+			},
+		)
+	}
+	return result, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-retry-attempt-proportional-->
+[java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/BackoffActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/BackoffActivityImpl.java)
 ```java
-// BackoffActivityImpl.java
 import io.temporal.activity.Activity;
 import io.temporal.failure.ApplicationFailure;
 import java.time.Duration;
 
 public class BackoffActivityImpl implements BackoffActivity {
-    @Override
-    public String process(String input) {
-        int attempt = Activity.getExecutionContext().getInfo().getAttempt();
+  private final DownstreamService downstreamService;
 
-        try {
-            return downstreamService.call(input);
-        } catch (ServiceUnavailableException e) {
-            // Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
-            throw ApplicationFailure.newFailureWithCauseAndDelay(
-                "Service unavailable on attempt " + attempt,
-                "ServiceUnavailable",
-                e,
-                Duration.ofSeconds(3L * attempt)
-            );
-        }
+  public BackoffActivityImpl(DownstreamService downstreamService) {
+    this.downstreamService = downstreamService;
+  }
+
+  @Override
+  public String process(String input) {
+    int attempt = Activity.getExecutionContext().getInfo().getAttempt();
+
+    try {
+      return downstreamService.call(input);
+    } catch (ServiceUnavailableException e) {
+      // Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
+      throw ApplicationFailure.newFailureWithCauseAndDelay(
+          "Service unavailable on attempt " + attempt,
+          "ServiceUnavailable",
+          e,
+          Duration.ofSeconds(3L * attempt));
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-delayed-retry-attempt-proportional-->
+[typescript-sandbox/src/design-patterns/delayed-retry/backoff-activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-retry/backoff-activities.ts)
+```ts
 import { ApplicationFailure, activityInfo } from '@temporalio/activity';
+import { downstreamService } from './services';
 
 export async function process(input: string): Promise<string> {
-    const { attempt } = activityInfo();
+  const { attempt } = activityInfo();
 
-    try {
-        return await downstreamService.call(input);
-    } catch (e) {
-        // Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
-        throw ApplicationFailure.create({
-            message: `Service unavailable on attempt ${attempt}`,
-            type: 'ServiceUnavailable',
-            cause: e as Error,
-            nextRetryDelay: `${3 * attempt}s`,
-        });
-    }
+  try {
+    return await downstreamService.call(input);
+  } catch (e) {
+    // Custom delay: 3 seconds × attempt number (3s, 6s, 9s, …)
+    throw ApplicationFailure.create({
+      message: `Service unavailable on attempt ${attempt}`,
+      type: 'ServiceUnavailable',
+      cause: e as Error,
+      nextRetryDelay: `${3 * attempt}s`,
+    });
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -300,14 +338,17 @@ The `nextRetryDelay` set in the Activity overrides the interval only for the ret
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-delayed-retry-workflow-->
+[python-sandbox/design-patterns/delayed-retry/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-retry/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
     from activities import call_api
+
 
 @workflow.defn
 class ApiWorkflow:
@@ -324,75 +365,84 @@ class ApiWorkflow:
             ),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-retry-workflow-->
+[go-sandbox/design-patterns/delayed-retry/api_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-retry/api_workflow.go)
 ```go
-// api_workflow.go
 func ApiWorkflow(ctx workflow.Context, endpoint string) (string, error) {
-    ao := workflow.ActivityOptions{
-        StartToCloseTimeout: 10 * time.Second,
-        RetryPolicy: &temporal.RetryPolicy{
-            InitialInterval:    time.Second,
-            BackoffCoefficient: 2.0,
-            MaximumAttempts:    10,
-        },
-    }
-    ctx = workflow.WithActivityOptions(ctx, ao)
+	ao := workflow.ActivityOptions{
+		StartToCloseTimeout: 10 * time.Second,
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval:    time.Second,
+			BackoffCoefficient: 2.0,
+			MaximumAttempts:    10,
+		},
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-    var result string
-    err := workflow.ExecuteActivity(ctx, CallApi, endpoint).Get(ctx, &result)
-    return result, err
+	var result string
+	err := workflow.ExecuteActivity(ctx, CallApi, endpoint).Get(ctx, &result)
+	return result, err
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-retry-workflow-->
+[java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/ApiWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-retry/src/main/java/io/temporal/docs/designpatterns/delayedretry/ApiWorkflowImpl.java)
 ```java
-// ApiWorkflowImpl.java
 public class ApiWorkflowImpl implements ApiWorkflow {
-    private final RateLimitedActivity activities = Workflow.newActivityStub(
-        RateLimitedActivity.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(10))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setInitialInterval(Duration.ofSeconds(1))
-                .setBackoffCoefficient(2.0)
-                .setMaximumAttempts(10)
-                .build())
-            .build()
-    );
+  private final RateLimitedActivity activities =
+      Workflow.newActivityStub(
+          RateLimitedActivity.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(10))
+              .setRetryOptions(
+                  RetryOptions.newBuilder()
+                      .setInitialInterval(Duration.ofSeconds(1))
+                      .setBackoffCoefficient(2.0)
+                      .setMaximumAttempts(10)
+                      .build())
+              .build());
 
-    @Override
-    public String run(String endpoint) {
-        return activities.callApi(endpoint);
-    }
+  @Override
+  public String run(String endpoint) {
+    return activities.callApi(endpoint);
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-delayed-retry-workflow-->
+[typescript-sandbox/src/design-patterns/delayed-retry/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-retry/workflows.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const { callApi } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '10s',
-    retry: {
-        initialInterval: '1s',
-        backoffCoefficient: 2,
-        maximumAttempts: 10,
-    },
+  startToCloseTimeout: '10s',
+  retry: {
+    initialInterval: '1s',
+    backoffCoefficient: 2,
+    maximumAttempts: 10,
+  },
 });
 
 export async function apiWorkflow(endpoint: string): Promise<string> {
-    return await callApi(endpoint);
+  return await callApi(endpoint);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
