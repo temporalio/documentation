@@ -84,7 +84,7 @@ To weigh this against calling the same Operation from a Workflow, see [Choosing 
 - Get a handle to retrieve results, with the Operation token for asynchronous Operations
 - List and count Standalone Nexus Operation Executions using [List Filter](/list-filter) queries
 - Execute the same Operation from a Workflow or standalone with no handler code changes
-- Run follow-up work on your own Workers when the Operation finishes, using [completion callbacks](/nexus/standalone-operation-callbacks) (experimental)
+- Run follow-up work on your own Workers when the Operation closes, using [completion callbacks](/nexus/standalone-operation-callbacks) (Pre-release)
 
 ## Migrate a single-Operation caller Workflow to a Standalone Nexus Operation {/* #migrate-from-caller-workflow */}
 
@@ -96,8 +96,9 @@ handlers, and Workers do not change — only the caller side does.
 Considerations when migrating:
 
 - If the caller Workflow does more than one Operation call, or has business logic between calls,
-  keep the Workflow. Standalone Nexus Operations are only a fit when a single top-level Operation
-  is all the Workflow did.
+  keep the Workflow. Standalone Nexus Operations are a fit when a single top-level Operation
+  is all the Workflow did, or when the only other work is one step after it that a
+  [completion callback](/nexus/standalone-operation-callbacks) can run.
 - Pick a stable Operation ID if you previously relied on Workflow ID reuse semantics for
   deduplication.
 - Update Visibility queries that filtered by caller Workflow attributes.
