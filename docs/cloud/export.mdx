@@ -261,17 +261,11 @@ To export closed Executions, you must have:
 
 ## Configure an export sink {/* #configure */}
 
-### AWS
+Follow the guide for the cloud provider where your Namespace is hosted:
 
-[Export to AWS S3](/cloud/export/aws-export-s3)
-
-### GCP
-
-[Export to GCS](/cloud/export/gcp-export-gcs)
-
-### Azure
-
-[Export to Azure Blob Storage](/cloud/export/azure-export-blob-storage)
+- **AWS:** [Export to AWS S3](/cloud/export/aws-export-s3)
+- **GCP:** [Export to GCS](/cloud/export/gcp-export-gcs)
+- **Azure:** [Export to Azure Blob Storage](/cloud/export/azure-export-blob-storage)
 
 ## Choose which Executions to export {/* #execution-types */}
 
@@ -290,8 +284,10 @@ Disable Standalone Activity export in any of the following ways:
 
 - **Temporal Cloud UI:** In the Namespace **Export** settings, under **Select Executions to export**, clear **Standalone Activities**.
 - **Temporal CLI:** Pass `--disable-standalone-activity-export` to `temporal cloud namespace export s3 create`, `temporal cloud namespace export s3 update`, `temporal cloud namespace export gcs create`, or `temporal cloud namespace export gcs update`.
+  Requires Temporal Cloud CLI v0.3.0 or later.
 - **Cloud Ops API:** Set `filter.disable_standalone_activity_export` to `true` on `ExportSinkSpec` in `CreateNamespaceExportSink` or `UpdateNamespaceExportSink`.
 - **Terraform:** Set `filter.disable_standalone_activity_export = true` on the `temporalcloud_namespace_export_sink` resource.
+  Requires Terraform provider v1.14.0 or later.
 
 For example, with the Temporal CLI:
 
@@ -360,10 +356,11 @@ If your code deserializes exported files as `WorkflowExecutions`, see [Migrate f
 
 It can be useful to convert protos to another format to perform analytics on the data. To convert protos to parquet, follow 
 [the example Python Workflow](https://github.com/temporalio/samples-python/tree/main/cloud_export_to_parquet). Note that this example Workflow:
+* Deserializes exported files as `ExportedExecutions`.
 * Transforms the nested proto structure into a flat, tabular format.
-* Each row in the table represents a single history event from a Workflow. To preserve their relationship post-conversion, the `workflowID` and `runID` is included in every row.
-* Converts Workflow Executions only. It does not convert Standalone Activity records.
-* If you have enabled the codec server, the payload field is encrypted. This field may contain characters that are not recognized when loaded into a database so the payload field is excluded in this example.
+* Writes one row per history event for Workflow Executions. To preserve their relationship post-conversion, the `workflowID` and `runID` is included in every row.
+* Writes one row per Standalone Activity Execution, with its `ActivityId`, `RunId`, and Activity details.
+* If you encode or encrypt payloads with a [Payload Codec](/payload-codec), the payload field stays encoded. This field may contain characters that aren't recognized when loaded into a database so the payload field is excluded in this example.
 
 ## Export and High Availability Namespaces {/* #export-ha */}
 

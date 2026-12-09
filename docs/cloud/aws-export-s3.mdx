@@ -121,7 +121,7 @@ Run the `temporal cloud namespace export s3 create` command and provide the foll
 - `--role-arn`: The ARN of the AWS IAM role to use for the CloudFormation stack that has write permission to the S3 bucket.
 - `--bucket-name`: The name of the AWS S3 bucket.
 - `--region`: The AWS region the S3 bucket is in.
-- `--disable-standalone-activity-export`: (optional) Export Workflow Executions only. Standalone Activity Executions are exported by default.
+- `--disable-standalone-activity-export`: (optional) Export Workflow Executions only. Standalone Activity Executions are exported by default. Requires Temporal Cloud CLI v0.3.0 or later.
 
 For example:
 
@@ -214,6 +214,7 @@ The following is an example of the output:
 
 See the [terraform export support](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/namespace_export_sink) for setup instructions.
 To export Workflow Executions only, set `filter.disable_standalone_activity_export = true` on the `temporalcloud_namespace_export_sink` resource.
+This filter requires Terraform provider v1.14.0 or later.
 
 
 ### Next steps
