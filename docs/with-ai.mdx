@@ -146,8 +146,7 @@ forum answers, and blog while it works, so its answers come from current sources
 It needs no account or sign-in.
 
 The server at `https://docs.temporal.io/api/mcp` uses the Streamable HTTP transport and is rate limited per IP address.
-Don't include personal data in your questions. The server logs each question, the client name, and a hash of your IP
-address.
+Don't include personal data in your questions.
 
 ### Claude Code
 
@@ -179,13 +178,6 @@ For tools configured with JSON, such as Cursor, the entry looks like this:
   }
 }
 ```
-
-### Search community Slack answers with the sign-in server
-
-A second server also searches answers from the Temporal community Slack. To use it, add
-`https://temporal.mcp.kapa.ai` instead of the URL above. It needs a one-time sign-in with a Google or GitHub account
-through MCP OAuth, which not every MCP client supports. The server uses only an opaque user ID for rate limiting and
-doesn't read your name, email, or repositories.
 
 ## Temporal MCP server
 
