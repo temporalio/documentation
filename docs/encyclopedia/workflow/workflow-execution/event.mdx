@@ -167,7 +167,7 @@ Each field contains the Principal's `type` and `name_at_write_time`.
 - When a Worker already has the attempt, the cancel request leaves the Activity open. The Worker that acknowledges the cancellation is recorded. The user who requested cancellation is not.
 
 A retryable Failure leaves the Activity open and updates `last_worker_principal` only.
-A timeout closes the Activity with no caller, so `closed_by_principal` is not set.
+When a timeout closes the Activity Execution, there is no caller, so `closed_by_principal` is not set.
 A Heartbeat, a timeout, Terminate, Pause, Unpause, Reset, or Update Options leaves `last_worker_principal` unchanged.
 Pause, Unpause, Reset, and Update Options aren't stored on any Principal field.
 
@@ -197,7 +197,7 @@ The flags and their effects are in the [self-hosted table](#self-hosted).
 
 Recording a Principal increases the size of each attributed Event and adds data to Standalone Activity Execution state.
 
-After you turn a setting off, `started_by_principal` and `closed_by_principal` stay.
+After you turn off Standalone Activity attribution, `started_by_principal` and `closed_by_principal` stay.
 The next Worker poll, completion, Failure, or cancellation acknowledgement clears `last_worker_principal`.
 
 ### Self-hosted Temporal {/* #self-hosted */}
