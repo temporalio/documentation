@@ -87,9 +87,7 @@ use std::time::Duration;
 
 use nexus_rpc::service;
 use serde::{Deserialize, Serialize};
-use temporalio_client::{
-    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowStartOptions,
-};
+use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, Url};
 use temporalio_macros::{workflow, workflow_methods};
 use temporalio_sdk::{
     Runtime, Worker, WorkerOptions, WorkflowContext, WorkflowContextView, WorkflowResult,
@@ -156,6 +154,7 @@ The handler returns after the Workflow starts. The client attaches the Nexus com
 The client also adds links between the caller and backing Workflow Executions. See [Nexus execution debugging](/nexus/execution-debugging#bi-directional-linking).
 
 Pass a business-meaningful Workflow ID in the Operation input. The `greet` handler starts a Workflow with that ID in the handler Namespace.
+Use `client.workflow_start_options()` to build options that target the handler Worker's Task Queue.
 Use the same Workflow ID for retries of the same invocation. Reusing it for unrelated work can cause a delayed cancellation to target the wrong Workflow Execution.
 
 <!--SNIPSTART rust-nexus-greeting-async-handler-->
@@ -164,16 +163,13 @@ Use the same Workflow ID for retries of the same invocation. Reusing it for unre
     #[temporal_operation]
     async fn greet(
         &self,
-        ctx: NexusContext,
+        _ctx: NexusContext,
         client: TemporalNexusClient,
         input: GreetingInput,
     ) -> Result<TemporalOperationResult<String>, TemporalOperationError> {
+        let options = client.workflow_start_options(input.workflow_id).build();
         client
-            .start_workflow(
-                GreetingWorkflow::run,
-                input.name,
-                WorkflowStartOptions::new(ctx.info().task_queue.clone(), input.workflow_id).build(),
-            )
+            .start_workflow(GreetingWorkflow::run, input.name, options)
             .await
     }
 }
@@ -200,7 +196,7 @@ impl GreetingWorkflow {
 
 :::tip
 
-To [attach multiple Nexus callers to the same running Workflow](/nexus/operations#attaching-multiple-nexus-callers), have them use the same Workflow ID and set `.id_conflict_policy(WorkflowIdConflictPolicy::UseExisting)` on `WorkflowStartOptions`. Import `WorkflowIdConflictPolicy` from `temporalio_client`.
+To [attach multiple Nexus callers to the same running Workflow](/nexus/operations#attaching-multiple-nexus-callers), have them use the same Workflow ID and call `.id_conflict_policy(WorkflowIdConflictPolicy::UseExisting)` on the builder. Import `WorkflowIdConflictPolicy` from `temporalio_client`.
 
 :::
 
