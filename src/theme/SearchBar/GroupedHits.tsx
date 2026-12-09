@@ -4,11 +4,11 @@ import { Hit } from './Hit';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
 
 interface GroupedHitsProps {
-  selectedIndex: number;
+  selectedHitId: string | null;
   onNavigate: () => void;
 }
 
-export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
+export function GroupedHits({ selectedHitId, onNavigate }: GroupedHitsProps) {
   const { items, sendEvent } = useHits();
   const titleCounts = items.reduce((counts: Map<string, number>, hit: any) => {
     const title = hit.hierarchy?.[hit.type] || hit.hierarchy?.lvl1;
@@ -33,8 +33,6 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
   if (categories.length === 0) {
     return null;
   }
-
-  let hitIndex = 0;
 
   return (
     <>
@@ -95,7 +93,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={page.objectID}
                               hit={page}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={page.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={false}
                               languageLabel={language ? languageLabel(language) : undefined}
@@ -109,7 +107,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={firstAnchorAsPage.objectID}
                               hit={firstAnchorAsPage}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={firstAnchorAsPage.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={false}
                               languageLabel={language ? languageLabel(language) : undefined}
@@ -126,7 +124,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={anchor.objectID}
                               hit={anchor}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={anchor.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={true}
                               isLastAnchor={anchorIndex === remainingAnchors.length - 1}

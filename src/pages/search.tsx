@@ -11,6 +11,12 @@ import {
   getInitialLanguageFilter,
   SDK_LANGUAGE_STORAGE_KEY,
 } from '../theme/SearchBar/SDKLanguageFilter';
+import {
+  SDK_REFERENCE_SECTION_ID,
+  SdkReferenceIndex,
+  SdkReferenceResults,
+  useReferenceSearch,
+} from '../theme/SearchBar/SdkReferenceResults';
 import { getLanguageLabel, getSectionLabel } from '../theme/SearchBar/sectionLabel';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../constants/algolia';
 import '../theme/SearchBar/styles.css';
@@ -109,17 +115,56 @@ function SearchResultItem({
 // registers an insights-aware widget, and with `insights: true` on the tree
 // that auto-fires a "Hits Viewed" event for whatever it renders — including
 // the default browse results Algolia returns for an empty query.
-function SearchResultsSection() {
+function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string[] }) {
   const { query } = useSearchBox();
+  const references = useReferenceSearch(query, selectedLanguages);
+  const { nbHits } = useStats();
+  const hasReferences = references.count > 0;
+
+  useEffect(() => {
+    if (hasReferences && window.location.hash === `#${SDK_REFERENCE_SECTION_ID}`) {
+      document.getElementById(SDK_REFERENCE_SECTION_ID)?.scrollIntoView();
+    }
+  }, [hasReferences]);
+
+  useEffect(() => {
+    if (query && references.settled && nbHits === 0 && !hasReferences) {
+      trackNoResults(query);
+    }
+  }, [query, references.settled, nbHits, hasReferences]);
 
   if (!query) {
     return <div className="search-page-empty">Enter a search term to find documentation</div>;
   }
 
-  return <SearchResultsList query={query} />;
+  return (
+    <>
+      {hasReferences && (
+        <a className="sdk-reference-jump-link" href={`#${SDK_REFERENCE_SECTION_ID}`}>
+          Jump to SDK API Reference
+        </a>
+      )}
+      <div className={hasReferences ? 'search-page-columns' : undefined}>
+        <SearchResultsList query={query} settled={references.settled} hasReferences={hasReferences} />
+        {references.enabled && (
+          <SdkReferenceIndex languages={references.languages} hitsPerPage={8}>
+            <SdkReferenceResults />
+          </SdkReferenceIndex>
+        )}
+      </div>
+    </>
+  );
 }
 
-function SearchResultsList({ query }: { query: string }) {
+function SearchResultsList({
+  query,
+  settled,
+  hasReferences,
+}: {
+  query: string;
+  settled: boolean;
+  hasReferences: boolean;
+}) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits();
   const { nbHits } = useStats();
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -144,18 +189,17 @@ function SearchResultsList({ query }: { query: string }) {
     return () => observer.disconnect();
   }, [isLastPage, showMore]);
 
-  useEffect(() => {
-    if (items.length === 0) {
-      trackNoResults(query);
-    }
-  }, [query, items.length]);
-
   if (items.length === 0) {
-    return <div className="search-page-no-results">No results found for "{query}"</div>;
+    if (!settled) return null;
+    return (
+      <div className="search-page-no-results">
+        No {hasReferences ? 'documentation ' : ''}results found for "{query}"
+      </div>
+    );
   }
 
   return (
-    <>
+    <div className="search-page-docs">
       <div className="search-page-stats">{nbHits.toLocaleString()} documents found</div>
       <div className="search-page-results">
         {items.map((hit: any) => (
@@ -166,7 +210,7 @@ function SearchResultsList({ query }: { query: string }) {
       <div ref={sentinelRef} className="search-page-sentinel">
         {!isLastPage && <div className="search-page-loading">Loading more results...</div>}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -321,7 +365,7 @@ function SearchPageContent() {
         />
         <SearchInput />
         <LanguageFilter selectedLanguages={selectedLanguages} onLanguageChange={handleLanguageChange} />
-        <SearchResultsSection />
+        <SearchResultsSection selectedLanguages={selectedLanguages} />
       </InstantSearch>
     </div>
   );
