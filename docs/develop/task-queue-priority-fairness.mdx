@@ -574,13 +574,13 @@ await workflow.execute_activity(
 ```
 </SdkTabs.Python>
 <SdkTabs.Ruby>
-This example starts a standalone Activity from a client.
+This example starts a Standalone Activity from a Temporal Client.
 Set `start_to_close_timeout` or `schedule_to_close_timeout`.
 
 ```ruby
 client.start_activity(
   MyActivity, "input-arg",
-  id: "my-workflow-id",
+  id: "standalone-activity-id",
   task_queue: "my-task-queue",
   start_to_close_timeout: 5,
   priority: Temporalio::Priority.new(
