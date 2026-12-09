@@ -213,6 +213,11 @@ Adding or moving pages usually requires:
 - `yarn report:snipsync-coverage` reports the share of SDK code lines that come from Snipsync. On a pull request, the
   Snipsync Coverage workflow comments when the change moves that number. Replacing a synced block with hand-written code
   lowers it. See [UTILITIES.md](./readme/UTILITIES.md#snipsync-coverage).
+- On a pull request, the Check Unsynced Code workflow finds SDK code blocks outside Snipsync markers in the pages the pull
+  request changes, and comments with what it found. It names the snippet to use when `documentation-sdk-code-examples`
+  already has the code, and otherwise opens a draft pull request there with the code the pull request added. Finish
+  that pull request, merge it, then replace each block with its markers. See
+  [AUTOMATIONS.md](./readme/AUTOMATIONS.md#pull-request-checks).
 
 ## Pull requests
 

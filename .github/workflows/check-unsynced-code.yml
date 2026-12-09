@@ -1,0 +1,247 @@
+name: Check Unsynced Code
+
+# Finds SDK code written by hand, outside Snipsync markers, in the docs pages a
+# pull request changes, and looks for that code in
+# temporalio/documentation-sdk-code-examples. Code already there gets the
+# snippet ID to use. Code the pull request adds that isn't there goes into a
+# draft pull request in the examples repository, on the branch
+# docs/documentation-pr-<number>, which this workflow updates on every push
+# until someone else pushes to it.
+#
+# Advisory: the job never fails on its findings. It keeps one comment on the
+# pull request up to date, including when there's nothing to report.
+# See bin/check-unsynced-code.js.
+#
+# Opening the examples pull request needs the temporal-cicd app installed on
+# temporalio/documentation-sdk-code-examples with contents and pull request
+# write access. Pull requests from forks don't get the app's secrets, so they
+# get the comment without the examples pull request.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "docs/**"
+      - "bin/code-blocks.js"
+      - "bin/check-unsynced-code.js"
+      - "bin/check-unsynced-code.test.js"
+      - ".github/workflows/check-unsynced-code.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: check-unsynced-code-${{ github.event.pull_request.number }}
+  # Don't cancel a run that's partway through pushing to the examples repository.
+  cancel-in-progress: false
+
+env:
+  EXAMPLES_REPO: temporalio/documentation-sdk-code-examples
+  EXAMPLES_BRANCH: docs/documentation-pr-${{ github.event.pull_request.number }}
+  BOT_NAME: github-actions[bot]
+  BOT_EMAIL: github-actions[bot]@users.noreply.github.com
+
+jobs:
+  check:
+    name: Check for hand-written SDK code
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.user.login != 'temporal-cicd[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a pull request HEAD is the merge commit, and HEAD^1 is the base
+          # it merges into, so the comparison covers exactly this PR's changes.
+          fetch-depth: 2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Test the checker
+        run: node --test bin/check-unsynced-code.test.js
+
+      - name: Generate token
+        id: app_token
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.TEMPORAL_CICD_APP_ID }}
+          private-key: ${{ secrets.TEMPORAL_CICD_PRIVATE_KEY }}
+          # Without owner/repositories the token reaches only this repository.
+          owner: temporalio
+          repositories: documentation-sdk-code-examples
+
+      - name: Check out the examples repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.EXAMPLES_REPO }}
+          ref: main
+          path: code-examples
+          # The repository is public, so a fork's read-only token can still
+          # read it. The app token is needed only to push.
+          token: ${{ steps.app_token.outputs.token || github.token }}
+
+      - name: Find hand-written SDK code
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CAN_PUSH: ${{ steps.app_token.outputs.token != '' }}
+        run: |
+          args=(--base HEAD^1 --head HEAD --examples code-examples --json report.json
+                --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY")
+          if [ "$CAN_PUSH" = "true" ]; then args+=(--write); fi
+          node bin/check-unsynced-code.js "${args[@]}"
+
+      - name: Open or update the examples pull request
+        id: examples_pr
+        if: steps.app_token.outputs.token != ''
+        working-directory: code-examples
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          existing="$(gh pr list -R "$EXAMPLES_REPO" --head "$EXAMPLES_BRANCH" --state open --json url --jq '.[0].url // ""')"
+
+          # Leave the branch alone once anyone other than this workflow has
+          # pushed to it, so their work isn't overwritten.
+          if git ls-remote --exit-code --heads origin "$EXAMPLES_BRANCH" > /dev/null; then
+            authors="$(gh api "repos/$EXAMPLES_REPO/compare/main...$EXAMPLES_BRANCH" --jq '[.commits[].commit.author.email] | unique | .[]')"
+            if [ -n "$(grep -vxF "$BOT_EMAIL" <<< "$authors" || true)" ]; then
+              echo "Someone else has pushed to $EXAMPLES_BRANCH; leaving it as is."
+              echo "url=$existing" >> "$GITHUB_OUTPUT"
+              echo "status=kept" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          if [ -z "$(git status --porcelain)" ]; then
+            if [ -n "$existing" ]; then
+              gh pr close "$existing" -R "$EXAMPLES_REPO" --delete-branch \
+                --comment "Closing: documentation PR #$PR_NUMBER no longer changes pages with hand-written code that's missing from this repository."
+              echo "url=$existing" >> "$GITHUB_OUTPUT"
+              echo "status=closed" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          node ../bin/check-unsynced-code.js --render ../report.json --examples-pr-body > ../examples-pr.md
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          git checkout -B "$EXAMPLES_BRANCH"
+          git add -A
+          git commit -q -m "Add code from documentation PR #$PR_NUMBER" \
+            -m "Copied from https://github.com/$GITHUB_REPOSITORY/pull/$PR_NUMBER by the Check Unsynced Code workflow."
+          git push --force origin "$EXAMPLES_BRANCH"
+
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" -R "$EXAMPLES_REPO" --body-file ../examples-pr.md
+            url="$existing"
+          else
+            url="$(gh pr create -R "$EXAMPLES_REPO" --draft --base main --head "$EXAMPLES_BRANCH" \
+              --title "Add code from documentation PR #$PR_NUMBER: $PR_TITLE" \
+              --body-file ../examples-pr.md)"
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "status=open" >> "$GITHUB_OUTPUT"
+
+      - name: Write the report
+        env:
+          EXAMPLES_PR: ${{ steps.examples_pr.outputs.url }}
+          EXAMPLES_PR_STATUS: ${{ steps.examples_pr.outputs.status }}
+        run: |
+          args=(--render report.json)
+          if [ -n "$EXAMPLES_PR" ]; then
+            args+=(--examples-pr "$EXAMPLES_PR" --examples-pr-status "$EXAMPLES_PR_STATUS")
+          fi
+          node bin/check-unsynced-code.js "${args[@]}" > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on PR
+        # A pull request from a fork gets a read-only token and can't comment.
+        # The report is still in the job summary.
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- check-unsynced-code -->';
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker),
+            );
+
+            // GitHub rejects comments over 65,536 characters.
+            let report = fs.readFileSync('report.md', 'utf8');
+            const limit = 60000;
+            if (report.length > limit) {
+              const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+              report = `${report.slice(0, report.lastIndexOf('\n', limit))}\n\nThe list is cut short here. See the [job summary](${run}) for the rest.\n`;
+            }
+            const body = `${marker}\n${report}`;
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+  close:
+    name: Close the examples pull request
+    # When the docs pull request merges, its examples pull request stays open,
+    # since the page still needs that code to land.
+    if: >-
+      github.event.action == 'closed' &&
+      !github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate token
+        id: app_token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.TEMPORAL_CICD_APP_ID }}
+          private-key: ${{ secrets.TEMPORAL_CICD_PRIVATE_KEY }}
+          owner: temporalio
+          repositories: documentation-sdk-code-examples
+
+      - name: Close it if only this workflow pushed to it
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          existing="$(gh pr list -R "$EXAMPLES_REPO" --head "$EXAMPLES_BRANCH" --state open --json url --jq '.[0].url // ""')"
+          if [ -z "$existing" ]; then
+            echo "No open examples pull request."
+            exit 0
+          fi
+          authors="$(gh api "repos/$EXAMPLES_REPO/compare/main...$EXAMPLES_BRANCH" --jq '[.commits[].commit.author.email] | unique | .[]')"
+          if [ -n "$(grep -vxF "$BOT_EMAIL" <<< "$authors" || true)" ]; then
+            echo "Someone else has pushed to $EXAMPLES_BRANCH; leaving $existing open."
+            exit 0
+          fi
+          gh pr close "$existing" -R "$EXAMPLES_REPO" --delete-branch \
+            --comment "Closing: documentation PR #$PR_NUMBER was closed without merging."
