@@ -10,14 +10,12 @@ tags:
   - Temporal SDKs
 ---
 
-import { CaptionedImage } from '@site/src/components';
+import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
 
-:::caution[Currently in: Private preview]
-
-Nexus support in the Rust SDK is in private preview. Breaking changes are expected.
-This guide requires Rust SDK `1.4.0` with the `experimental` feature enabled.
-
-:::
+<ReleaseNoteHeader type="prerelease">
+  Nexus support in the Rust SDK requires Rust SDK `1.4.0` with the `experimental` feature enabled.
+  APIs are experimental and may be subject to backwards-incompatible changes.
+</ReleaseNoteHeader>
 
 Use [Temporal Nexus](/evaluate/features/nexus) to connect Temporal Applications within and across Namespaces using a Nexus Endpoint, a Nexus Service contract, and Nexus Operations.
 
