@@ -80,10 +80,12 @@ A Workflow Execution that waits on a long Timer adds no writes until the Timer f
 
 Besides Workflow state changes, these operations also load the database:
 
-- When no Worker is polling a Task Queue, the Matching Service writes each new Task to the database and reads it back
-  when a Worker is free.
-  When a Worker is already waiting, the Matching Service hands it the Task without storing it, so keeping Workers
-  polling reduces database load.
+- When no Worker is polling a Task Queue, the Matching Service writes each new Workflow Task or Activity Task to the
+  database and reads it back when a Worker is free.
+  When a Worker is already waiting and the Task Queue has no backlog, the Matching Service hands it the Task without
+  storing it.
+  Once a backlog builds up, new Tasks are stored behind it until it drains, so keeping enough Workers polling to avoid a
+  backlog reduces database load.
 - When a closed Workflow Execution's [Retention Period](/temporal-service/temporal-server#retention-period) ends, the
   Temporal Service deletes its Event History and state.
   Many Workflow Executions that close together produce a burst of deletes one Retention Period later.
@@ -98,8 +100,9 @@ Besides Workflow state changes, these operations also load the database:
 To see which operations load the database, graph [`persistence_requests`](/references/service-metrics#persistence_requests)
 by `operation`.
 To keep the Temporal Service from overloading the database, set the
-[persistence QPS limits](/references/dynamic-configuration#qps-limits-for-persistence-store) to what the database can
-sustain.
+[persistence QPS limits](/references/dynamic-configuration#qps-limits-for-persistence-store).
+Each limit applies to one host of one service, so divide what the database can sustain across every host of every
+service that uses it, and lower the limits when you add hosts.
 
 ## Availability
 
