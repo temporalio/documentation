@@ -1,7 +1,7 @@
 ---
 id: recover-without-restart
 title: Pause a Workflow on failure and resume it after a fix
-description: A TypeScript loan pipeline that pauses on permanent failures, takes a corrective Signal, resumes in place, and unwinds side effects with saga compensation.
+description: Build a TypeScript loan pipeline that holds blocked applications until a corrective Signal arrives, then resumes them without re-running completed steps.
 sidebar_label: Recovery without restart
 toc_max_heading_level: 3
 author: Tao Guo
@@ -18,25 +18,25 @@ tags:
 Multi-step business processes such as loan origination, insurance claims, and onboarding keep work moving through a sequence of checks, but some of the failures they hit can't be fixed by automated retries.
 An invalid Social Security number will never pass a credit check regardless of how often you retry it, and a title search against a missing property identifier will return the same error no matter how many times you repeat it.
 These failures need someone to inspect the error, correct the data, and tell the process to continue.
-Without a durable orchestration layer, teams typically write failed records to a dead-letter queue, build a separate reconciliation service, and stitch together polling loops to resume processing.
+Without a durable orchestration layer, teams typically write failed records to a dead-letter queue, build a separate reconciliation service, and connect polling loops to resume processing.
 That approach is fragile: the process state lives across multiple systems, corrections are ad hoc, and operators have no single view of which applications need attention and why.
 When something goes wrong, the common workaround is to fix the data and restart the entire process from the beginning, losing all progress from steps that already completed.
 
 A better approach is a process that pauses when it hits a permanent failure, such as a malformed identifier, an exceeded policy limit, or a failed compliance check, lets a human or automated agent correct the underlying issue, and resumes from where it stopped.
 In Temporal terms, a Workflow orchestrates the six-step home loan pipeline.
 When a step hits a problem that retries alone can't solve, it throws a non-retryable `ApplicationFailure` and the Workflow pauses, preserving all progress.
-Custom Search Attributes advertise the blocked state so that operators or AI agents can find and prioritize the right cases.
+Custom Search Attributes record which step each blocked Workflow failed at, so operators can filter for the cases they own.
 An operator sends a Signal containing corrected data, which patches the application in place and wakes the Workflow to retry the failed step.
 Completed steps don't re-execute, and the full correction history is preserved.
 
 With this guide, you'll build a home loan pipeline that does the following:
 
 - **Pauses and resumes in place:** a non-retryable failure pauses the process, and it resumes after correction without restarting from the beginning.
-- **Unwinds side effects when it can't move forward:** side-effecting steps roll back through a LIFO **[saga](/design-patterns/saga-pattern)** compensation stack, for example after a compliance block or an explicit cancellation from the applicant.
-- **Recovers from compensation failures:** the same pause-and-fix loop handles a stuck rollback, so the process isn't left partially unwound.
 - **Routes blocked processes:** queryable Search Attributes send each blocked process to the right human or automated agent.
 - **Exposes its state:** you can inspect the current state of any individual process, or filter across all processes, through a single API.
-- **Keeps a complete audit trail:** every data correction and every compensation applied during the lifecycle of each process is recorded.
+- **Keeps a complete audit trail:** every data correction applied during the lifecycle of each process is recorded.
+
+The guide also shows how the source repository extends the pipeline to roll back side effects with [saga](/design-patterns/saga-pattern) compensation.
 
 ![A blocked Workflow showing the failure details and a form to send a corrective Signal](assets/recover-without-restart/keep-business-moving-list-view.png)
 
@@ -55,7 +55,7 @@ The following diagram compares a traditional implementation of this process with
 
 ## Prerequisites
 
-This guide requires Node.js, the Temporal TypeScript SDK, the Temporal CLI, and either a local development server or Temporal Cloud.
+This guide runs against a local development server.
 
 ### Required software and infrastructure
 
@@ -80,7 +80,7 @@ This starts a Temporal Server on `localhost:7233` with the Web UI at `http://loc
 
 ### Resources and access privileges
 
-- A running Temporal Service (local dev server or Temporal Cloud) with permissions to create custom Search Attributes and start Workflows.
+- A local Temporal development server, where you can create custom Search Attributes and start Workflows. The code in this guide connects to `localhost:7233` and the `default` Namespace.
 
 ### Required concepts
 
@@ -95,15 +95,62 @@ You should be familiar with the following before proceeding:
 
 ### Operational considerations
 
-- **Custom Search Attributes come first.** Create the `LoanStatus` and `FailedActivity` Search Attributes before you start any Workflows. Step 1 shows how.
-- **Paused Workflows don't hold Worker capacity.** A Workflow waiting on `condition()` can be evicted from the Worker's cache, so thousands of applications can sit in `PENDING_FIX` at once.
-- **Signals are delivered at least once.** The Signal handler deduplicates corrections by a client-supplied `id`. Step 4 explains how.
-- **Search Attributes and Queries differ in consistency.** Search Attribute values read from the Visibility store are eventually consistent; a Query returns the Workflow's strongly consistent internal state.
+- **Custom Search Attributes come first.** Create the `LoanStatus` and `FailedActivity` Search Attributes before you start any Workflows. Step 2 shows how.
+- **Signals are delivered at least once.** The Signal handler deduplicates corrections by a client-supplied `id`. Step 5 explains how.
 
-## Step 1: Create custom Search Attributes
+## Step 1: Set up the project
+
+The pipeline is one TypeScript project with three entry points: a Worker, a web service, and a client script that starts loan applications.
+Create the project directory and install the Temporal SDK packages and Express:
+
+```bash
+mkdir loan-pipeline && cd loan-pipeline
+npm init -y
+npm install @temporalio/activity @temporalio/client @temporalio/common @temporalio/worker @temporalio/workflow express
+npm install --save-dev typescript ts-node @types/node @types/express
+```
+
+The TypeScript SDK is split into packages by where the code runs: `@temporalio/workflow` for Workflow code, `@temporalio/activity` for Activities, `@temporalio/worker` for the Worker process, `@temporalio/client` for code that starts and signals Workflows, and `@temporalio/common` for types they share, such as Search Attribute keys.
+`ts-node` runs the TypeScript source directly, so you don't need a separate build step.
+
+Create a file named `tsconfig.json` in the project directory:
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2021",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["es2021"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "outDir": "lib"
+  },
+  "include": ["src/**/*.ts"]
+}
+```
+
+`strict` turns on full type checking, and `esModuleInterop` lets `src/web-service.ts` import Express with `import express from 'express'`.
+
+Add the scripts that later steps run:
+
+```bash
+npm pkg set scripts.start="ts-node src/worker.ts"
+npm pkg set scripts.web="ts-node src/web-service.ts"
+npm pkg set scripts.workflow="ts-node src/client.ts"
+```
+
+`npm start` runs the Worker in Step 7, `npm run web` runs the web service and dashboard in Step 8, and `npm run workflow` runs the client script that starts the loan applications in Step 9.
+You'll create each of those files as you go.
+
+With the project in place, you can register the Search Attributes the Workflow uses.
+
+## Step 2: Create custom Search Attributes
 
 The Workflow advertises its state through two custom Search Attributes, and the Temporal Service must know about them before any Workflow sets them.
-Make sure your Temporal Service is running, then register both attributes:
+Make sure the dev server you started in Prerequisites is running, then register both attributes:
 
 ```bash
 temporal operator search-attribute create --name LoanStatus --type Keyword
@@ -114,16 +161,14 @@ temporal operator search-attribute create --name FailedActivity --type Keyword
 `FailedActivity` records the name of the Activity that caused the failure.
 
 The Workflow upserts these attributes at each State Transition, which creates a queryable index across all active Workflows.
-That index is how blocked Workflows get routed to the correct resolution resource.
 For example, an operations dashboard can filter for `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to show every application that needs a credit-related data correction.
-The same query interface supports automated agents that poll for specific failure categories and apply corrections programmatically.
 
 With the Search Attributes registered, the Temporal Service is ready to index your loan pipeline. Next, you'll define the data that flows through it.
 
-## Step 2: Define the data models
+## Step 3: Define the data models
 
 The Workflow and Activities exchange a handful of TypeScript interfaces.
-It's a best practice to use a single serializable input to Workflows and Activities, so the whole loan application travels as one object.
+The Workflow takes the whole loan application as one serializable object.
 The complete, commented source for this guide is in the [validated-pattern-keep-business-moving](https://github.com/temporal-sa/validated-pattern-keep-business-moving) repository.
 
 Create a file named `src/models.ts` and add the loan application itself:
@@ -185,7 +230,7 @@ A `FixEntry` records a single data correction applied during execution:
 - `error`: the failure message that triggered the fix.
 - `id`: an optional, client-supplied idempotency key used to detect duplicate Signals.
 
-The Query you'll write in Step 4 returns a `LoanState`:
+The Query you'll write in Step 5 returns a `LoanState`:
 
 ```typescript
 export interface LoanState {
@@ -216,7 +261,7 @@ The optional `id` is an idempotency key, because Signals are delivered at least 
 
 You now have every type the pipeline passes around. In the next step, you'll write the Activities that validate those fields.
 
-## Step 3: Implement the Activities
+## Step 4: Implement the Activities
 
 Each Activity validates the loan application at one pipeline stage.
 Temporal Activities automatically recover from transient failures, such as network timeouts, temporary service unavailability, and rate limits, through their built-in [Retry Policy](/encyclopedia/retry-policies) and [timeout management](/develop/typescript/activities/timeouts#activity-timeouts).
@@ -338,12 +383,11 @@ export async function closeLoan(
 }
 ```
 
-Each Activity validates its inputs against business rules and throws `ApplicationFailure.nonRetryable()` when the data is fundamentally invalid.
-The `nonRetryable` designation is critical: it separates failures that need human judgment, such as corrupt input, policy breaches, and compliance blocks, from transient infrastructure failures that retries can resolve.
+Each Activity validates its inputs against business rules and throws `ApplicationFailure.nonRetryable()` when the data is invalid.
 
 Your six Activities now report permanent failures in a way the Workflow can recognize. Next, you'll build the Workflow that catches those failures and waits for a fix.
 
-## Step 4: Implement the Workflow with the recoverableStep pattern
+## Step 5: Implement the Workflow with the recoverableStep pattern
 
 The Workflow orchestrates the six-step pipeline.
 Its central mechanism is the `recoverableStep` helper function, which wraps each Activity call in a pause-and-resume loop.
@@ -376,7 +420,7 @@ sequenceDiagram
 1. A client starts `homeLoanWorkflow` with the loan application data.
 2. The Workflow executes Activities sequentially. On a non-retryable failure, the Activity throws `ApplicationFailure.nonRetryable()`.
 3. The Workflow catches the error, sets Search Attributes to `PENDING_FIX`, and suspends via `await condition(() => retryRequested)`.
-4. An operator or agent queries for blocked Workflows, sends a corrective Signal with the field name and new value.
+4. An operator or agent finds the blocked Workflows. Then it sends a corrective Signal with the field name and new value.
 5. The Signal handler patches the data, records the fix, and wakes the Workflow.
 6. The Workflow retries the failed Activity. On success it advances; on failure the cycle repeats from step 3.
 
@@ -405,13 +449,14 @@ import type { FixEntry, LoanApplication, LoanState, LoanStatus, RetryUpdate } fr
 
 The Activities are imported as a type only, because Workflow code calls them through a proxy rather than directly.
 
-Define typed keys for the two Search Attributes you created in Step 1:
+Define typed keys for the two Search Attributes you created in Step 2:
 
 ```typescript
 const LoanStatusKey = defineSearchAttributeKey('LoanStatus', 'KEYWORD');
 const FailedActivityKey = defineSearchAttributeKey('FailedActivity', 'KEYWORD');
 ```
 
+The names must match the Search Attributes you registered, and the typed key catches a value of the wrong type at compile time.
 You'll use the same keys in `upsertSearchAttributes` here and in the client start options in later steps.
 
 Create the Activity proxy:
@@ -440,7 +485,7 @@ export const retrySignal = defineSignal<[RetryUpdate]>('retry');
 export const getStateQuery = defineQuery<LoanState>('getState');
 ```
 
-Both are exported so the web service and client can reference them.
+Both are exported so the web service can reference them.
 
 ### Set up the Workflow state
 
@@ -475,9 +520,7 @@ Inside `homeLoanWorkflow`, add a helper that records a status change:
   };
 ```
 
-`updateStatus` publishes the pipeline state as Search Attributes so operators can query across all Workflows.
-By calling `upsertSearchAttributes` at every State Transition, the Workflow maintains a denormalized index that the Temporal Visibility API can query across all active Workflows.
-That index lets an operations dashboard display aggregate statistics and filter by any combination of status and failed Activity.
+`updateStatus` publishes the pipeline state as Search Attributes, so a List Filter reflects each Workflow's current status.
 
 ### Add the Query and Signal handlers
 
@@ -496,8 +539,8 @@ Still inside `homeLoanWorkflow`, register the Query handler:
 
 The Query handler returns a snapshot of the complete `LoanState` at any point during execution, without side effects.
 That includes the current status, the list of completed Activities, the full fix history, and the current application data, so external systems can poll this Query to display real-time pipeline progress.
-Unlike Search Attributes, which expose denormalized metadata for cross-Workflow queries, Queries return the full internal state of a single execution.
-Together, they give you both the aggregate view across your entire pipeline and the detailed view into any individual Workflow.
+Search Attributes come from the Visibility store, which is [eventually consistent](/visibility#how-current-is-visibility-data), and let you filter across all Workflows.
+A Query returns the current state of one Workflow from the Workflow itself.
 
 Next, register the Signal handler that applies corrections:
 
@@ -536,11 +579,12 @@ It patches the `app` object in place, converting the numeric fields with `parseF
 A Signal with no `key` requests a retry without patching any data.
 
 The first check in the handler guards against duplicates.
-Temporal delivers Signals with at-least-once semantics: a client retry, a flaky network, or an over-eager UI can submit the same correction twice and the Workflow will see both copies.
+Temporal delivers Signals with at-least-once semantics: a client retry, a flaky network, or a UI that submits twice can send the same correction twice and the Workflow will see both copies.
 Without protection, the second delivery would overwrite the field again — usually a no-op, but harmful when the operator has since sent a different value, and always noisy in `fixHistory`.
 The handler defends against this by checking the caller-supplied `id` against the audit trail and dropping anything it has already applied.
 The client (the dashboard, CLI script, or upstream agent) is responsible for generating a stable `id` per logical correction — typically a UUID minted when the operator clicks **Patch and Retry**, reused across any retries of that same submission.
-[Workflow Updates](/develop/typescript/workflows/message-passing#updates) would give you this deduplication for free via the SDK's built-in `updateId` handling, along with a synchronous result to the caller; this pattern sticks with Signals because the dashboard is fire-and-forget and the audit trail already provides the dedup index.
+[Workflow Updates](/develop/typescript/workflows/message-passing#updates) return a result to the caller, and the Temporal Service [deduplicates them by Update ID](/handling-messages#exactly-once-message-processing).
+This guide uses Signals because the dashboard doesn't wait for a result, and `fixHistory` already records each `id`.
 
 ### Write the `recoverableStep` helper
 
@@ -573,21 +617,24 @@ Inside `homeLoanWorkflow`, after the handlers, add `recoverableStep`:
 
 `recoverableStep` wraps each Activity call in a `while (true)` loop.
 Because the Activity throws a non-retryable failure, the error reaches the Workflow right away, and the Workflow has full control over how to handle it: it logs the error, updates Search Attributes for visibility, and suspends until a [Signal](/develop/typescript/workflows/message-passing#signals) arrives.
+When the Signal arrives, the loop retries the Activity with the patched data.
+If the Activity succeeds, the loop exits and the pipeline advances.
+If it fails again, the cycle repeats.
 
-The catch block narrows the error before suspending. It first re-throws anything that isn't an `ActivityFailure` — a Workflow-side bug or a non-determinism error should fail the Workflow Task and let Temporal retry it, not be silently parked in `PENDING_FIX`. It then re-throws on `isCancellation(e)`, since cancellation arrives wrapped as an `ActivityFailure` and must propagate so the framework can unwind the Workflow cleanly.
+The catch block re-throws two kinds of errors instead of pausing.
+It re-throws anything that isn't an `ActivityFailure`, because a bug in Workflow code or a non-determinism error should fail the Workflow Task so Temporal retries it.
+It also re-throws cancellations, because cancellation arrives wrapped in an `ActivityFailure` and must reach the Workflow so it can stop cleanly.
 
 For a genuine Activity failure, the original error message is in `e.cause`, because Activity errors are wrapped in `ActivityFailure`.
 The helper sets the `LoanStatus` Search Attribute to `PENDING_FIX` and the `FailedActivity` Search Attribute to the name of the failed Activity.
-It then calls `await condition(() => retryRequested)`, which suspends the Workflow until a Signal delivers corrected data.
+It then sets `retryRequested` back to `false` and calls `await condition(() => retryRequested)`, which suspends the Workflow until a Signal delivers corrected data.
+Without the reset, the flag left over from an earlier fix would let `condition()` return immediately, and the Activity would retry without new data.
+After a Signal wakes the Workflow, `updateStatus('STARTED', '', '')` clears `FailedActivity` and moves `LoanStatus` out of `PENDING_FIX`, so searches for blocked Workflows stop returning this one while the Activity retries.
 
 Temporal Workflows persist their execution state, including local variables, call stacks, and pending Timers, to the Temporal Service.
 When a Workflow suspends on `condition()`, the Worker completes the Workflow Task and the execution can be evicted from the Worker's in-memory cache to make room for other Workflows, freeing the associated resources.
 The Workflow resumes where it left off when the condition becomes true, regardless of how much wall-clock time passes.
 This means thousands of loan applications can sit in a `PENDING_FIX` state simultaneously without consuming Worker capacity.
-
-When the Signal arrives, the loop retries the Activity with the patched data.
-If the Activity succeeds, the loop exits and the pipeline advances.
-If it fails again, the cycle repeats.
 
 ### Run the pipeline
 
@@ -649,126 +696,7 @@ Finally, return the final state and close the function:
 }
 ```
 
-Your Workflow now pauses on any permanent failure and picks up from the failed step once a fix arrives. Some failures can't be fixed with better data, though, so the next step adds a way to roll back.
-
-## Step 5: Add saga compensation for side-effecting steps
-
-Not every failure can be resolved by correcting input data.
-An OFAC match, a withdrawn offer, or a regulatory hold demands that the pipeline roll back rather than pause for a fix.
-This is where the [saga pattern](/design-patterns/saga-pattern) comes in: each forward Activity that produces an external side effect — a credit bureau inquiry, an appraiser booking, a title company fee, a reserved lending slot, a funded loan — registers a compensating Activity **before** it executes.
-If the forward pipeline aborts, the Workflow unwinds the registered compensations in reverse order.
-
-The pattern has three key discipline points that the implementation must honor:
-
-1. **Register before execution.** Compensations are registered before the forward call to handle partial failures. Consider `orderAppraisal`: the Worker POSTs a booking to the appraisal vendor, the vendor records the booking and reserves the fee, then the response is lost to a network blip on the way back. The Activity throws because it never received a response — yet the booking exists on the vendor side. If the Workflow only registered the compensation after a successful forward call, that booking would be orphaned by a saga rollback. Pre-registering guarantees `cancelAppraisal` runs during rollback either way; idempotency makes it a safe no-op when the side effect never actually landed.
-2. **LIFO unwinding.** The last step to touch external state is the first to undo. In TypeScript this is expressed by pushing onto the front of the array with `unshift()` and iterating forward, or by iterating a `push()`-built array in reverse.
-3. **Recoverable compensation.** Compensations can fail — vendor APIs go down, external systems reject requests. Running each compensation through the same recoverable wrapper as forward steps means a stuck rollback pauses with `ROLLBACK_PENDING_FIX` and can be patched or retried by an operator.
-
-### Register compensations
-
-Don't add the code blocks in this step to your project. They're excerpts from the [source repository](https://github.com/temporal-sa/validated-pattern-keep-business-moving), whose Workflow registers a compensation alongside each forward Activity:
-
-```typescript excerpt
-interface Compensation {
-  forwardActivity: string;
-  compensationActivity: string;
-  run: () => Promise<string>;
-}
-const compensations: Compensation[] = [];
-
-const runForward = async <T>(
-  activityName: string,
-  forward: () => Promise<T>,
-  compensation?: { name: string; fn: () => Promise<string> }
-): Promise<T> => {
-  if (cancelRequested) {
-    throw new Error(`Cancelled before ${activityName}: ${cancelReason}`);
-  }
-  if (compensation) {
-    compensations.unshift({
-      forwardActivity: activityName,
-      compensationActivity: compensation.name,
-      run: compensation.fn,
-    });
-  }
-  return recoverableStep(activityName, forward, 'forward');
-};
-```
-
-`runForward` registers the compensation before it runs the forward Activity, which handles partial side effects if the Activity aborts mid-flight.
-`unshift()` puts the newest compensation at the front of the array, so iterating forward unwinds in LIFO order.
-
-### Trigger a rollback
-
-In the source repository's Workflow, two paths trigger a rollback:
-
-**Explicit cancellation.** A `cancelApplication` Signal sets `cancelRequested = true` and wakes any paused `condition()`. The `recoverableStep` loop checks this flag on wake-up and throws out of the pause to the outer `try/catch`.
-
-**RollbackRequired failure type.** An Activity can throw `ApplicationFailure.nonRetryable(message, 'RollbackRequired')` to signal that no data correction will help — the application must be withdrawn. The Workflow catches this specific failure type and routes it to the compensation phase instead of the pause loop:
-
-```typescript excerpt
-export async function underwrite(
-  applicantName: string, ssn: string, ...
-): Promise<string> {
-  if (ssn.startsWith('999')) {
-    throw ApplicationFailure.nonRetryable(
-      `Compliance block: OFAC/sanctions match — application must be withdrawn`,
-      'RollbackRequired'
-    );
-  }
-  // ... normal DTI check
-}
-```
-
-### Unwind the compensations
-
-The compensation loop runs in LIFO order through the same recoverable wrapper:
-
-```typescript excerpt
-try {
-  // ... forward pipeline: verifyIncome, runCreditCheck, orderAppraisal, ...
-} catch (err: any) {
-  const trigger = cancelReason || err.message || String(err);
-  updateStatus('COMPENSATING', '', trigger);
-
-  for (const comp of compensations) {
-    if (!completedActivities.includes(comp.forwardActivity)) continue;
-
-    const result = await recoverableStep(comp.forwardActivity, comp.run, 'compensation');
-    compensationHistory.push({
-      forwardActivity: comp.forwardActivity,
-      compensationActivity: comp.compensationActivity,
-      result,
-    });
-    compensatedActivities.push(comp.forwardActivity);
-    updateStatus('COMPENSATING');
-  }
-
-  updateStatus('ROLLED_BACK', '', trigger);
-}
-```
-
-The loop skips compensations for forward Activities that never completed.
-Running them would be safe because of idempotency, but skipping them keeps the audit trail clean.
-
-Not every step needs a compensation.
-`verifyIncome` is a read-only lookup against the employer verification database — there is no external state to undo.
-`runCreditCheck` records a hard inquiry that lowers the applicant's score, so its compensation submits a withdrawal request.
-`orderAppraisal` books an appraiser and charges a fee — the compensation cancels the booking and issues a partial refund.
-`performTitleSearch` pays the title company and places a placeholder hold — the compensation releases the hold.
-`underwrite` reserves lending capacity against portfolio limits — the compensation returns the capacity to the pool.
-`closeLoan` is the most consequential: funds are disbursed and a lien is recorded at the county — the compensation initiates a clawback and files the lien release.
-
-Each compensation Activity is intentionally written to be idempotent.
-`withdrawCreditInquiry` resubmits the withdrawal request; the bureau accepts duplicates.
-`cancelAppraisal` checks for an existing booking before cancelling.
-`releaseTitleHold` is safe to call multiple times on an already-released hold.
-This means the "register before execution" discipline can't corrupt state even if the forward Activity never produced the side effect.
-
-After the compensations finish, a `notifyApplicantCancelled` Activity runs to inform the applicant that the application was withdrawn and to surface the trigger reason.
-This step runs through the same recoverable wrapper as compensations: if the email provider is down, the Workflow pauses with `ROLLBACK_PENDING_FIX` so an operator can retry once the provider recovers rather than leaving the applicant uninformed.
-
-The pipeline can now move forward after a fix or roll back cleanly when it can't. Next, you'll give operators a way to reach it through your application's API.
+Your Workflow now pauses on any permanent failure and picks up from the failed step once a fix arrives. Next, you'll give operators a way to reach it through your application's API.
 
 ## Step 6: Implement the web service
 
@@ -801,13 +729,15 @@ async function run() {
 
   const app = express();
   app.use(express.json());
+  app.use(express.static('public'));
 ```
 
+`express.json()` parses JSON request bodies, and `express.static('public')` serves the dashboard page you'll add in Step 8.
 The routes in the following snippets go inside `run`.
 
-### List Workflows
+### Add an endpoint that lists Workflows
 
-Inside `run`, add an endpoint that lists every Workflow on the pipeline's Task Queue:
+Inside `run`, add the endpoint the dashboard calls to show every loan application and its state:
 
 ```typescript
   app.get('/api/workflows', async (_req, res) => {
@@ -836,10 +766,9 @@ Inside `run`, add an endpoint that lists every Workflow on the pipeline's Task Q
   });
 ```
 
-The endpoint reads each Workflow's Search Attributes from the Visibility store, which is eventually consistent.
-For running Workflows, it also sends the `getState` Query, which returns the strongly consistent internal state from the Workflow itself.
+The endpoint reads each Workflow's Search Attributes and, for running Workflows, sends the `getState` Query for the full state.
 
-### Search for blocked Workflows
+### Add a search endpoint
 
 Next, add a search endpoint that filters by failed Activity and loan status:
 
@@ -870,7 +799,8 @@ Next, add a search endpoint that filters by failed Activity and loan status:
   });
 ```
 
-The search endpoint demonstrates how custom Search Attributes enable routing to human operators or automated agents for specific failure categories.
+The endpoint adds a `FailedActivity` or `LoanStatus` clause to the List Filter for each query parameter you pass.
+A credit team can request `?failedActivity=runCreditCheck` and see only its own cases.
 
 ### Start a Workflow
 
@@ -974,35 +904,43 @@ run().catch((err) => {
 });
 ```
 
+`workflowsPath` points the Worker at the Workflow file so the SDK can bundle it to run in its deterministic sandbox, and `activities` registers the Activity implementations.
 The `taskQueue` value must match the Task Queue used when starting Workflows from the client.
 
-Run the following commands sequentially, each in their own terminal:
-
-```bash
-temporal server start-dev
-```
+With the dev server from Prerequisites still running, start the Worker in a new terminal:
 
 ```bash
 npm start
 ```
 
+The `start` script you added in Step 1 runs `src/worker.ts` with `ts-node`.
+
 With the Worker running, the pipeline is ready to process applications. Before you submit any, you'll start a dashboard so you can watch them.
 
-## Step 8: Launch the demo dashboard
+## Step 8: Start the web service and open the dashboard
 
-The project includes a single-page operations dashboard at [`public/index.html`](https://github.com/temporal-sa/validated-pattern-keep-business-moving/blob/main/public/index.html) that exercises the web service endpoints you built in Step 6. Start it alongside the Worker:
+The dashboard is a single page that calls the web service endpoints you built in Step 6.
+It isn't built in this guide, so download [`public/index.html`](https://github.com/temporal-sa/validated-pattern-keep-business-moving/blob/main/public/index.html) from the source repository into your project:
+
+```bash
+mkdir -p public
+curl -o public/index.html https://raw.githubusercontent.com/temporal-sa/validated-pattern-keep-business-moving/main/public/index.html
+```
+
+The `express.static('public')` line in the web service serves this file.
+In a new terminal, start the web service:
 
 ```bash
 npm run web
 ```
 
-Open `http://localhost:3000` in your browser. The dashboard provides:
+Open `http://localhost:3000` in your browser. The dashboard has the following parts:
 
-- **Stats bar** — live counts of Total, Pending Fix, Running, and Completed Workflows.
-- **Filters** — narrow by failed Activity or loan status, powered by the Search Attribute Query endpoint.
-- **Pipeline visualization** — per-Workflow step indicators showing which Activities have completed, which failed, and which are pending.
-- **Detail panel** — click any Workflow to inspect its full state (via the Query API), view the error message, and send a corrective Signal through a form that pre-suggests which field to fix.
-- **Fix history** — an audit trail of every correction applied during the lifecycle of the Workflow.
+- A stats bar shows live counts of Total, Pending Fix, Running, and Completed Workflows.
+- Filters narrow the list by failed Activity or loan status, using the search endpoint.
+- Pipeline indicators show, for each Workflow, which Activities have completed, which failed, and which are pending.
+- A detail panel opens when you click a Workflow. It shows the Workflow's full state from the Query API and the error message, and has a form for sending a corrective Signal that suggests which field to fix.
+- A fix history lists every correction applied during the Workflow's lifecycle.
 
 The dashboard polls the web service every 3 seconds and refreshes the detail panel in real time after you send a fix, so you can watch the pipeline advance step by step.
 
@@ -1128,7 +1066,7 @@ Execute the client from your command line:
 npm run workflow
 ```
 
-The script will complete and print the confirmation for each Workflow:
+The script prints a confirmation for each Workflow:
 
 ```
 Started: LOAN-001 — Clean — all activities pass
@@ -1140,28 +1078,29 @@ Started: LOAN-009 — Multi-issue — bad employer + bad SSN + invalid address +
 After this output appears, `LOAN-001` completes without pausing because all data is valid.
 `LOAN-002` pauses at `runCreditCheck` because of the invalid SSN.
 `LOAN-003` pauses at `orderAppraisal` because of the invalid address.
-`LOAN-009` pauses at `verifyIncome` because of the unknown employer, and will require four separate corrections across four Activities to complete.
+`LOAN-009` pauses at `verifyIncome` because of the unknown employer, and needs four corrections across four Activities to complete.
 
 Three of your four applications are now paused and waiting. Next, you'll unblock them.
 
 ## Step 10: Send a corrective Signal
 
 To resume a paused Workflow, send a Signal containing the field name and corrected value.
-You can do this through the demo UI, the Temporal CLI, or the web service API.
+Fix each blocked Workflow with one of the following methods: the dashboard, the Temporal CLI, or the web service API.
+Each example fixes a different Workflow, so you can try all three.
 
-### Use the demo UI
+### Use the dashboard
 
-The dashboard shows all Workflows and their pipeline status. Click a blocked Workflow to inspect the failure details and send a correction.
+The dashboard shows all Workflows and their pipeline status.
 
 ![Dashboard showing 3 blocked Workflows and 1 completed](assets/recover-without-restart/keep-business-moving-list-view.png)
 
-Click a `PENDING_FIX` Workflow to open its detail panel. The UI shows the failure message and suggests a fix. Select the field to patch, enter the corrected value, and click **Patch and Retry** to send the Signal.
+Click `LOAN-009` to open its detail panel. The UI shows the failure message and suggests a fix. Select `employerName`, enter `Acme Corp`, and click **Patch and Retry** to send the Signal.
 
 ![Sending a corrective Signal to fix an unknown employer](assets/recover-without-restart/keep-business-moving-fix-employer.png)
 
-After the Signal is delivered, the Workflow wakes up, retries the failed Activity with the corrected data, and advances through the remaining pipeline steps. The detail panel shows the updated state including the fix history.
-
-![Workflow completed after fixing the employer name](assets/recover-without-restart/keep-business-moving-success.png)
+After the Signal is delivered, the Workflow wakes up and retries `verifyIncome` with the corrected employer.
+`LOAN-009` then moves on to `runCreditCheck`, where its invalid SSN pauses it again.
+The detail panel shows the updated state, including the fix history.
 
 You can also verify the full Event History — including the Signal and subsequent Activity completions — in the Temporal Web UI.
 
@@ -1175,29 +1114,34 @@ Send the `retry` Signal with the corrected field as JSON input:
 temporal workflow signal \
   --workflow-id LOAN-002 \
   --name retry \
-  --input '{"key":"ssn","value":"222-33-4444"}'
+  --input '{"key":"ssn","value":"222-33-4444","id":"fix-loan-002-ssn"}'
 ```
+
+The `id` lets the Signal handler ignore a duplicate delivery of this correction, as described in Step 5.
+Refresh the dashboard to confirm the fix: `LOAN-002` moves past `runCreditCheck` and reaches `CLOSED`.
 
 ### Use the web service API
 
-Post the same correction to the `fix` endpoint you built in Step 6:
+Post a correction for `LOAN-003`'s address to the `fix` endpoint you built in Step 6:
 
 ```bash
-curl -X POST http://localhost:3000/api/workflows/LOAN-002/fix \
+curl -X POST http://localhost:3000/api/workflows/LOAN-003/fix \
   -H 'Content-Type: application/json' \
-  -d '{"key":"ssn","value":"222-33-4444"}'
+  -d '{"key":"propertyAddress","value":"789 Pine Rd, Springfield"}'
 ```
 
-Whichever route you use, the Workflow resumes at the step that failed. The last step shows you how to see where every application stands.
+The endpoint responds with `{"success":true,"message":"Fix sent: propertyAddress = 789 Pine Rd, Springfield"}`.
+Refresh the dashboard to confirm that `LOAN-003` moves past `orderAppraisal` and reaches `CLOSED`.
+
+Each Workflow resumes at the step that failed, without re-running the steps before it. Next, you'll check where every application stands, including `LOAN-009`, which still has three problems to fix.
 
 ## Step 11: Inspect the pipeline
 
-Search Attributes give you the view across every application, and Queries give you the full state of one.
-You'll use both from the command line.
+You'll find blocked applications across the pipeline with Search Attributes, then inspect one application with a Query.
 
-### Query pipeline status using Search Attributes
+### Find blocked Workflows with Search Attributes
 
-Use the Temporal CLI or the web service to query blocked Workflows across the entire pipeline.
+Use the Temporal CLI or the web service to list blocked Workflows across the entire pipeline.
 
 Find all Workflows waiting for a fix:
 
@@ -1218,12 +1162,9 @@ Use the web service search endpoint:
 curl "http://localhost:3000/api/workflows/search?failedActivity=runCreditCheck&status=PENDING_FIX"
 ```
 
-These Queries return results in real time as Workflows update their Search Attributes.
 An operations dashboard can poll these endpoints to display aggregate statistics: the number of applications awaiting correction, which Activities cause the most failures, and how long applications sit in `PENDING_FIX` status.
 
-This query capability supports automated resolution agents.
-An AI agent can periodically query for Workflows blocked on a specific Activity, fetch the error message and application data through the Query API, apply a correction, and send the Signal.
-The same Search Attribute interface that routes work to human operators also routes work to automated agents.
+An AI agent can use the same searches: it can periodically list Workflows blocked on a specific Activity, fetch the error message and application data through the Query API, apply a correction, and send the Signal.
 
 ### Query individual Workflow state
 
@@ -1235,20 +1176,31 @@ temporal workflow query \
   --name getState
 ```
 
-The Query returns the complete `LoanState` object:
+The Query returns the complete `LoanState` object.
+After the employer fix from Step 10, `LOAN-009` has completed `verifyIncome` and is blocked at `runCreditCheck`:
 
 ```json
 {
   "status": "PENDING_FIX",
-  "failedActivity": "verifyIncome",
-  "failureMessage": "Employer \"UNKNOWN_EMPLOYER\" not found in verification database for Irene Tanaka",
-  "completedActivities": [],
-  "fixHistory": [],
+  "failedActivity": "runCreditCheck",
+  "failureMessage": "Invalid SSN \"000-00-0000\" for Irene Tanaka — cannot pull credit report",
+  "completedActivities": [
+    "verifyIncome"
+  ],
+  "fixHistory": [
+    {
+      "activity": "verifyIncome",
+      "field": "employerName",
+      "oldValue": "UNKNOWN_EMPLOYER",
+      "newValue": "Acme Corp",
+      "error": "Employer \"UNKNOWN_EMPLOYER\" not found in verification database for Irene Tanaka"
+    }
+  ],
   "application": {
     "applicationId": "LOAN-009",
     "applicantName": "Irene Tanaka",
     "ssn": "000-00-0000",
-    "employerName": "UNKNOWN_EMPLOYER",
+    "employerName": "Acme Corp",
     "annualIncome": 40000,
     "propertyAddress": "INVALID_ADDRESS",
     "propertyId": "PROP-009",
@@ -1258,18 +1210,173 @@ The Query returns the complete `LoanState` object:
 }
 ```
 
-`LOAN-009` is still blocked at its first step, with no completed Activities and an empty fix history.
-You can now find any blocked application, see exactly why it stopped, and send the correction that moves it forward.
+`fixHistory` records the employer correction, along with the error that prompted it.
+
+To finish `LOAN-009`, send its three remaining corrections one at a time, and run the `getState` Query after each one to watch `completedActivities` grow:
+
+```bash
+temporal workflow signal --workflow-id LOAN-009 --name retry \
+  --input '{"key":"ssn","value":"555-66-7777","id":"fix-loan-009-ssn"}'
+
+temporal workflow signal --workflow-id LOAN-009 --name retry \
+  --input '{"key":"propertyAddress","value":"321 Birch Ln, Springfield","id":"fix-loan-009-address"}'
+
+temporal workflow signal --workflow-id LOAN-009 --name retry \
+  --input '{"key":"downPayment","value":"450000","id":"fix-loan-009-down-payment"}'
+```
+
+The larger down payment brings the debt-to-income ratio under the 400% limit, so `underwrite` passes and the loan closes.
+In the dashboard, a closed Workflow shows every step complete, along with its fix history:
+
+![A closed Workflow in the dashboard, with all six steps complete and its fix history](assets/recover-without-restart/keep-business-moving-success.png)
+
+You can now find any blocked application, see why it stopped, and send the correction that moves it forward.
+Some failures can't be fixed by correcting data, though. The next section shows how the source repository rolls back a loan in that case.
+
+## Extend the pipeline with saga compensation
+
+An OFAC sanctions match, a withdrawn offer, or a regulatory hold means the pipeline must roll back rather than pause for a fix.
+The [Saga Pattern](/design-patterns/saga-pattern) registers a compensating Activity before each forward Activity that changes external state, and runs the registered compensations in reverse order if the pipeline aborts.
+
+The [source repository](https://github.com/temporal-sa/validated-pattern-keep-business-moving) adds saga compensation to the Workflow you built.
+This section walks through excerpts from that version. Don't add them to your project.
+Compared with your Workflow, that version adds the following:
+
+- `cancelRequested` and `cancelReason` state, and a `cancelApplication` Signal that sets them.
+- `compensationHistory` and `compensatedActivities` lists.
+- A third argument to `recoverableStep` that marks each call as a forward step or a compensation.
+- The `COMPENSATING`, `ROLLED_BACK`, and `ROLLBACK_PENDING_FIX` statuses.
+
+### Register compensations
+
+`runForward` wraps `recoverableStep` and registers a compensation before the forward Activity runs:
+
+```typescript excerpt
+interface Compensation {
+  forwardActivity: string;
+  compensationActivity: string;
+  run: () => Promise<string>;
+}
+const compensations: Compensation[] = [];
+
+const runForward = async <T>(
+  activityName: string,
+  forward: () => Promise<T>,
+  compensation?: { name: string; fn: () => Promise<string> }
+): Promise<T> => {
+  if (cancelRequested) {
+    throw new Error(`Cancelled before ${activityName}: ${cancelReason}`);
+  }
+  if (compensation) {
+    compensations.unshift({
+      forwardActivity: activityName,
+      compensationActivity: compensation.name,
+      run: compensation.fn,
+    });
+  }
+  return recoverableStep(activityName, forward, 'forward');
+};
+```
+
+Register the compensation first so a rollback can undo an Activity that changed external state and then failed.
+For example, `orderAppraisal` sends a booking to the appraisal vendor, the vendor records it and reserves the fee, and then the response is lost to a brief network failure.
+The Activity throws, but the booking exists.
+Because `cancelAppraisal` was registered before the call, a rollback cancels the booking either way, and because the compensation is idempotent, it does nothing when no booking was made.
+
+`unshift()` puts the newest compensation at the front of the array, so iterating forward unwinds in LIFO order: the last step to change external state is the first to be undone.
+
+### Trigger a rollback
+
+Two paths trigger a rollback.
+
+The first is an explicit cancellation.
+A `cancelApplication` Signal sets `cancelRequested = true` and wakes any paused `condition()`.
+This version's `recoverableStep` checks this flag when it wakes and throws out of the pause to the outer `try/catch`.
+That Signal handler and check aren't shown here; see `src/workflows.ts` in the repository.
+
+The second is a failure type.
+An Activity can throw `ApplicationFailure.nonRetryable(message, 'RollbackRequired')` when no data correction will help and the application must be withdrawn.
+The Workflow catches this failure type and routes it to the compensation phase instead of the pause loop.
+This version's `underwrite` throws it:
+
+```typescript excerpt
+export async function underwrite(
+  applicantName: string, ssn: string, ...
+): Promise<string> {
+  if (ssn.startsWith('999')) {
+    throw ApplicationFailure.nonRetryable(
+      `Compliance block: OFAC/sanctions match — application must be withdrawn`,
+      'RollbackRequired'
+    );
+  }
+  // ... normal DTI check
+}
+```
+
+This `underwrite` also takes the SSN.
+An SSN that starts with `999` stands in for a sanctions match, and the second argument, `'RollbackRequired'`, is the failure type the Workflow checks for.
+
+### Unwind the compensations
+
+The compensation loop runs each registered compensation through the same recoverable wrapper as the forward steps:
+
+```typescript excerpt
+try {
+  // ... forward pipeline: verifyIncome, runCreditCheck, orderAppraisal, ...
+} catch (err: any) {
+  const trigger = cancelReason || err.message || String(err);
+  updateStatus('COMPENSATING', '', trigger);
+
+  for (const comp of compensations) {
+    if (!completedActivities.includes(comp.forwardActivity)) continue;
+
+    const result = await recoverableStep(comp.forwardActivity, comp.run, 'compensation');
+    compensationHistory.push({
+      forwardActivity: comp.forwardActivity,
+      compensationActivity: comp.compensationActivity,
+      result,
+    });
+    compensatedActivities.push(comp.forwardActivity);
+    updateStatus('COMPENSATING');
+  }
+
+  updateStatus('ROLLED_BACK', '', trigger);
+}
+```
+
+The loop skips compensations for forward Activities that never completed.
+Skipping them keeps `compensationHistory` limited to steps that were actually undone.
+
+Compensations can fail too, for example when a vendor API is down.
+Because each one runs through `recoverableStep`, a failed compensation pauses the Workflow with `ROLLBACK_PENDING_FIX`, and an operator can fix the data or retry it the same way as a forward step.
+
+Not every step needs a compensation. The following table lists what each forward Activity changes and how its compensation undoes it:
+
+| Forward Activity | External change | Compensation |
+| --- | --- | --- |
+| `verifyIncome` | None. It's a read-only lookup against the employer verification database. | None |
+| `runCreditCheck` | Records a hard inquiry that lowers the applicant's credit score. | Submits a withdrawal request. |
+| `orderAppraisal` | Books an appraiser and charges a fee. | Cancels the booking and issues a partial refund. |
+| `performTitleSearch` | Pays the title company and places a placeholder hold. | Releases the hold. |
+| `underwrite` | Reserves lending capacity against portfolio limits. | Returns the capacity to the pool. |
+| `closeLoan` | Disburses funds and records a lien at the county. | Starts a clawback of the funds and files the lien release. |
+
+Each compensation Activity is written to be idempotent.
+`withdrawCreditInquiry` resubmits the withdrawal request; the bureau accepts duplicates.
+`cancelAppraisal` checks for an existing booking before cancelling.
+`releaseTitleHold` is safe to call multiple times on an already-released hold.
+
+After the compensations finish, a `notifyApplicantCancelled` Activity runs to tell the applicant that the application was withdrawn and why.
+This step runs through the same recoverable wrapper as compensations: if the email provider is down, the Workflow pauses with `ROLLBACK_PENDING_FIX` so an operator can retry once the provider recovers rather than leaving the applicant uninformed.
 
 ## Outcomes
 
-You've built a loan pipeline that pauses on permanent failures, resumes in place after a correction, and rolls back cleanly when it can't move forward. These techniques made that possible:
+You've built a loan pipeline that pauses on permanent failures and resumes in place after a correction. You've also seen how saga compensation rolls it back when it can't move forward. These techniques made that possible:
 
-- **Durable pause on permanent failure.** Activities throw `ApplicationFailure.nonRetryable()` to signal non-retryable failures — whether invalid data, a breached lending limit, or a blocked compliance check. The Workflow catches these errors and suspends using `await condition()`, consuming no Worker resources while waiting for correction. The Workflow resumes where it left off regardless of how much time passes.
-- **Signal-driven recovery.** External operators or automated agents send corrective Signals containing the field name and new value. The Signal handler patches the application data in-place, records the correction in an auditable fix history, and wakes the Workflow to retry the failed Activity.
-- **Saga compensation on abort.** When a `RollbackRequired` failure or a `cancelApplication` Signal aborts the forward pipeline, the Workflow unwinds registered compensations in LIFO order. Compensations are registered before execution and written to be idempotent so partial side effects are always cleaned up. Each compensation runs through the same recoverable wrapper, so a stuck rollback pauses with `ROLLBACK_PENDING_FIX` for operator intervention rather than leaving the process half-unwound.
-- **Search Attribute routing.** Custom Search Attributes `LoanStatus` and `FailedActivity` are updated at every State Transition, creating a real-time queryable index across all active Workflows. Operations teams use visibility Queries to filter blocked Workflows by failure type and route them to the appropriate resolution resource, be it human or agents.
-- **Full pipeline visibility.** Queries return the complete internal state of any running Workflow, including completed Activities, compensated Activities, fix history, compensation history, and the triggering cancellation reason. Search Attributes provide the denormalized aggregate view across all Workflows. Together, these mechanisms give you both the individual and cross-pipeline views needed to operate the system at scale.
+- Activities throw `ApplicationFailure.nonRetryable()` for failures that retries can't fix, such as invalid data or a breached lending limit. The Workflow catches these errors and suspends on `await condition()` until a correction arrives.
+- Operators or automated agents send corrective Signals containing the field name and new value. The Signal handler patches the application data in place, records the correction in the fix history, and wakes the Workflow to retry the failed Activity.
+- The custom Search Attributes `LoanStatus` and `FailedActivity` record each Workflow's status and failed step, so operations teams can filter blocked Workflows by failure type.
+- A Query returns the complete state of any running Workflow, including its completed Activities and fix history.
 
 The same approach fits any sequential business process where some failures need a person or an agent to correct the data, such as insurance claims or customer onboarding.
 
