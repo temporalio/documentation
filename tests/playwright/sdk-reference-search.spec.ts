@@ -58,11 +58,13 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   await page.route(/\/1\/indexes\/(?:\*|%2A)\/queries/, async (route) => {
     await route.fulfill({
       json: {
-        results: route.request().postDataJSON().requests.map(({ indexName, params, query: requestQuery, facetFilters }) => {
+        results: route.request().postDataJSON().requests.map(({ indexName, params, query: requestQuery, facetFilters, minWordSizefor1Typo }) => {
           const searchParams = new URLSearchParams(params);
           const query = requestQuery ?? searchParams.get('query') ?? '';
           const filters = JSON.stringify(facetFilters ?? searchParams.get('facetFilters'));
           const isReference = indexName === ALGOLIA_SDK_REFERENCE_INDEX_NAME;
+          const typoThreshold = minWordSizefor1Typo ?? searchParams.get('minWordSizefor1Typo');
+          expect(typoThreshold === null ? null : Number(typoThreshold)).toBe(isReference ? 6 : null);
           const language = Object.keys(symbols).find((id) => filters.includes('sdk_language:' + id));
           const hits = isReference
             ? (symbols[language] ?? []).map((symbol) => ({

@@ -126,6 +126,7 @@ export function SdkReferenceResults({ group, query, modal }: ReferenceResultsPro
     <Index indexName={ALGOLIA_SDK_REFERENCE_INDEX_NAME} indexId={referenceIndexId(group.id)}>
       <Configure
         hitsPerPage={8}
+        minWordSizefor1Typo={6}
         facetFilters={[`sdk_language:${group.id}`]}
         attributesToRetrieve={referenceAttributes}
         attributesToHighlight={['symbol']}
