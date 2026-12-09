@@ -322,7 +322,7 @@ The same three channels, plus the `.md` 404 page, tell agents how to report a pr
 The `/llms.txt` copy also points from the search endpoint section to `category=docs_search`, for
 a question that gets no useful results. The 404 body is static and never repeats the requested
 path, so a crafted URL can't put its own text in front of an agent. See
-[FEEDBACK.md](./FEEDBACK.md) for the endpoint and the daily digest.
+[FEEDBACK.md](./FEEDBACK.md) for the endpoint and the digest.
 
 Show an endpoint URL as code on every channel: a fenced block, a code span, or `<code>`. Never
 leave it as bare text. Markdown renderers that autolink URLs end the link at the first `<`, so a

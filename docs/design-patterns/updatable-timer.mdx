@@ -69,10 +69,12 @@ The core of the pattern is a reusable timer helper that loops on a blocking wait
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# updatable_timer.py
+<!--SNIPSTART python-pattern-updatable-timer-helper-->
+[python-sandbox/design-patterns/updatable-timer/updatable_timer.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/updatable-timer/updatable_timer.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
 
 
@@ -103,51 +105,56 @@ class UpdatableTimer:
     def wake_up_time(self) -> float:
         return self._wake_up_time
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-updatable-timer-helper-->
+[go-sandbox/design-patterns/updatable-timer/updatable_timer.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/updatable-timer/updatable_timer.go)
 ```go
-// updatable_timer.go
 func sleepUntil(ctx workflow.Context, wakeUpTime time.Time, wakeUpChannel workflow.ReceiveChannel) error {
-    for {
-        timerCtx, cancelTimer := workflow.WithCancel(ctx)
-        duration := wakeUpTime.Sub(workflow.Now(ctx))
-        if duration <= 0 {
-            cancelTimer()
-            break
-        }
-        timer := workflow.NewTimer(timerCtx, duration)
+	for {
+		timerCtx, cancelTimer := workflow.WithCancel(ctx)
+		duration := wakeUpTime.Sub(workflow.Now(ctx))
+		if duration <= 0 {
+			cancelTimer()
+			break
+		}
+		timer := workflow.NewTimer(timerCtx, duration)
 
-        selector := workflow.NewSelector(ctx)
-        timerFired := false
+		selector := workflow.NewSelector(ctx)
+		timerFired := false
 
-        selector.AddFuture(timer, func(f workflow.Future) {
-            timerFired = true
-        })
+		selector.AddFuture(timer, func(f workflow.Future) {
+			timerFired = true
+		})
 
-        selector.AddReceive(wakeUpChannel, func(c workflow.ReceiveChannel, more bool) {
-            c.Receive(ctx, &wakeUpTime)
-            // Cancel the current timer so it can be recreated with the new deadline
-            cancelTimer()
-        })
+		selector.AddReceive(wakeUpChannel, func(c workflow.ReceiveChannel, more bool) {
+			c.Receive(ctx, &wakeUpTime)
+			// Cancel the current timer so it can be recreated with the new deadline
+			cancelTimer()
+		})
 
-        selector.Select(ctx)
+		selector.Select(ctx)
 
-        if timerFired {
-            break // Timer expired
-        }
-        // Signal received with new wakeUpTime, loop to recalculate
-    }
-    return nil
+		if timerFired {
+			break // Timer expired
+		}
+		// Signal received with new wakeUpTime, loop to recalculate
+	}
+	return nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-updatable-timer-helper-->
+[java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/UpdatableTimer.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/UpdatableTimer.java)
 ```java
-// UpdatableTimer.java
 public class UpdatableTimer {
   private long wakeUpTime;
   private boolean wakeUpTimeUpdated;
@@ -170,12 +177,14 @@ public class UpdatableTimer {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// updatable-timer.ts
+<!--SNIPSTART typescript-pattern-updatable-timer-helper-->
+[typescript-sandbox/src/design-patterns/updatable-timer/updatable-timer.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/updatable-timer/updatable-timer.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 
 export class UpdatableTimer implements PromiseLike<void> {
@@ -189,12 +198,7 @@ export class UpdatableTimer implements PromiseLike<void> {
   private async run(): Promise<void> {
     while (true) {
       this.deadlineUpdated = false;
-      if (
-        !(await wf.condition(
-          () => this.deadlineUpdated,
-          this.#deadline - Date.now(),
-        ))
-      ) {
+      if (!(await wf.condition(() => this.deadlineUpdated, this.#deadline - Date.now()))) {
         break; // Timer expired
       }
       // Timer was updated, loop to recalculate
@@ -218,6 +222,7 @@ export class UpdatableTimer implements PromiseLike<void> {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -237,10 +242,12 @@ The Workflow waits for either an approval Signal or the deadline to expire:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-updatable-timer-approval-->
+[python-sandbox/design-patterns/updatable-timer/approval_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/updatable-timer/approval_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
 
 
@@ -251,7 +258,7 @@ class ApprovalWorkflow:
         self._status = "PENDING"
 
     @workflow.run
-    async def run(self, approval_deadline: float) -> None:
+    async def run(self, approval_deadline: float) -> str:
         timeout_secs = approval_deadline - workflow.time()
         try:
             await workflow.wait_condition(
@@ -261,6 +268,7 @@ class ApprovalWorkflow:
             self._status = "APPROVED"
         except asyncio.TimeoutError:
             self._status = "REJECTED"
+        return self._status
 
     @workflow.signal
     def approve(self) -> None:
@@ -270,53 +278,55 @@ class ApprovalWorkflow:
     def get_status(self) -> str:
         return self._status
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-updatable-timer-approval-->
+[go-sandbox/design-patterns/updatable-timer/approval_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/updatable-timer/approval_workflow.go)
 ```go
-// workflow.go
 func ApprovalWorkflow(ctx workflow.Context, approvalDeadline time.Time) (string, error) {
-    logger := workflow.GetLogger(ctx)
-    status := "PENDING"
-    approved := false
+	logger := workflow.GetLogger(ctx)
+	status := "PENDING"
+	approved := false
 
-    // Listen for the approve signal in a goroutine
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        ch := workflow.GetSignalChannel(ctx, "approve")
-        ch.Receive(ctx, nil)
-        approved = true
-    })
+	// Listen for the approve signal in a goroutine
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		ch := workflow.GetSignalChannel(ctx, "approve")
+		ch.Receive(ctx, nil)
+		approved = true
+	})
 
-    // Wait for approval or timeout
-    duration := approvalDeadline.Sub(workflow.Now(ctx))
-    ok, _ := workflow.AwaitWithTimeout(ctx, duration, func() bool {
-        return approved
-    })
+	// Wait for approval or timeout
+	duration := approvalDeadline.Sub(workflow.Now(ctx))
+	ok, _ := workflow.AwaitWithTimeout(ctx, duration, func() bool {
+		return approved
+	})
 
-    if ok {
-        status = "APPROVED"
-    } else {
-        status = "REJECTED"
-    }
+	if ok {
+		status = "APPROVED"
+	} else {
+		status = "REJECTED"
+	}
 
-    logger.Info("Approval workflow completed", "status", status)
-    return status, nil
+	logger.Info("Approval workflow completed", "status", status)
+	return status, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-updatable-timer-approval-interface-->
+[java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/ApprovalWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/ApprovalWorkflow.java)
 ```java
-// ApprovalWorkflowImpl.java
 @WorkflowInterface
 public interface ApprovalWorkflow {
   @WorkflowMethod
-  void execute(long approvalDeadline);
-
-  @SignalMethod
-  void extendDeadline(long newDeadline);
+  String execute(long approvalDeadline);
 
   @SignalMethod
   void approve();
@@ -324,28 +334,27 @@ public interface ApprovalWorkflow {
   @QueryMethod
   String getStatus();
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-updatable-timer-approval-->
+[java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/ApprovalWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/ApprovalWorkflowImpl.java)
+```java
 public class ApprovalWorkflowImpl implements ApprovalWorkflow {
-  private UpdatableTimer timer = new UpdatableTimer();
   private boolean approved = false;
   private String status = "PENDING";
 
   @Override
-  public void execute(long approvalDeadline) {
+  public String execute(long approvalDeadline) {
     Workflow.await(
-        Duration.ofMillis(approvalDeadline - Workflow.currentTimeMillis()),
-        () -> approved);
+        Duration.ofMillis(approvalDeadline - Workflow.currentTimeMillis()), () -> approved);
 
     if (approved) {
       status = "APPROVED";
     } else {
       status = "REJECTED";
     }
-  }
-
-  @Override
-  public void extendDeadline(long newDeadline) {
-    timer.updateWakeUpTime(newDeadline);
+    return status;
   }
 
   @Override
@@ -359,19 +368,20 @@ public class ApprovalWorkflowImpl implements ApprovalWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-updatable-timer-approval-->
+[typescript-sandbox/src/design-patterns/updatable-timer/approval-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/updatable-timer/approval-workflow.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 
-export const extendDeadlineSignal = wf.defineSignal<[number]>('extendDeadline');
 export const approveSignal = wf.defineSignal('approve');
 export const getStatusQuery = wf.defineQuery<string>('getStatus');
 
-export async function approvalWorkflow(approvalDeadline: number): Promise<void> {
+export async function approvalWorkflow(approvalDeadline: number): Promise<string> {
   let approved = false;
   let status = 'PENDING';
 
@@ -382,14 +392,13 @@ export async function approvalWorkflow(approvalDeadline: number): Promise<void> 
   wf.setHandler(getStatusQuery, () => status);
 
   // Wait for approval or deadline expiration
-  const approvedBeforeDeadline = await wf.condition(
-    () => approved,
-    approvalDeadline - Date.now(),
-  );
+  const approvedBeforeDeadline = await wf.condition(() => approved, approvalDeadline - Date.now());
 
   status = approvedBeforeDeadline ? 'APPROVED' : 'REJECTED';
+  return status;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -406,10 +415,12 @@ The Workflow blocks on the timer helper and checks the approval flag after the t
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-updatable-timer-multi-extension-->
+[python-sandbox/design-patterns/updatable-timer/multi_extension_approval_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/updatable-timer/multi_extension_approval_workflow.py)
+```py
 from temporalio import workflow
-from .updatable_timer import UpdatableTimer
+
+from updatable_timer import UpdatableTimer
 
 
 @workflow.defn
@@ -420,11 +431,12 @@ class MultiExtensionApprovalWorkflow:
         self._rejected = False
 
     @workflow.run
-    async def run(self, initial_deadline: float) -> None:
+    async def run(self, initial_deadline: float) -> str:
         await self._timer.sleep_until(initial_deadline)
 
         if not self._approved:
             self._rejected = True
+        return "REJECTED" if self._rejected else "APPROVED"
 
     @workflow.signal
     def extend_deadline(self, new_deadline: float) -> None:
@@ -435,68 +447,91 @@ class MultiExtensionApprovalWorkflow:
     def approve(self) -> None:
         self._approved = True
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-updatable-timer-multi-extension-->
+[go-sandbox/design-patterns/updatable-timer/multi_extension_approval_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/updatable-timer/multi_extension_approval_workflow.go)
 ```go
-// workflow.go
 func MultiExtensionApprovalWorkflow(ctx workflow.Context, initialDeadline time.Time) (string, error) {
-    approved := false
-    rejected := false
-    wakeUpTime := initialDeadline
-    wakeUpChannel := workflow.NewChannel(ctx)
+	approved := false
+	rejected := false
+	wakeUpTime := initialDeadline
+	wakeUpChannel := workflow.NewChannel(ctx)
 
-    // Listen for approval signal
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        ch := workflow.GetSignalChannel(ctx, "approve")
-        ch.Receive(ctx, nil)
-        approved = true
-    })
+	// Listen for approval signal
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		ch := workflow.GetSignalChannel(ctx, "approve")
+		ch.Receive(ctx, nil)
+		approved = true
+	})
 
-    // Listen for deadline extension signals
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        ch := workflow.GetSignalChannel(ctx, "extendDeadline")
-        for {
-            var newDeadline time.Time
-            ch.Receive(ctx, &newDeadline)
-            if !approved && !rejected {
-                wakeUpChannel.Send(ctx, newDeadline)
-            }
-        }
-    })
+	// Listen for deadline extension signals
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		ch := workflow.GetSignalChannel(ctx, "extendDeadline")
+		for {
+			var newDeadline time.Time
+			ch.Receive(ctx, &newDeadline)
+			if !approved && !rejected {
+				wakeUpChannel.Send(ctx, newDeadline)
+			}
+		}
+	})
 
-    // Block on the updatable timer
-    _ = sleepUntil(ctx, wakeUpTime, wakeUpChannel)
+	// Block on the updatable timer
+	_ = sleepUntil(ctx, wakeUpTime, wakeUpChannel)
 
-    if !approved {
-        rejected = true
-    }
+	if !approved {
+		rejected = true
+	}
 
-    if rejected {
-        return "REJECTED", nil
-    }
-    return "APPROVED", nil
+	if rejected {
+		return "REJECTED", nil
+	}
+	return "APPROVED", nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-updatable-timer-multi-extension-interface-->
+[java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/MultiExtensionApprovalWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/MultiExtensionApprovalWorkflow.java)
 ```java
-// MultiExtensionApprovalWorkflowImpl.java
-public class MultiExtensionApprovalWorkflowImpl implements ApprovalWorkflow {
+@WorkflowInterface
+public interface MultiExtensionApprovalWorkflow {
+  @WorkflowMethod
+  String execute(long initialDeadline);
+
+  @SignalMethod
+  void extendDeadline(long newDeadline);
+
+  @SignalMethod
+  void approve();
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-updatable-timer-multi-extension-->
+[java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/MultiExtensionApprovalWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/updatable-timer/src/main/java/io/temporal/docs/designpatterns/updatabletimer/MultiExtensionApprovalWorkflowImpl.java)
+```java
+public class MultiExtensionApprovalWorkflowImpl implements MultiExtensionApprovalWorkflow {
   private UpdatableTimer timer = new UpdatableTimer();
   private boolean approved = false;
   private boolean rejected = false;
 
   @Override
-  public void execute(long initialDeadline) {
+  public String execute(long initialDeadline) {
     timer.sleepUntil(initialDeadline);
 
     if (!approved) {
       rejected = true;
     }
+    return rejected ? "REJECTED" : "APPROVED";
   }
 
   @Override
@@ -512,21 +547,21 @@ public class MultiExtensionApprovalWorkflowImpl implements ApprovalWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-updatable-timer-multi-extension-->
+[typescript-sandbox/src/design-patterns/updatable-timer/multi-extension-approval-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/updatable-timer/multi-extension-approval-workflow.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import { UpdatableTimer } from './updatable-timer';
 
 export const extendDeadlineSignal = wf.defineSignal<[number]>('extendDeadline');
 export const approveSignal = wf.defineSignal('approve');
 
-export async function multiExtensionApprovalWorkflow(
-  initialDeadline: number,
-): Promise<void> {
+export async function multiExtensionApprovalWorkflow(initialDeadline: number): Promise<string> {
   let approved = false;
   let rejected = false;
   const timer = new UpdatableTimer(initialDeadline);
@@ -546,8 +581,10 @@ export async function multiExtensionApprovalWorkflow(
   if (!approved) {
     rejected = true;
   }
+  return rejected ? 'REJECTED' : 'APPROVED';
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
