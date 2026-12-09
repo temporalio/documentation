@@ -890,6 +890,7 @@ When sending a Signal, Update, or Query to a Workflow, your Client might encount
 
 - **The workflow does not exist**:
   You'll receive a [`WorkflowNotFoundException`](https://php.temporal.io/classes/Temporal-Exception-Client-WorkflowNotFoundException.html) exception.
+  You get the same error when you send a Signal or an Update to a Workflow Execution that has already closed, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 
 See [Exceptions in message handlers](/handling-messages#exceptions) for a non–PHP-specific discussion of this topic.
 

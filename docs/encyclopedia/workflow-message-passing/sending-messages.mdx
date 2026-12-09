@@ -67,6 +67,20 @@ Signal-With-Start is a great tool for lazily initializing Workflows. When you se
     <RelatedReadItem path="/develop/rust/workflows/message-passing#signal-with-start" text="Signal-With-Start using the Rust SDK" archetype="feature-guide" />
 </RelatedReadContainer>
 
+#### Signals to a closed Workflow Execution {/* #signal-closed-workflow */}
+
+The Temporal Service accepts a Signal only while the Workflow Execution is running.
+A Signal sent from a Temporal Client or the CLI to a closed Workflow Execution fails with a gRPC `NOT_FOUND` error whose message is `workflow execution already completed`.
+It fails as soon as the Workflow Execution closes, not when its [Retention Period](/temporal-service/temporal-server#retention-period) ends.
+Each SDK reports this with the same error it uses for a Workflow Execution that doesn't exist.
+See the message handler troubleshooting section for your SDK, such as [Go](/develop/go/workflows/message-passing#troubleshooting) or [Python](/develop/python/workflows/message-passing#message-handler-troubleshooting).
+
+A Signal sent from another Workflow fails the same way.
+The sending Workflow gets a Signal failure with the cause `EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND`.
+
+Handle the error where you send the Signal instead of checking the Workflow Execution's status first, because the Workflow Execution can close between the check and the Signal.
+If the Signal should start a new Workflow Execution when none is running, use [Signal-With-Start](#signal-with-start).
+
 ### Sending Updates {/* #sending-updates */}
 
 :::note
