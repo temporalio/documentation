@@ -489,7 +489,7 @@
   },
   {
     "name": "Meko",
-    "description": "Store and recall agent memory across Workflow Executions with Meko, a context engine for AI agents.",
+    "description": "Give agents the right context across Workflow Executions with Meko, the context engine for AI agents.",
     "tags": [
       "Agent memory"
     ],
@@ -498,7 +498,7 @@
   },
   {
     "name": "Meko",
-    "description": "Store and recall agent memory across Workflow Executions with Meko, a context engine for AI agents.",
+    "description": "Give agents the right context across Workflow Executions with Meko, the context engine for AI agents.",
     "tags": [
       "Agent memory"
     ],
