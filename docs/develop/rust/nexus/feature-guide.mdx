@@ -70,24 +70,19 @@ temporal operator nexus endpoint create \
 
 ## Define the Nexus Service contract {/* #define-nexus-service-contract */}
 
-Create a Rust project with `cargo +1.100 new rust-nexus-example --edition 2024` and change into it.
-Add these dependencies to `Cargo.toml`:
+Clone the [SDK code examples](https://github.com/temporalio/documentation-sdk-code-examples) and change into the Rust Nexus sample directory:
 
-```toml
-[dependencies]
-nexus-rpc = "0.1.0"
-serde = { version = "1", features = ["derive"] }
-temporalio-client = "1.4.0"
-temporalio-macros = "1.4.0"
-temporalio-sdk = { version = "1.4.0", features = ["experimental"] }
-temporalio-workflow = "1.4.0"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```bash
+git clone https://github.com/temporalio/documentation-sdk-code-examples.git
+cd documentation-sdk-code-examples/rust-sandbox/nexus/feature-guide
 ```
 
-Start `src/main.rs` with the imports and the service contract below. Append the remaining Rust code blocks to the same file in order.
+The typed example is in `src/bin/greeting.rs`. Its `Cargo.toml` enables the `experimental` feature on `temporalio-sdk`.
 The `#[service]` and `#[operation]` macros define the names sent over Nexus and the input and output types that both sides use.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-contract-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
 use std::time::Duration;
 
 use nexus_rpc::service;
@@ -119,6 +114,7 @@ trait GreetingService {
     fn greet(input: GreetingInput) -> String;
 }
 ```
+<!--SNIPEND-->
 
 ## Develop a Nexus Service and Operation handlers {/* #develop-nexus-service-operation-handlers */}
 
@@ -132,7 +128,9 @@ Repeated retryable handler errors can trip the [Nexus circuit breaker](/nexus/op
 The `preview` Operation returns a string without starting a Workflow.
 The `impl` block below continues in the next section.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-sync-handler-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
 struct GreetingHandlers;
 
 #[temporal_nexus_service_handler(service = GreetingService)]
@@ -149,6 +147,7 @@ impl GreetingHandlers {
         )))
     }
 ```
+<!--SNIPEND-->
 
 ### Develop an asynchronous Nexus Operation handler to start a Workflow
 
@@ -159,7 +158,9 @@ The client also adds links between the caller and backing Workflow Executions. S
 Pass a business-meaningful Workflow ID in the Operation input. The `greet` handler starts a Workflow with that ID in the handler Namespace.
 Use the same Workflow ID for retries of the same invocation. Reusing it for unrelated work can cause a delayed cancellation to target the wrong Workflow Execution.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-async-handler-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
     #[temporal_operation]
     async fn greet(
         &self,
@@ -195,6 +196,7 @@ impl GreetingWorkflow {
     }
 }
 ```
+<!--SNIPEND-->
 
 :::tip
 
@@ -211,7 +213,9 @@ A Nexus Operation and a Rust Workflow each accept a single typed input. The `gre
 Register the Nexus Service with `register_nexus_service()` on the Worker that polls the Endpoint's target Task Queue.
 Register the backing Workflow on the same Worker because `greet` starts it on that Task Queue.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-handler-worker-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
 fn handler_options() -> Result<WorkerOptions, Box<dyn std::error::Error>> {
     Ok(WorkerOptions::new("greeting-handler")
         .register_workflow::<GreetingWorkflow>()?
@@ -219,6 +223,7 @@ fn handler_options() -> Result<WorkerOptions, Box<dyn std::error::Error>> {
         .build())
 }
 ```
+<!--SNIPEND-->
 
 ## Develop a caller Workflow that uses the Nexus Service {/* #develop-caller-workflow-nexus-service */}
 
@@ -228,7 +233,9 @@ Create a typed client with `ctx.nexus_client()` using the service contract and E
 Call `execute().await` to wait for the result of either a synchronous or an asynchronous Operation.
 Set `schedule_to_close_timeout` to limit the total wait, including retries.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-caller-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
 #[workflow]
 struct GreetingCaller {
     input: GreetingInput,
@@ -252,13 +259,20 @@ impl GreetingCaller {
             .schedule_to_close_timeout(Duration::from_secs(30))
             .build();
         let preview = service
-            .execute(GreetingService::preview, input.name.clone(), options.clone())
+            .execute(
+                GreetingService::preview,
+                input.name.clone(),
+                options.clone(),
+            )
             .await?;
-        let greeting = service.execute(GreetingService::greet, input, options).await?;
+        let greeting = service
+            .execute(GreetingService::greet, input, options)
+            .await?;
         Ok(format!("{preview} | {greeting}"))
     }
 }
 ```
+<!--SNIPEND-->
 
 If you need to wait for the handler to acknowledge the Operation before waiting for its result, use `start().await`.
 Call `result().await` on the returned handle to get the result. `operation_token()` returns a token only for an asynchronous Operation.
@@ -268,7 +282,9 @@ Call `result().await` on the returned handle to get the result. `operation_token
 Register `GreetingCaller` on a separate Worker in the caller Namespace.
 For this example, run both Workers in the same process.
 
-```rust
+<!--SNIPSTART rust-nexus-greeting-run-workers-->
+[rust-sandbox/nexus/feature-guide/src/bin/greeting.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/bin/greeting.rs)
+```rs
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = Runtime::from_current_tokio(Default::default())?;
@@ -291,11 +307,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+<!--SNIPEND-->
 
 ### Call a Nexus Operation without a typed contract
 
 If you only have the Endpoint, service, and Operation names, use the lower-level `ctx.start_nexus_operation()` API with a raw payload.
-This separate example uses `NexusOperationOptions` at the crate root, not the typed options in `temporalio_sdk::nexus`. Don't append it to `src/main.rs`.
+This separate example uses `NexusOperationOptions` at the crate root, not the typed options in `temporalio_sdk::nexus`.
 
 <!--SNIPSTART rust-nexus-call-operation-->
 [rust-sandbox/nexus/feature-guide/src/workflows.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/nexus/feature-guide/src/workflows.rs)
@@ -364,7 +381,7 @@ impl GreetingWorkflow {
 ### Run Workers connected to a local development server
 
 ```bash
-cargo +1.100 run
+cargo +1.100 run --locked --bin greeting
 ```
 
 ### Start a caller Workflow
