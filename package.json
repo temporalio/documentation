@@ -89,7 +89,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vercel/blob": "2.8.2",
-    "@vercel/functions": "^3.10.5",
+    "@vercel/functions": "^3.11.3",
     "algoliasearch": "^5.61.0",
     "botid": "^1.5.13",
     "chart.js": "^4.6.1",
