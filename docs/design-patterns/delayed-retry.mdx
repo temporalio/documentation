@@ -127,7 +127,6 @@ func CallApi(ctx context.Context, endpoint string) (string, error) {
 
 	return response.Body, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -260,7 +259,6 @@ func Process(ctx context.Context, input string) (string, error) {
 	}
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -388,7 +386,6 @@ func ApiWorkflow(ctx workflow.Context, endpoint string) (string, error) {
 	err := workflow.ExecuteActivity(ctx, CallApi, endpoint).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
