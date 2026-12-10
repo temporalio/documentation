@@ -1,4 +1,4 @@
-### Geo: Asia Pacific {/* #aws-asia-pacific */}
+### Asia Pacific {/* #aws-asia-pacific */}
 
 #### Tokyo (`ap-northeast-1`) {/* #asia-pacific---tokyo-ap-northeast-1 */}
 
@@ -91,7 +91,7 @@
   - `azure-australiaeast` <small className="replica-same-country">(same country)</small>
   - `gcp-asia-south1`
 
-### Geo: Europe {/* #aws-europe */}
+### Europe {/* #aws-europe */}
 
 #### Frankfurt (`eu-central-1`) {/* #europe---frankfurt-eu-central-1 */}
 
@@ -129,7 +129,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-europe-west3`
 
-### Geo: North America {/* #aws-north-america */}
+### North America {/* #aws-north-america */}
 
 #### Central Canada (`ca-central-1`) {/* #north-america---central-canada-ca-central-1 */}
 
@@ -195,7 +195,7 @@
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
-### Geo: South America {/* #aws-south-america */}
+### South America {/* #aws-south-america */}
 
 #### São Paulo (`sa-east-1`) {/* #south-america---são-paulo-sa-east-1 */}
 

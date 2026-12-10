@@ -1,4 +1,4 @@
-### Geo: North America {/* #gcp-north-america */}
+### North America {/* #gcp-north-america */}
 
 #### Iowa (`us-central1`) {/* #north-america---iowa-us-central1 */}
 
@@ -48,7 +48,7 @@
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### Geo: Europe {/* #gcp-europe */}
+### Europe {/* #gcp-europe */}
 
 #### Frankfurt (`europe-west3`) {/* #europe---frankfurt-europe-west3 */}
 
@@ -63,7 +63,7 @@
   - `aws-eu-west-1`
   - `aws-eu-west-2`
 
-### Geo: Asia Pacific {/* #gcp-asia-pacific */}
+### Asia Pacific {/* #gcp-asia-pacific */}
 
 #### Mumbai (`asia-south1`) {/* #asia-pacific---mumbai-asia-south1 */}
 

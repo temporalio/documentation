@@ -1,4 +1,4 @@
-### Geo: North America {/* #azure-north-america */}
+### North America {/* #azure-north-america */}
 
 #### Central US (`centralus`) {/* #north-america---central-us-centralus */}
 
@@ -17,7 +17,7 @@
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### Geo: Australia {/* #azure-australia */}
+### Australia {/* #azure-australia */}
 
 #### Australia East (`australiaeast`) {/* #australia---australia-east-australiaeast */}
 
