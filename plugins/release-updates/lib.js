@@ -70,4 +70,19 @@ function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, 
   return updates.slice(0, limit).map(({ order, time, ...rest }) => rest);
 }
 
-module.exports = { registryEntries, pickPrimaryPage, buildUpdates };
+// The date a feature reached its current stage. commits are the registry's
+// commits that touched the feature's line, newest first: [{ sha, date }].
+// stageBefore(sha) returns the feature's stage in that commit's parent. A
+// commit counts only if the stage before it was different, so a reformat or
+// re-sort of the registry doesn't reset the date. Commits listed in
+// .lastmod-ignore-revs (ignoreRevs, full or abbreviated SHAs) never count.
+function stageChangeDate({ commits, stage, stageBefore, ignoreRevs = new Set() }) {
+  const ignored = (sha) => [...ignoreRevs].some((rev) => sha.startsWith(rev));
+  for (const { sha, date } of commits) {
+    if (ignored(sha)) continue;
+    if (stageBefore(sha) !== stage) return date;
+  }
+  return null;
+}
+
+module.exports = { registryEntries, pickPrimaryPage, buildUpdates, stageChangeDate };

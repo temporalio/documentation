@@ -2,7 +2,7 @@
 // linked from the site, is left out of the sitemap, and asks search engines
 // not to index it. Design: the "Reimagine: home" board in the docs site update
 // canvas (Docs UX project).
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
@@ -13,13 +13,12 @@ import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../c
 import { SDKS } from '../constants/sdks';
 import SdkSvg from '../components/elements/SdkSvgs/SdkSvg';
 import { BASE_RELEASE_STAGES } from '../components/elements/ReleaseNoteHeader/releaseStage';
-import { openKapa } from '../utils/kapa';
+import { loadKapa, openKapa } from '../utils/kapa';
 import { trackEvent } from '../utils/analytics';
-import { SDK_LANGUAGE_STORAGE_KEY } from '../theme/SearchBar/SDKLanguageFilter';
 import {
   sdkLinks,
   readStoredLanguage,
-  languageToStoredValue,
+  HOME_SDK_STORAGE_KEY,
   languageFacetFilters,
   hitToResult,
 } from '../utils/homeLinks';
@@ -68,7 +67,7 @@ function useStoredLanguage(): [string | null, (id: string | null) => void] {
   const [language, setLanguage] = useState<string | null>(null);
   useEffect(() => {
     try {
-      setLanguage(readStoredLanguage(window.localStorage.getItem(SDK_LANGUAGE_STORAGE_KEY)));
+      setLanguage(readStoredLanguage(window.localStorage.getItem(HOME_SDK_STORAGE_KEY)));
     } catch {
       // Storage can be blocked; the page works without it.
     }
@@ -76,7 +75,8 @@ function useStoredLanguage(): [string | null, (id: string | null) => void] {
   const update = (id: string | null) => {
     setLanguage(id);
     try {
-      window.localStorage.setItem(SDK_LANGUAGE_STORAGE_KEY, languageToStoredValue(id));
+      if (id) window.localStorage.setItem(HOME_SDK_STORAGE_KEY, id);
+      else window.localStorage.removeItem(HOME_SDK_STORAGE_KEY);
     } catch {
       // Ignore; the choice still applies until the page is reloaded.
     }
@@ -87,6 +87,8 @@ function useStoredLanguage(): [string | null, (id: string | null) => void] {
 function useSearchResults(query: string, language: string | null): { results: Result[]; status: string } {
   const [results, setResults] = useState<Result[]>([]);
   const [status, setStatus] = useState('idle');
+  // Report each query with no matches once, not again when only the SDK changes.
+  const lastNoResults = useRef('');
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -111,7 +113,10 @@ function useSearchResults(query: string, language: string | null): { results: Re
         const hits = response.results?.[0]?.hits || [];
         setResults(hits.map(hitToResult));
         setStatus(hits.length ? 'results' : 'empty');
-        if (!hits.length) trackEvent('Search No Results', { query: q, surface: 'home' });
+        if (!hits.length && lastNoResults.current !== q) {
+          lastNoResults.current = q;
+          trackEvent('Search No Results', { query: q, surface: 'home' });
+        }
       } catch {
         if (!cancelled) setStatus('error');
       }
@@ -129,6 +134,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
   const [open, setOpen] = useState(false);
   const { results, status } = useSearchResults(query, language);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const history = useHistory();
@@ -144,24 +150,34 @@ function SearchAndAsk({ language }: { language: string | null }) {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
+  // Close when focus leaves the box and its results, including tabbing past
+  // the last result to the questions the open panel would cover.
   const onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!wrapRef.current?.contains(event.relatedTarget as Node)) setOpen(false);
+    const next = event.relatedTarget as Node | null;
+    if (!next || !(inputRef.current?.contains(next) || panelRef.current?.contains(next))) setOpen(false);
   };
 
-  const ask = (question: string) => {
+  const [askFailed, setAskFailed] = useState(false);
+  const ask = (question: string, source: 'input' | 'suggestion') => {
     const q = question.trim();
     if (!q) return;
     setOpen(false);
-    openKapa({ query: q, submit: true }).then((loaded) =>
-      trackEvent('Docs Ask AI Opened', { surface: 'home', query: q, widget_loaded: loaded })
-    );
+    setAskFailed(false);
+    openKapa({ query: q, submit: true }).then((loaded) => {
+      if (!loaded) setAskFailed(true);
+      trackEvent('Docs Ask AI Opened', { surface: 'home', source, query: q, widget_loaded: loaded });
+    });
+  };
+  // Start loading the Ask AI widget before the click, as the navbar button does.
+  const preloadAsk = () => {
+    loadKapa();
   };
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const q = query.trim();
     if (!q) return;
-    // The results page reads the same stored language, so its results match.
+    trackEvent('Docs Home Search Submitted', { query: q, sdk: language });
     history.push(`/search?q=${encodeURIComponent(q)}`);
   };
 
@@ -223,7 +239,6 @@ function SearchAndAsk({ language }: { language: string | null }) {
           ref={inputRef}
           id="home-next-query"
           type="search"
-          role="combobox"
           autoComplete="off"
           placeholder="Search the docs or ask a question"
           value={query}
@@ -233,8 +248,6 @@ function SearchAndAsk({ language }: { language: string | null }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          aria-expanded={showPanel}
-          aria-autocomplete="list"
           aria-controls="home-next-results"
           aria-describedby="home-next-hint"
         />
@@ -242,22 +255,36 @@ function SearchAndAsk({ language }: { language: string | null }) {
           type="submit"
           className={styles.secondaryButton}
           data-amp-track-home-section="search"
-          data-amp-track-home-item="Search"
+          data-amp-track-home-item="search"
         >
           Search
         </button>
-        <button type="button" className={styles.primaryButton} onClick={() => ask(query)} disabled={!query.trim()}>
+        <button
+          type="button"
+          className={styles.primaryButton}
+          onClick={() => ask(query, 'input')}
+          onPointerEnter={preloadAsk}
+          onFocus={preloadAsk}
+          disabled={!query.trim()}
+          data-amp-track-home-section="search"
+          data-amp-track-home-item="ask"
+        >
           Ask AI
         </button>
       </form>
       <p id="home-next-hint" className={styles.askHint}>
         {languageLabel ? `Matches leave out SDK pages for languages other than ${languageLabel}. ` : ''}Press Enter for
-        the full results page, or Ask AI for an answer that links its sources.
+        the full results page, which has its own SDK filter, or Ask AI for an answer that links its sources.
       </p>
       <p className={styles.visuallyHidden} role="status">
         {open ? statusText : ''}
       </p>
-      <div id="home-next-results" className={styles.results} hidden={!showPanel}>
+      {askFailed && (
+        <p className={styles.askHint} role="alert">
+          Ask AI didn't load. Try again, or check whether a browser extension is blocking it.
+        </p>
+      )}
+      <div id="home-next-results" className={styles.results} hidden={!showPanel} ref={panelRef}>
         {status === 'results' && (
           <ul ref={listRef} onKeyDown={onListKeyDown} aria-label="Matching pages">
             {results.map((result, index) => {
@@ -271,7 +298,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
                 setOpen(false);
                 trackEvent('Search Result Clicked', {
                   objectID: result.id,
-                  url: result.href,
+                  url: result.url,
                   surface: 'home',
                   position: index + 1,
                 });
@@ -297,7 +324,16 @@ function SearchAndAsk({ language }: { language: string | null }) {
       </div>
       <div className={styles.chips}>
         {SUGGESTED_QUESTIONS.map((question) => (
-          <button key={question} type="button" className={styles.chip} onClick={() => ask(question)}>
+          <button
+            key={question}
+            type="button"
+            className={styles.chip}
+            onClick={() => ask(question, 'suggestion')}
+            onPointerEnter={preloadAsk}
+            onFocus={preloadAsk}
+            data-amp-track-home-section="search"
+            data-amp-track-home-item="suggested-question"
+          >
             {question}
           </button>
         ))}
@@ -310,7 +346,7 @@ function LanguagePicker({ language, onChange }: { language: string | null; onCha
   return (
     <div className={styles.languages} role="group" aria-labelledby="home-next-language-label">
       <span id="home-next-language-label" className={styles.languagesLabel}>
-        Your SDK
+        Show guides for
       </span>
       {SDKS.map((sdk) => (
         <button
@@ -365,8 +401,8 @@ function PathCard({ section, eyebrow, title, children, links }: PathCardProps) {
 export default function HomeNext() {
   const [language, setLanguage] = useStoredLanguage();
   const sdk = SDKS.find((item) => item.id === language);
-  const links = useMemo(() => sdkLinks(language), [language]);
-  const { updates = [] } = (usePluginData('release-updates') as { updates?: Update[] }) || {};
+  const links = sdkLinks(language);
+  const { updates = [] } = usePluginData('release-updates') as { updates?: Update[] };
 
   return (
     <Layout title="Home (prototype)" description="Internal prototype of a redesigned docs home page.">
@@ -482,7 +518,7 @@ export default function HomeNext() {
                     <p className={styles.updateText}>{update.description}</p>
                     {update.addedAt && (
                       <p className={styles.updateDate}>
-                        Since{' '}
+                        Marked {stage?.label || update.stage} in the docs on{' '}
                         <time dateTime={update.addedAt}>
                           {new Date(update.addedAt).toLocaleDateString('en-US', DATE_FORMAT)}
                         </time>

@@ -29,22 +29,15 @@ export function sdkLinks(sdkId) {
   };
 }
 
-// The page shares the search page's language filter in localStorage, a JSON
-// array of SDK ids (SDK_LANGUAGE_STORAGE_KEY in
-// src/theme/SearchBar/SDKLanguageFilter.tsx), so one choice applies to both.
-// The page picks one SDK, so it uses the stored filter only when it names
-// exactly one supported SDK.
-export function readStoredLanguage(value) {
-  try {
-    const ids = JSON.parse(value);
-    return Array.isArray(ids) && ids.length === 1 && SUPPORTED_SDK_IDS.includes(ids[0]) ? ids[0] : null;
-  } catch {
-    return null;
-  }
-}
+// localStorage key for the SDK chosen on /home-next. It's separate from the
+// search filter (SDK_LANGUAGE_STORAGE_KEY), which is a multi-select that the
+// navbar search reads once when it loads, so writing to it from this page
+// could overwrite a reader's filter or fall out of step with an open search.
+export const HOME_SDK_STORAGE_KEY = 'temporal-docs-home-sdk';
 
-export function languageToStoredValue(sdkId) {
-  return JSON.stringify(sdkId ? [sdkId] : []);
+// A stored value is used only if it's still a supported SDK id.
+export function readStoredLanguage(value) {
+  return SUPPORTED_SDK_IDS.includes(value) ? value : null;
 }
 
 // Same rule as src/pages/search.tsx and CustomSearchModal.tsx: exclude every
@@ -80,5 +73,13 @@ export function hitToResult(hit) {
   } catch {
     // Keep the raw value.
   }
-  return { id: hit.objectID || raw, page, heading: heading && heading !== page ? heading : '', href, external };
+  // `url` is the hit's original URL, which the other search surfaces report to analytics.
+  return {
+    id: hit.objectID || raw,
+    page,
+    heading: heading && heading !== page ? heading : '',
+    href,
+    url: raw,
+    external,
+  };
 }

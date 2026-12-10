@@ -156,7 +156,11 @@
 .results a:hover,
 .results a:focus {
   background: var(--ifm-color-emphasis-100);
-  outline: none;
+}
+
+.results a:focus-visible {
+  outline: 2px solid var(--hn-brand);
+  outline-offset: -2px;
 }
 
 .resultPage {

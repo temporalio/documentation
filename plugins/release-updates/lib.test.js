@@ -4,7 +4,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { parseFeatureReleaseTypes } = require('../../bin/report-callouts');
-const { registryEntries, pickPrimaryPage, buildUpdates } = require('./lib');
+const { registryEntries, pickPrimaryPage, buildUpdates, stageChangeDate } = require('./lib');
+
+test('stageChangeDate skips reformats and ignored commits', () => {
+  const commits = [
+    { sha: 'aaa111', date: '2026-12-01T00:00:00Z' }, // reformat: stage already publicPreview before it
+    { sha: 'bbb222', date: '2026-11-20T00:00:00Z' }, // listed in .lastmod-ignore-revs
+    { sha: 'ccc333', date: '2026-11-19T00:00:00Z' }, // moved prerelease -> publicPreview
+    { sha: 'ddd444', date: '2026-10-01T00:00:00Z' }, // added as prerelease
+  ];
+  const before = { aaa111: 'publicPreview', bbb222: 'prerelease', ccc333: 'prerelease', ddd444: undefined };
+  const stageBefore = (sha) => before[sha];
+  assert.equal(
+    stageChangeDate({ commits, stage: 'publicPreview', stageBefore, ignoreRevs: new Set(['bbb2']) }),
+    '2026-11-19T00:00:00Z'
+  );
+  assert.equal(stageChangeDate({ commits, stage: 'publicPreview', stageBefore }), '2026-11-20T00:00:00Z');
+  assert.equal(stageChangeDate({ commits: [commits[0]], stage: 'publicPreview', stageBefore }), null);
+});
 
 test('registryEntries keeps order and skips unknown stages', () => {
   assert.deepEqual(registryEntries({ a: 'prerelease', b: 'generalAvailability', c: 'publicPreview' }), [

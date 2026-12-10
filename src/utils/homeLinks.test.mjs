@@ -3,14 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import {
-  SUPPORTED_SDK_IDS,
-  sdkLinks,
-  readStoredLanguage,
-  languageToStoredValue,
-  languageFacetFilters,
-  hitToResult,
-} from './homeLinks.js';
+import { SUPPORTED_SDK_IDS, sdkLinks, readStoredLanguage, languageFacetFilters, hitToResult } from './homeLinks.js';
 
 // sdks.js imports react-icons, so read its ids as text instead of importing it.
 const sdkSource = fs.readFileSync(new URL('../constants/sdks.js', import.meta.url), 'utf8');
@@ -60,19 +53,10 @@ describe('homeLinks', () => {
     }
   });
 
-  it('reads the shared search filter only when it names exactly one supported SDK', () => {
-    assert.equal(readStoredLanguage('["go"]'), 'go');
-    assert.equal(readStoredLanguage('["go","java"]'), null);
-    assert.equal(readStoredLanguage('["cobol"]'), null);
-    assert.equal(readStoredLanguage('[]'), null);
+  it('ignores stored SDKs that are no longer supported', () => {
+    assert.equal(readStoredLanguage('go'), 'go');
+    assert.equal(readStoredLanguage('cobol'), null);
     assert.equal(readStoredLanguage(null), null);
-    assert.equal(readStoredLanguage('not json'), null);
-  });
-
-  it('stores a choice in the same format the search filter uses', () => {
-    assert.equal(languageToStoredValue('python'), '["python"]');
-    assert.equal(languageToStoredValue(null), '[]');
-    assert.equal(readStoredLanguage(languageToStoredValue('rust')), 'rust');
   });
 
   it('excludes the other languages in search, like the search page does', () => {
@@ -93,6 +77,7 @@ describe('homeLinks', () => {
         page: 'Activity Timeouts',
         heading: 'Set Activity timeouts',
         href: '/develop/python/activities/timeouts#set-activity-timeouts',
+        url: 'https://docs.temporal.io/develop/python/activities/timeouts#set-activity-timeouts',
         external: false,
       }
     );

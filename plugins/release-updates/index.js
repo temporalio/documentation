@@ -4,8 +4,9 @@
 // A feature is listed when src/constants/featureReleaseTypes.js names it and
 // at least one routed docs page tags it with <ReleaseNoteHeader featureName>.
 // The card uses that page's title and description. Features are ordered by the
-// commit that set their current stage in the registry, so a move from
-// Pre-release to Public Preview counts as new. That needs full git history
+// commit that changed their stage in the registry to the current one, so a
+// move from Pre-release to Public Preview counts as new, and a reformat or a
+// commit in .lastmod-ignore-revs doesn't. That needs full git history
 // (VERCEL_DEEP_CLONE=true on Vercel); in a shallow clone the dates would be
 // wrong, so they're left out and features keep registry order.
 const { execFileSync } = require('child_process');
@@ -15,7 +16,8 @@ const { pathToFileURL } = require('url');
 const matter = require('gray-matter');
 const { scanSource, parseFeatureReleaseTypes } = require('../../bin/report-callouts');
 const { walkDir, resolveUrlPath } = require('../shared/docsRouting');
-const { registryEntries, buildUpdates } = require('./lib');
+const { IGNORE_REVS_FILENAME, parseIgnoreRevs } = require('../shared/lastModified');
+const { registryEntries, buildUpdates, stageChangeDate } = require('./lib');
 
 const REGISTRY_FILE = 'src/constants/featureReleaseTypes.js';
 
@@ -36,13 +38,43 @@ function hasFullHistory(siteDir) {
   }
 }
 
-// The newest commit that added or removed this feature's line with its
-// current stage, which is the commit that set that stage.
-function stageDate(siteDir, feature, stage) {
+function readIgnoreRevs(siteDir) {
+  const file = path.join(siteDir, IGNORE_REVS_FILENAME);
+  return fs.existsSync(file) ? parseIgnoreRevs(fs.readFileSync(file, 'utf8')) : new Set();
+}
+
+// Stage of every feature in the registry as of a commit's parent.
+function registryBefore(siteDir, sha, cache) {
+  if (!cache.has(sha)) {
+    let types = {};
+    try {
+      types = parseFeatureReleaseTypes(git(siteDir, ['show', `${sha}^:${REGISTRY_FILE}`]));
+    } catch {
+      // The file didn't exist before this commit.
+    }
+    cache.set(sha, types);
+  }
+  return cache.get(sha);
+}
+
+function stageDate(siteDir, feature, stage, ignoreRevs, cache) {
   try {
-    const pattern = `^[[:space:]]*${feature}[[:space:]]*:[[:space:]]*["']${stage}["']`;
-    const log = git(siteDir, ['log', '-1', '--format=%cI', `-G${pattern}`, '--', REGISTRY_FILE]);
-    return log.trim() || null;
+    const log = git(siteDir, [
+      'log',
+      '--format=%H %cI',
+      `-G^[[:space:]]*["']?${feature}["']?[[:space:]]*:`,
+      '--',
+      REGISTRY_FILE,
+    ]);
+    const commits = log
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [sha, date] = line.split(' ');
+        return { sha, date };
+      });
+    const stageBefore = (sha) => registryBefore(siteDir, sha, cache)[feature];
+    return stageChangeDate({ commits, stage, stageBefore, ignoreRevs });
   } catch {
     return null;
   }
@@ -97,8 +129,10 @@ module.exports = function releaseUpdatesPlugin(context, options = {}) {
 
       let addedAt = {};
       if (hasFullHistory(siteDir)) {
+        const ignoreRevs = readIgnoreRevs(siteDir);
+        const cache = new Map();
         addedAt = Object.fromEntries(
-          registry.map(({ feature, stage }) => [feature, stageDate(siteDir, feature, stage)])
+          registry.map(({ feature, stage }) => [feature, stageDate(siteDir, feature, stage, ignoreRevs, cache)])
         );
       } else {
         console.warn('[release-updates] Shallow git clone: listing features in registry order, without dates.');

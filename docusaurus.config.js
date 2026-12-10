@@ -359,7 +359,11 @@ module.exports = async function createConfigAsync() {
         {
           // Features whose tagged pages don't name the feature on their own.
           overrides: {
-            azure: { page: 'evaluate/cloud/regions.mdx', title: 'Temporal Cloud on Azure' },
+            azure: {
+              page: 'evaluate/cloud/regions.mdx',
+              title: 'Temporal Cloud on Azure',
+              description: 'Run Temporal Cloud Namespaces in Azure regions. Access is rolling during Public Preview.',
+            },
             cloudCli: { title: 'Temporal CLI Cloud extension' },
           },
         },
