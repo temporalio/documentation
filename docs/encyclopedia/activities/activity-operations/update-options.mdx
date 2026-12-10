@@ -2,7 +2,7 @@
 id: update-options
 title: Update Activity Options
 sidebar_label: Update Options
-description: Extend a paused Activity's Schedule-To-Close deadline or adjust settings such as its Retry Policy or Task Queue for later attempts.
+description: Adjust the timeouts, Retry Policy, or Task Queue of a Paused or running Activity, such as extending a Schedule-To-Close Timeout before Unpausing.
 slug: /activity-operations/update-options
 toc_max_heading_level: 4
 tags:
@@ -16,8 +16,8 @@ Update Options changes an Activity's runtime configuration without restarting it
 
 ## When to Update Options
 
-- You need to give an Activity more time to finish by extending its
-  [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout).
+- The [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout) is about to
+  expire on a Paused Activity, and you need to extend it before Unpausing.
 - An Activity's [Retry Policy](/encyclopedia/retry-policies) needs tuning based on observed failure patterns (for
   example, increasing the backoff interval or maximum attempts).
 - You want to move an Activity to a different [Task Queue](/task-queue) to route it to a specific set of
@@ -30,14 +30,15 @@ You can change [timeouts](/encyclopedia/detecting-activity-failures) (Schedule-T
 Schedule-To-Start, Heartbeat), Retry Policy (initial interval, maximum interval, backoff coefficient, maximum attempts),
 and Task Queue. Only the fields you specify are changed. All other options remain unchanged.
 
-The Temporal Service updates the Schedule-To-Close deadline as soon as it accepts your change, even while the
-Activity is paused. See [when a paused Activity can time out](/activity-operations/pause#schedule-to-close-timeout).
-
-The Temporal Service saves changes to attempt settings, such as a new Task Queue, as soon as it accepts them.
-If the Activity is paused, the next attempt uses the new settings after you unpause it. If a retry is already
-scheduled, the Temporal Service can reschedule it with those settings.
-
-See how to [check Activity state after an operation](/activity-operations#observability).
+- **If the Activity is waiting for retry (scheduled),** the new options take effect immediately. Any pending retry timer
+  is regenerated with the updated configuration.
+- **If the Activity is currently running,** settings such as Task Queue apply to the next attempt. The in-flight
+  execution isn't interrupted.
+- **If the Activity is paused,** settings such as Task Queue apply to the next attempt after you unpause it.
+- **Update the Schedule-To-Close Timeout to change the deadline immediately,** even while the Activity is paused. See
+  [when a paused Activity can time out](/activity-operations/pause#schedule-to-close-timeout).
+- **Workflow code has no visibility into Activity Operations.** Update Options doesn't produce an Event History event,
+  so the Workflow can't detect or react to it. See [Observability](/activity-operations#observability).
 
 Update Options is idempotent. Updating an Activity with the same values it already has produces no change. Updating
 options on an Activity that has already completed returns an error.
