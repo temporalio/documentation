@@ -24,9 +24,8 @@ Pause holds new attempts of an [Activity Execution](/activity-execution) until y
 
 ## What happens when you Pause an Activity
 
-If you Pause an Activity inside a Workflow, the Workflow keeps running and can still receive
-[Signals, Queries, and Updates](/encyclopedia/workflow-message-passing). Any Workflow code waiting for the Activity
-stays blocked until it receives a result or an error.
+If you Pause an Activity inside a Workflow, the Workflow can keep running while it waits for the Activity's result.
+It can still receive [Signals, Queries, and Updates](/encyclopedia/workflow-message-passing).
 
 If you Pause a Standalone Activity between attempts, it stays pending and any Client waiting for its result stays
 blocked. The Activity can still [time out while Paused](#schedule-to-close-timeout).
