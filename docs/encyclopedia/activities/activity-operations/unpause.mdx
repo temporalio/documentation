@@ -24,7 +24,8 @@ Unpause resumes a paused Activity Execution.
 
 - **Unpause clears any remaining retry backoff.** The Temporal Service can schedule the pending retry immediately.
   If a Workflow Activity has already reached its
-  [Schedule-To-Close deadline](/activity-operations/pause#schedule-to-close-timeout), it can time out on unpause.
+  [Schedule-To-Close deadline](/activity-operations/pause#what-happens-when-you-pause-an-activity), it can time out
+  on unpause.
 - **Attempt count, Heartbeat details, and timeouts are preserved.** The Activity resumes from where it left off. Use
   [Reset](/activity-operations/reset) to restart from attempt 1.
 

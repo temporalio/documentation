@@ -25,10 +25,16 @@ Pause holds new attempts of an [Activity Execution](/activity-execution) until y
 ## What happens when you pause an Activity
 
 If you pause an Activity inside a Workflow, the Workflow can keep running while it waits for the Activity's result.
-It can still receive [Signals, Queries, and Updates](/encyclopedia/workflow-message-passing).
+It can still receive [Signals, Queries, and Updates](/encyclopedia/workflow-message-passing). If the Activity's
+[Schedule-To-Close deadline](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout) passes while it is
+paused, the Activity can time out when you unpause it.
 
 If you pause a Standalone Activity between attempts, it stays pending and any Client waiting for its result stays
-blocked. The Activity can still [time out while paused](#schedule-to-close-timeout).
+blocked. If the Activity reaches its Schedule-To-Close deadline, it can time out while paused.
+
+Time spent paused counts toward the Schedule-To-Close Timeout. Use [`update-options`](/activity-operations/update-options)
+to extend the timeout. Update an Activity inside a Workflow before you unpause it, and update a Standalone Activity
+before its deadline.
 
 Pausing an already paused Activity has no effect. Pausing a completed Activity returns an error.
 
@@ -40,17 +46,6 @@ Depending on the SDK, Activity code receives an exception or context cancellatio
 
 An Activity without Heartbeat can keep running after you pause it. If the attempt succeeds, Temporal delivers the
 result as usual. If the attempt fails with retries remaining, Pause holds the next attempt.
-
-### Schedule-To-Close Timeout
-
-Time spent paused counts toward the
-[Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout).
-
-- A paused Workflow Activity can stay pending past its deadline and time out when you unpause it.
-- A Standalone Activity can time out while it is still paused.
-
-To give an Activity more time, extend the timeout with [`update-options`](/activity-operations/update-options) before
-you unpause a Workflow Activity or before a Standalone Activity reaches its deadline.
 
 ## CLI usage
 

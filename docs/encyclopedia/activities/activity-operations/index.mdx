@@ -87,7 +87,7 @@ Requests that can't apply to the Activity's current state return an error rather
 - `NotFound` when the Activity or its run can't be found.
 
 Before you unpause an Activity, check its
-[Schedule-To-Close deadline](/activity-operations/pause#schedule-to-close-timeout).
+[Schedule-To-Close deadline](/activity-operations/pause#what-happens-when-you-pause-an-activity).
 
 If you unpause a Standalone Activity before its first attempt, the Temporal Service keeps the original Start Delay
 deadline. If that deadline has passed, the Activity is eligible for dispatch immediately.
