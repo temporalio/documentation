@@ -85,7 +85,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 <!--SNIPEND-->
 
-`deployment_name` and `build_id` together identify the Worker Deployment Version. Both values must match the version you create with `temporal worker deployment create-version` in the deployment guide, or the Worker polls under a version the WCI does not manage.
+`deployment_name` and `build_id` together identify the Worker Deployment Version.
+Use the same values when you
+[create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version)
+so the WCI can manage the Worker.
 
 The Rust SDK sets the versioning behavior on the Worker rather than per Workflow, so `default_versioning_behavior` covers every Workflow the Worker registers.
 If you set `default_versioning_behavior` without `use_worker_versioning(true)`, `Worker::new()` returns an error.

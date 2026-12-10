@@ -83,7 +83,7 @@ through Updates. Any compatible Runtime session can process the next turn.
 
 - A Temporal Cloud account with an AWS-hosted Namespace and access to the AgentCore Serverless Workers Pre-release.
 - A Temporal Cloud API key that can connect to the Namespace.
-- [Temporal CLI v1.8.3](https://github.com/temporalio/cli/releases/tag/v1.8.3) or later.
+- [Temporal CLI](/cli) v1.10.2 or later.
 - Python 3.10 or later and [`uv`](https://docs.astral.sh/uv/).
 - Node.js 20 or later and the
   [AgentCore CLI](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-get-started-cli.html).
@@ -260,7 +260,7 @@ this ARN with a trailing wildcard to allow access to the Runtime and its endpoin
 routes invocations to its configured Runtime version. The Worker Deployment Version in Step 5 uses this ARN to tell
 Temporal what to invoke.
 
-Do not use `AGENT_RUNTIME_ARN` as the `--aws-agentcore-endpoint-arn` value.
+Do not use `AGENT_RUNTIME_ARN` as the `--endpoint-arn` value.
 
 :::
 
@@ -324,18 +324,19 @@ to read and export the values from `agentcore/agentcore.json`:
 eval "$(python3 -c 'import json, shlex; env = {item["name"]: item["value"] for item in json.load(open("agentcore/agentcore.json"))["runtimes"][0]["envVars"]}; print("\n".join(f"export {name}={shlex.quote(env[name])}" for name in ("TEMPORAL_ADDRESS", "TEMPORAL_NAMESPACE", "TEMPORAL_API_KEY", "AWS_REGION")))')"
 ```
 
-Create a Worker Deployment and a version that points to the AgentCore endpoint:
+Create a Worker Deployment and a version that points to the AgentCore endpoint. The `worker deployment version`
+command below is Experimental.
 
 ```bash
 temporal worker deployment create \
   --name agentcore-strands-agent-python
 
-temporal worker deployment create-version \
+temporal worker deployment version compute-config aws-agentcore create \
   --deployment-name agentcore-strands-agent-python \
   --build-id 1.1.0 \
-  --aws-agentcore-endpoint-arn "$RUNTIME_ENDPOINT_ARN" \
-  --aws-agentcore-assume-role-arn "$INVOCATION_ROLE_ARN" \
-  --aws-agentcore-assume-role-external-id "$EXTERNAL_ID"
+  --endpoint-arn "$RUNTIME_ENDPOINT_ARN" \
+  --assume-role-arn "$INVOCATION_ROLE_ARN" \
+  --assume-role-external-id "$EXTERNAL_ID"
 
 temporal worker deployment set-current-version \
   --deployment-name agentcore-strands-agent-python \
