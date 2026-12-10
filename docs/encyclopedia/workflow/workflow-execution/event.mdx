@@ -138,6 +138,21 @@ With Principal Attribution you can:
 - **Investigate incidents faster.** Trace an unexpected start, Signal, cancellation, or termination back to the caller or Worker that made it.
 - **Support access governance and accountability.** See who is acting on your Workflows and Activities, based on credentials Temporal has verified.
 
+### What you can see {/* #what-you-can-see */}
+
+| Execution type | What is attributed | Where to see it |
+| -------------- | ------------------ | --------------- |
+| Workflow | The caller of each API request that creates an Event, such as a Workflow start, a Signal, or a cancellation request. When a Worker completes a Workflow Task or an Activity, the Event carries that Worker's Principal. | [Event History](#event-history) |
+| Standalone Activity | Who started the Activity Execution, which Worker most recently handled it, and who closed it. | The Web UI **Principals** section, or `DescribeActivityExecution`. See [Standalone Activities](#standalone-activities). |
+
+Workflow attribution is off by default. On Temporal Cloud, Standalone Activity attribution is on by default.
+To turn either on or off, see [Temporal Cloud](#temporal-cloud) or [Self-hosted Temporal](#self-hosted).
+
+A call that creates no record, such as a Query, isn't attributed.
+
+### Principal Attribution is an audit record {/* #audit-record */}
+
+Principal Attribution tells you who made a call. It doesn't authorize work that runs later.
 The Temporal Service authorizes each API call with the credentials of the caller that made it.
 When a Worker runs an Activity, the Temporal Service doesn't re-check the permissions of the user who started the Workflow or Standalone Activity.
 If a side effect requires that user to still be authorized, check their current permissions in your application, for example in the Activity.
@@ -147,6 +162,7 @@ To pass that user's identity into the Activity, use [Context Propagation](/encyc
 
 A Principal has a Type and a Name.
 The Name is stored as it was at write time. It doesn't change if the user or service account is later renamed, and Names aren't guaranteed to be unique. Several mTLS certificates can share one Common Name.
+### Standalone Activities {/* #standalone-activities */}
 
 A Standalone Activity has no Event History, so Temporal records Principal Attribution as three fields on the Activity Execution.
 Together they tell you who started the Activity, which Worker last handled it, and who closed it.
