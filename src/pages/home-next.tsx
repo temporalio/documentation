@@ -1,6 +1,7 @@
 // Internal prototype of a redesigned home page, for discussion only. It isn't
 // linked from the site, is left out of the sitemap, and asks search engines
-// not to index it. Design: canvas board "4a · Reimagine: home".
+// not to index it. Design: the "Reimagine: home" board in the docs site update
+// canvas (Docs UX project).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
@@ -13,13 +14,15 @@ import { SDKS } from '../constants/sdks';
 import SdkSvg from '../components/elements/SdkSvgs/SdkSvg';
 import { BASE_RELEASE_STAGES } from '../components/elements/ReleaseNoteHeader/releaseStage';
 import { openKapa } from '../utils/kapa';
+import { trackEvent } from '../utils/analytics';
+import { SDK_LANGUAGE_STORAGE_KEY } from '../theme/SearchBar/SDKLanguageFilter';
 import {
-  HOME_LANGUAGE_STORAGE_KEY,
   sdkLinks,
   readStoredLanguage,
+  languageToStoredValue,
   languageFacetFilters,
   hitToResult,
-} from '../components/HomeNext/links';
+} from '../utils/homeLinks';
 import styles from './home-next.module.css';
 
 const searchClient = algoliasearch(ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY);
@@ -32,8 +35,13 @@ const SUGGESTED_QUESTIONS = [
   'How do I build a durable AI agent?',
 ];
 
-// Top docs pages by views, Nov 12–18, 2026 (Amplitude, Docs Page Viewed),
-// leaving out the home page and section landing pages. A snapshot.
+// UTC, so the server render and the browser show the same day.
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };
+
+// Top docs pages by views, Nov 12–18, 2026, from Amplitude's "[Custom] Docs Page
+// Viewed" event, leaving out the home page and section landing pages. A
+// snapshot, refreshed by hand.
+const MOST_READ_RANGE = 'Nov 12–18, 2026';
 const MOST_READ = [
   { title: 'Temporal Workflow', section: 'Concepts', href: '/workflows' },
   { title: 'Understanding Temporal', section: 'Get started', href: '/evaluate/understanding-temporal' },
@@ -46,14 +54,21 @@ const MOST_READ = [
   { title: 'Deploying a Temporal Service', section: 'Self-hosted', href: '/self-hosted-guide/deployment' },
 ];
 
-type Update = { feature: string; stage: string; title: string; description: string; url: string };
+type Update = {
+  feature: string;
+  stage: string;
+  title: string;
+  description: string;
+  url: string;
+  addedAt: string | null;
+};
 type Result = ReturnType<typeof hitToResult>;
 
 function useStoredLanguage(): [string | null, (id: string | null) => void] {
   const [language, setLanguage] = useState<string | null>(null);
   useEffect(() => {
     try {
-      setLanguage(readStoredLanguage(window.localStorage.getItem(HOME_LANGUAGE_STORAGE_KEY)));
+      setLanguage(readStoredLanguage(window.localStorage.getItem(SDK_LANGUAGE_STORAGE_KEY)));
     } catch {
       // Storage can be blocked; the page works without it.
     }
@@ -61,8 +76,7 @@ function useStoredLanguage(): [string | null, (id: string | null) => void] {
   const update = (id: string | null) => {
     setLanguage(id);
     try {
-      if (id) window.localStorage.setItem(HOME_LANGUAGE_STORAGE_KEY, id);
-      else window.localStorage.removeItem(HOME_LANGUAGE_STORAGE_KEY);
+      window.localStorage.setItem(SDK_LANGUAGE_STORAGE_KEY, languageToStoredValue(id));
     } catch {
       // Ignore; the choice still applies until the page is reloaded.
     }
@@ -97,6 +111,7 @@ function useSearchResults(query: string, language: string | null): { results: Re
         const hits = response.results?.[0]?.hits || [];
         setResults(hits.map(hitToResult));
         setStatus(hits.length ? 'results' : 'empty');
+        if (!hits.length) trackEvent('Search No Results', { query: q, surface: 'home' });
       } catch {
         if (!cancelled) setStatus('error');
       }
@@ -113,26 +128,49 @@ function SearchAndAsk({ language }: { language: string | null }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const { results, status } = useSearchResults(query, language);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const history = useHistory();
   const languageLabel = SDKS.find((sdk) => sdk.id === language)?.label;
+  const showPanel = open && status !== 'idle';
+
+  // Close the results when focus or a click lands anywhere outside the search area.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
+
+  const onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!wrapRef.current?.contains(event.relatedTarget as Node)) setOpen(false);
+  };
 
   const ask = (question: string) => {
-    if (!question.trim()) return;
+    const q = question.trim();
+    if (!q) return;
     setOpen(false);
-    openKapa({ query: question.trim(), submit: true });
+    openKapa({ query: q, submit: true }).then((loaded) =>
+      trackEvent('Docs Ask AI Opened', { surface: 'home', query: q, widget_loaded: loaded })
+    );
   };
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const q = query.trim();
-    if (q) history.push(`/search?q=${encodeURIComponent(q)}`);
+    if (!q) return;
+    // The results page reads the same stored language, so its results match.
+    history.push(`/search?q=${encodeURIComponent(q)}`);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'ArrowDown' && results.length) {
+    if (event.key === 'ArrowDown' && status === 'results') {
       event.preventDefault();
-      listRef.current?.querySelector<HTMLAnchorElement>('a')?.focus();
+      setOpen(true);
+      // Wait a frame so a panel that was closed is visible before moving focus.
+      window.requestAnimationFrame(() => listRef.current?.querySelector<HTMLAnchorElement>('a')?.focus());
     } else if (event.key === 'Escape') {
       setOpen(false);
     }
@@ -147,17 +185,24 @@ function SearchAndAsk({ language }: { language: string | null }) {
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (index > 0) links[index - 1].focus();
-      else document.getElementById('home-next-query')?.focus();
+      else inputRef.current?.focus();
     } else if (event.key === 'Escape') {
       setOpen(false);
-      document.getElementById('home-next-query')?.focus();
+      inputRef.current?.focus();
     }
   };
 
-  const showPanel = open && status !== 'idle';
+  const statusText =
+    status === 'results'
+      ? `${results.length} matching ${results.length === 1 ? 'page' : 'pages'}. Press the down arrow to browse them.`
+      : status === 'empty'
+        ? 'No pages match.'
+        : status === 'error'
+          ? "Search isn't available right now."
+          : '';
 
   return (
-    <div className={styles.askWrap}>
+    <div className={styles.askWrap} ref={wrapRef} onBlur={onBlur}>
       <form className={styles.ask} role="search" onSubmit={onSubmit}>
         <label htmlFor="home-next-query" className={styles.visuallyHidden}>
           Search the docs or ask a question
@@ -175,8 +220,10 @@ function SearchAndAsk({ language }: { language: string | null }) {
           <path d="m20 20-3.5-3.5" />
         </svg>
         <input
+          ref={inputRef}
           id="home-next-query"
           type="search"
+          role="combobox"
           autoComplete="off"
           placeholder="Search the docs or ask a question"
           value={query}
@@ -186,37 +233,63 @@ function SearchAndAsk({ language }: { language: string | null }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
+          aria-expanded={showPanel}
+          aria-autocomplete="list"
           aria-controls="home-next-results"
           aria-describedby="home-next-hint"
         />
-        <button type="submit" className={styles.secondaryButton} data-amp-track-home-next="search">
+        <button
+          type="submit"
+          className={styles.secondaryButton}
+          data-amp-track-home-section="search"
+          data-amp-track-home-item="Search"
+        >
           Search
         </button>
-        <button
-          type="button"
-          className={styles.primaryButton}
-          onClick={() => ask(query)}
-          disabled={!query.trim()}
-          data-amp-track-home-next="ask"
-        >
+        <button type="button" className={styles.primaryButton} onClick={() => ask(query)} disabled={!query.trim()}>
           Ask AI
         </button>
       </form>
       <p id="home-next-hint" className={styles.askHint}>
-        {languageLabel ? `Matches below skip other languages' SDK pages. ` : ''}Press Enter for the full results page,
-        or Ask AI for an answer that links its sources.
+        {languageLabel ? `Matches leave out SDK pages for languages other than ${languageLabel}. ` : ''}Press Enter for
+        the full results page, or Ask AI for an answer that links its sources.
       </p>
-      <div id="home-next-results" className={styles.results} hidden={!showPanel} aria-live="polite">
+      <p className={styles.visuallyHidden} role="status">
+        {open ? statusText : ''}
+      </p>
+      <div id="home-next-results" className={styles.results} hidden={!showPanel}>
         {status === 'results' && (
-          <ul ref={listRef} onKeyDown={onListKeyDown}>
-            {results.map((result) => (
-              <li key={result.id}>
-                <a href={result.href} data-amp-track-home-next="search-result">
+          <ul ref={listRef} onKeyDown={onListKeyDown} aria-label="Matching pages">
+            {results.map((result, index) => {
+              const content = (
+                <>
                   <span className={styles.resultPage}>{result.page}</span>
                   {result.heading && <span className={styles.resultHeading}>{result.heading}</span>}
-                </a>
-              </li>
-            ))}
+                </>
+              );
+              const onClick = () => {
+                setOpen(false);
+                trackEvent('Search Result Clicked', {
+                  objectID: result.id,
+                  url: result.href,
+                  surface: 'home',
+                  position: index + 1,
+                });
+              };
+              return (
+                <li key={result.id}>
+                  {result.external ? (
+                    <a href={result.href} onClick={onClick}>
+                      {content}
+                    </a>
+                  ) : (
+                    <Link to={result.href} onClick={onClick}>
+                      {content}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
         {status === 'empty' && <p className={styles.resultsNote}>No pages match. Try Ask AI instead.</p>}
@@ -224,13 +297,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
       </div>
       <div className={styles.chips}>
         {SUGGESTED_QUESTIONS.map((question) => (
-          <button
-            key={question}
-            type="button"
-            className={styles.chip}
-            onClick={() => ask(question)}
-            data-amp-track-home-next="suggested-question"
-          >
+          <button key={question} type="button" className={styles.chip} onClick={() => ask(question)}>
             {question}
           </button>
         ))}
@@ -243,7 +310,7 @@ function LanguagePicker({ language, onChange }: { language: string | null; onCha
   return (
     <div className={styles.languages} role="group" aria-labelledby="home-next-language-label">
       <span id="home-next-language-label" className={styles.languagesLabel}>
-        Your language
+        Your SDK
       </span>
       {SDKS.map((sdk) => (
         <button
@@ -252,7 +319,8 @@ function LanguagePicker({ language, onChange }: { language: string | null; onCha
           className={styles.language}
           aria-pressed={language === sdk.id}
           onClick={() => onChange(language === sdk.id ? null : sdk.id)}
-          data-amp-track-home-next="language"
+          data-amp-track-home-section="sdk-picker"
+          data-amp-track-home-item={sdk.id}
         >
           <span className={styles.languageLogo} aria-hidden="true">
             <SdkSvg name={sdk.blockName} title="" />
@@ -265,13 +333,16 @@ function LanguagePicker({ language, onChange }: { language: string | null; onCha
 }
 
 type PathCardProps = {
+  section: string;
   eyebrow: string;
   title: string;
   children: React.ReactNode;
-  links: { label: string; href: string }[];
+  // `item` names the link for analytics and stays the same when the label or
+  // href changes with the chosen SDK.
+  links: { item: string; label: string; href: string }[];
 };
 
-function PathCard({ eyebrow, title, children, links }: PathCardProps) {
+function PathCard({ section, eyebrow, title, children, links }: PathCardProps) {
   return (
     <section className={styles.path}>
       <p className={styles.eyebrow}>{eyebrow}</p>
@@ -279,8 +350,8 @@ function PathCard({ eyebrow, title, children, links }: PathCardProps) {
       <p className={styles.pathText}>{children}</p>
       <ul className={styles.pathLinks}>
         {links.map((link) => (
-          <li key={link.href}>
-            <Link to={link.href} data-amp-track-home-next="path-card">
+          <li key={link.item}>
+            <Link to={link.href} data-amp-track-home-section={section} data-amp-track-home-item={link.item}>
               {link.label}
               <span aria-hidden="true">→</span>
             </Link>
@@ -308,9 +379,9 @@ export default function HomeNext() {
         <section className={styles.hero}>
           <h1 className={styles.title}>Build applications that never fail</h1>
           <p className={styles.subtitle}>
-            Temporal is an open-source platform for building reliable applications. After a crash, network failure,
-            or outage, your code resumes exactly where it left off, seconds or years later, so order fulfillment,
-            payments, onboarding, and AI agents never fail or disappear.
+            Temporal is an open source platform for building reliable applications. After a crash, network failure, or
+            outage, your code resumes exactly where it left off, seconds or years later, so order fulfillment, payments,
+            onboarding, and AI agents never fail or disappear.
           </p>
           <SearchAndAsk language={language} />
           <LanguagePicker language={language} onChange={setLanguage} />
@@ -318,37 +389,48 @@ export default function HomeNext() {
 
         <div className={styles.paths}>
           <PathCard
+            section="path-new"
             eyebrow="New to Temporal"
             title="Learn the model"
             links={[
-              { label: sdk ? `${sdk.label} quickstart` : 'Quickstarts', href: links.quickstart },
-              { label: 'Understanding Temporal', href: '/evaluate/understanding-temporal' },
-              { label: 'Free courses', href: 'https://learn.temporal.io/courses/' },
+              { item: 'quickstart', label: sdk ? `${sdk.label} quickstart` : 'Quickstarts', href: links.quickstart },
+              {
+                item: 'understanding-temporal',
+                label: 'Understanding Temporal',
+                href: '/evaluate/understanding-temporal',
+              },
+              { item: 'courses', label: 'Free courses', href: 'https://learn.temporal.io/courses/' },
             ]}
           >
             Run a Workflow locally, then see how it survives a crash.
           </PathCard>
           <PathCard
+            section="path-build"
             eyebrow="Building"
             title={sdk ? `Write Workflows in ${sdk.label}` : 'Write Workflows'}
             links={[
-              { label: sdk ? `${sdk.label} developer guide` : 'Developer guides', href: links.guide },
-              { label: sdk ? 'Activity timeouts' : 'Detecting Activity failures', href: links.timeouts },
-              { label: 'Design patterns', href: '/design-patterns' },
-              { label: 'Code Exchange', href: 'https://temporal.io/code-exchange' },
+              { item: 'guide', label: sdk ? `${sdk.label} developer guide` : 'Developer guides', href: links.guide },
+              {
+                item: 'timeouts',
+                label: sdk ? 'Activity timeouts' : 'Detecting Activity failures',
+                href: links.timeouts,
+              },
+              { item: 'design-patterns', label: 'Design patterns', href: '/design-patterns' },
+              { item: 'code-exchange', label: 'Code Exchange', href: 'https://temporal.io/code-exchange' },
             ]}
           >
             {sdk
-              ? `Task guides for the ${sdk.label} SDK.`
-              : 'Task guides for each SDK. Pick your language above to go straight to yours.'}
+              ? `How-to guides for the ${sdk.label} SDK.`
+              : 'How-to guides for each SDK. Choose your SDK to go straight to its guide.'}
           </PathCard>
           <PathCard
+            section="path-production"
             eyebrow="In production"
             title="Deploy and operate"
             links={[
-              { label: 'Deploy to production', href: '/production-deployment' },
-              { label: 'Temporal Cloud', href: '/cloud' },
-              { label: 'Troubleshooting', href: '/troubleshooting' },
+              { item: 'deploy', label: 'Deploy to production', href: '/production-deployment' },
+              { item: 'cloud', label: 'Temporal Cloud', href: '/cloud' },
+              { item: 'troubleshooting', label: 'Troubleshooting', href: '/troubleshooting' },
             ]}
           >
             Run Workers, choose Temporal Cloud or self-hosted, and fix what breaks.
@@ -357,14 +439,15 @@ export default function HomeNext() {
 
         <div className={styles.lists}>
           <section>
-            <h2 className={styles.sectionTitle}>Most read this week</h2>
+            <h2 className={styles.sectionTitle}>Most read</h2>
+            <p className={styles.sectionNote}>Top pages by views, {MOST_READ_RANGE}</p>
             <ol className={styles.card}>
               {MOST_READ.map((page, index) => (
                 <li key={page.href} className={styles.mostRead}>
                   <span className={styles.rank} aria-hidden="true">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <Link to={page.href} data-amp-track-home-next="most-read">
+                  <Link to={page.href} data-amp-track-home-section="most-read" data-amp-track-home-item={page.href}>
                     {page.title}
                   </Link>
                   <span className={styles.mostReadSection}>{page.section}</span>
@@ -379,33 +462,61 @@ export default function HomeNext() {
                 const stage = BASE_RELEASE_STAGES[update.stage];
                 return (
                   <li key={update.feature} className={styles.update}>
-                    <Link to={stage?.descriptionLink || '/evaluate/product-release-stages'} className={styles.stage}>
+                    <Link
+                      to={stage?.descriptionLink || '/evaluate/product-release-stages'}
+                      className={styles.stage}
+                      data-stage={update.stage}
+                      data-amp-track-home-section="recent-updates"
+                      data-amp-track-home-item={`stage:${update.feature}`}
+                    >
                       {stage?.label || update.stage}
                     </Link>
-                    <Link to={update.url} className={styles.updateTitle} data-amp-track-home-next="recent-update">
+                    <Link
+                      to={update.url}
+                      className={styles.updateTitle}
+                      data-amp-track-home-section="recent-updates"
+                      data-amp-track-home-item={update.feature}
+                    >
                       {update.title}
                     </Link>
                     <p className={styles.updateText}>{update.description}</p>
+                    {update.addedAt && (
+                      <p className={styles.updateDate}>
+                        Since{' '}
+                        <time dateTime={update.addedAt}>
+                          {new Date(update.addedAt).toLocaleDateString('en-US', DATE_FORMAT)}
+                        </time>
+                      </p>
+                    )}
                   </li>
                 );
               })}
             </ul>
-            <a className={styles.more} href="https://temporal.io/change-log" data-amp-track-home-next="changelog">
+            <a
+              className={styles.more}
+              href="https://temporal.io/change-log"
+              data-amp-track-home-section="recent-updates"
+              data-amp-track-home-item="changelog"
+            >
               See the full changelog <span aria-hidden="true">→</span>
             </a>
           </section>
         </div>
 
         <div className={styles.community}>
-          <a href="https://temporal.io/slack" data-amp-track-home-next="community">
+          <a href="https://temporal.io/slack" data-amp-track-home-section="community" data-amp-track-home-item="slack">
             <strong>Slack community</strong>
             <span>Ask other Temporal developers.</span>
           </a>
-          <a href="https://community.temporal.io" data-amp-track-home-next="community">
+          <a
+            href="https://community.temporal.io"
+            data-amp-track-home-section="community"
+            data-amp-track-home-item="forum"
+          >
             <strong>Developer forum</strong>
             <span>Search questions that already have answers.</span>
           </a>
-          <Link to="/with-ai" data-amp-track-home-next="community">
+          <Link to="/with-ai" data-amp-track-home-section="community" data-amp-track-home-item="with-ai">
             <strong>Develop with AI</strong>
             <span>llms.txt, Markdown pages, and the docs MCP server.</span>
           </Link>

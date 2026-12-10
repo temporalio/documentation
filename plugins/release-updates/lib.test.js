@@ -1,45 +1,24 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseFeatureRegistry, findFeatureNames, pickPrimaryPage, buildUpdates } = require('./lib');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { parseFeatureReleaseTypes } = require('../../bin/report-callouts');
+const { registryEntries, pickPrimaryPage, buildUpdates } = require('./lib');
 
-test('parseFeatureRegistry reads known stages in file order', () => {
-  const source = `// comment
-export const FEATURE_RELEASE_TYPES = {
-  azure: "publicPreview",
-  payloadEncryptionValidation: 'prerelease',
-  oldThing: "generalAvailability",
-};`;
-  assert.deepEqual(parseFeatureRegistry(source), [
-    { feature: 'azure', stage: 'publicPreview' },
-    { feature: 'payloadEncryptionValidation', stage: 'prerelease' },
+test('registryEntries keeps order and skips unknown stages', () => {
+  assert.deepEqual(registryEntries({ a: 'prerelease', b: 'generalAvailability', c: 'publicPreview' }), [
+    { feature: 'a', stage: 'prerelease' },
+    { feature: 'c', stage: 'publicPreview' },
   ]);
 });
 
-test('parseFeatureRegistry reads the real registry', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const source = fs.readFileSync(path.join(__dirname, '../../src/constants/featureReleaseTypes.js'), 'utf8');
-  const entries = parseFeatureRegistry(source);
-  assert.ok(entries.length > 0);
-  for (const { stage } of entries) assert.ok(['publicPreview', 'prerelease'].includes(stage));
-});
-
-test('findFeatureNames handles attribute order, line breaks and code fences', () => {
-  const source = `
-<ReleaseNoteHeader featureName="externalStorage" />
-<ReleaseNoteHeader
-  languages={["go", "python"]}
-  featureName='workflowStreams'
->
-Body
-</ReleaseNoteHeader>
-<ReleaseNoteHeader type="prerelease" />
-
-\`\`\`mdx
-<ReleaseNoteHeader featureName="inACodeBlock" />
-\`\`\`
-`;
-  assert.deepEqual(findFeatureNames(source).sort(), ['externalStorage', 'workflowStreams']);
+test('the text fallback reads the real registry the same as importing it', async () => {
+  const file = path.join(__dirname, '../../src/constants/featureReleaseTypes.js');
+  const { FEATURE_RELEASE_TYPES } = await import(pathToFileURL(file).href);
+  const imported = registryEntries(FEATURE_RELEASE_TYPES);
+  assert.ok(imported.length > 0);
+  assert.deepEqual(registryEntries(parseFeatureReleaseTypes(fs.readFileSync(file, 'utf8'))), imported);
 });
 
 test('pickPrimaryPage prefers concept pages over SDK how-tos, then shallower paths', () => {

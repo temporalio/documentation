@@ -1,8 +1,5 @@
 // Pure helpers for the /home-next prototype page (src/pages/home-next.tsx).
-// No imports, so tests/home-next-links.test.mjs can load this with plain Node.
-
-// localStorage key for the reader's chosen SDK on /home-next.
-export const HOME_LANGUAGE_STORAGE_KEY = 'temporal-docs-home-language';
+// No imports, so homeLinks.test.mjs can load this with plain Node.
 
 // The setup page for each SDK. Most follow /develop/<id>/set-up-your-local-<id>;
 // Ruby and Rust don't, so every SDK is listed rather than derived.
@@ -32,20 +29,37 @@ export function sdkLinks(sdkId) {
   };
 }
 
-// A stored value is used only if it's still a supported SDK id.
+// The page shares the search page's language filter in localStorage, a JSON
+// array of SDK ids (SDK_LANGUAGE_STORAGE_KEY in
+// src/theme/SearchBar/SDKLanguageFilter.tsx), so one choice applies to both.
+// The page picks one SDK, so it uses the stored filter only when it names
+// exactly one supported SDK.
 export function readStoredLanguage(value) {
-  return SUPPORTED_SDK_IDS.includes(value) ? value : null;
+  try {
+    const ids = JSON.parse(value);
+    return Array.isArray(ids) && ids.length === 1 && SUPPORTED_SDK_IDS.includes(ids[0]) ? ids[0] : null;
+  } catch {
+    return null;
+  }
 }
 
-// Same rule as the search page and modal: exclude every other language's
-// SDK pages, so language-neutral pages still match.
+export function languageToStoredValue(sdkId) {
+  return JSON.stringify(sdkId ? [sdkId] : []);
+}
+
+// Same rule as src/pages/search.tsx and CustomSearchModal.tsx: exclude every
+// other language's SDK pages, so language-neutral pages still match.
 export function languageFacetFilters(sdkId, allIds = SUPPORTED_SDK_IDS) {
   if (!sdkId) return undefined;
   return allIds.filter((id) => id !== sdkId).map((id) => `sdk_language:-${id}`);
 }
 
+const DOCS_HOST = 'docs.temporal.io';
+
 // An Algolia DocSearch hit as a result row: page title, the heading it
-// matched (if deeper than the page), and a same-site href.
+// matched (if deeper than the page), and an href. The index also holds pages
+// from other Temporal sites (such as learn.temporal.io); those keep their
+// absolute URL and are marked external.
 export function hitToResult(hit) {
   const hierarchy = hit.hierarchy || {};
   const page = hierarchy.lvl1 || hierarchy.lvl0 || '';
@@ -58,11 +72,13 @@ export function hitToResult(hit) {
   }
   const raw = hit.url || hit.objectID || '';
   let href = raw;
+  let external = false;
   try {
-    const url = new URL(raw, 'https://docs.temporal.io');
-    href = url.pathname + url.hash;
+    const url = new URL(raw, `https://${DOCS_HOST}`);
+    external = url.hostname !== DOCS_HOST;
+    href = external ? url.href : url.pathname + url.hash;
   } catch {
     // Keep the raw value.
   }
-  return { id: hit.objectID || raw, page, heading: heading && heading !== page ? heading : '', href };
+  return { id: hit.objectID || raw, page, heading: heading && heading !== page ? heading : '', href, external };
 }

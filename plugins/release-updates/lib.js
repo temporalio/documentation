@@ -1,31 +1,15 @@
-// Pure helpers for the release-updates plugin. Kept free of dependencies so
-// lib.test.js runs with plain `node --test`.
+// Pure helpers for the release-updates plugin, kept free of installed
+// dependencies so lib.test.js runs with plain `node --test`. Parsing the
+// registry and finding <ReleaseNoteHeader> tags is done by
+// bin/report-callouts.js (scanSource, parseFeatureReleaseTypes).
 
 const STAGE_KEYS = ['publicPreview', 'prerelease'];
 
-// src/constants/featureReleaseTypes.js is an ES module, and this plugin is
-// CommonJS, so read the registry as text: one `key: "stage",` entry per line.
-// Returns entries in file order.
-function parseFeatureRegistry(source) {
-  const entries = [];
-  const pattern = /^\s*([A-Za-z0-9_]+)\s*:\s*["']([A-Za-z]+)["']\s*,?\s*$/gm;
-  let match;
-  while ((match = pattern.exec(source))) {
-    const [, feature, stage] = match;
-    if (STAGE_KEYS.includes(stage)) entries.push({ feature, stage });
-  }
-  return entries;
-}
-
-// Feature names a page passes to <ReleaseNoteHeader featureName="...">. Code
-// fences are stripped first so an example in a code block doesn't count.
-function findFeatureNames(source) {
-  const withoutFences = source.replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, '');
-  const names = new Set();
-  const pattern = /<ReleaseNoteHeader\b[^>]*?\bfeatureName\s*=\s*["']([A-Za-z0-9_]+)["']/g;
-  let match;
-  while ((match = pattern.exec(withoutFences))) names.add(match[1]);
-  return [...names];
+// FEATURE_RELEASE_TYPES as entries, in the registry's order. Unknown stages are skipped.
+function registryEntries(types) {
+  return Object.entries(types || {})
+    .filter(([, stage]) => STAGE_KEYS.includes(stage))
+    .map(([feature, stage]) => ({ feature, stage }));
 }
 
 // When several pages tag the same feature, the card links to the one that
@@ -51,13 +35,13 @@ function pickPrimaryPage(pages) {
   })[0];
 }
 
-// registry: parseFeatureRegistry() output
+// registry: registryEntries() output
 // pagesByFeature: { [feature]: pages[] }
-// addedAt: { [feature]: ISO date string | null }, when the feature entered the registry
+// addedAt: { [feature]: ISO date string | null }, when the feature reached its current stage
 // overrides: { [feature]: { page?: relPath, title?, description? } }, for a
 //   feature whose tagged pages don't name it well on their own
 // Newest first; features with no date keep registry order after the dated ones.
-function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, limit = 3 }) {
+function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, limit }) {
   const updates = [];
   registry.forEach(({ feature, stage }, order) => {
     const pages = pagesByFeature[feature] || [];
@@ -86,4 +70,4 @@ function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, 
   return updates.slice(0, limit).map(({ order, time, ...rest }) => rest);
 }
 
-module.exports = { parseFeatureRegistry, findFeatureNames, pickPrimaryPage, buildUpdates };
+module.exports = { registryEntries, pickPrimaryPage, buildUpdates };

@@ -726,7 +726,7 @@ In `/src/constants`, update the [`featureReleaseTypes.js`](../src/constants/feat
 
 Example: `serverlessWorkers: "prerelease"`
 
-Then on the pages you want it to show, add this to the top of the content, right below the frontmatter. The `featureName` prop is how you share the release stages you add to `featureReleaseTypes.js` across pages.
+Then on the pages you want it to show, add this to the top of the content, right below the frontmatter. The `featureName` prop is how you share the release stages you add to `featureReleaseTypes.js` across pages. Features tagged this way also appear in "Recent updates" on the `/home-next` prototype page; see `plugins/release-updates`.
 
 ```js
 import { ReleaseNoteHeader } from '@site/src/components';

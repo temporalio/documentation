@@ -1,5 +1,7 @@
-/* /home-next prototype. Colors come from the theme's variables so light and
-   dark mode both work; corners stay square to match the rest of the site. */
+/* /home-next prototype. Text, border and surface colors come from the theme's
+   variables so light and dark mode both work. The brand blue, white button
+   text and stage colors are fixed values; stage colors match ReleaseNoteHeader.
+   Corners stay square to match the rest of the site. */
 
 .page {
   --hn-border: var(--ifm-color-emphasis-300);
@@ -35,7 +37,7 @@
 }
 
 .title {
-  font-family: 'Aeonik', var(--ifm-font-family-base);
+  font-family: 'Aeonik', 'Aeonik Fallback', var(--ifm-font-family-base);
   font-weight: 300;
   font-size: 3.5rem;
   line-height: 1.05;
@@ -263,7 +265,7 @@
 
 .pathTitle {
   margin: 0;
-  font-family: 'Aeonik', var(--ifm-font-family-base);
+  font-family: 'Aeonik', 'Aeonik Fallback', var(--ifm-font-family-base);
   font-size: 1.375rem;
   font-weight: 500;
 }
@@ -304,7 +306,7 @@
 
 .sectionTitle {
   margin: 0 0 1rem;
-  font-family: 'Aeonik', var(--ifm-font-family-base);
+  font-family: 'Aeonik', 'Aeonik Fallback', var(--ifm-font-family-base);
   font-size: 1.5rem;
   font-weight: 500;
 }
@@ -367,7 +369,7 @@
 .stage {
   padding: 0.0625rem 0.5rem;
   border: 1px solid currentColor;
-  color: #6d28d9;
+  color: var(--release-public-preview-accent, #6d28d9);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -375,8 +377,18 @@
   text-decoration: none;
 }
 
+/* The --release-* variables are only defined on pages that render a
+   ReleaseNoteHeader, so each has the same value as a fallback. */
+.stage[data-stage='prerelease'] {
+  color: var(--release-prerelease-accent, #0e7490);
+}
+
 [data-theme='dark'] .stage {
-  color: #c4b5fd;
+  color: var(--release-public-preview-accent, #c4b5fd);
+}
+
+[data-theme='dark'] .stage[data-stage='prerelease'] {
+  color: var(--release-prerelease-accent, #67e8f9);
 }
 
 .updateTitle {
@@ -394,6 +406,18 @@
   color: var(--hn-muted);
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.updateDate {
+  margin: 0;
+  color: var(--hn-muted);
+  font-size: 0.75rem;
+}
+
+.sectionNote {
+  margin: -0.75rem 0 1rem;
+  color: var(--hn-muted);
+  font-size: 0.8125rem;
 }
 
 .more {

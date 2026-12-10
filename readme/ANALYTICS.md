@@ -51,6 +51,19 @@ two don't mix in charts that don't filter by domain.
 | `Docs Page Feedback`, `Docs Page Feedback Reason` | `src/components/PageFeedback/PageFeedback.tsx` | `rating`, `reason`, `url`. See [FEEDBACK.md](./FEEDBACK.md) |
 | `[Amplitude] Element Clicked` on footer social icons | `src/theme/Footer/Copyright/index.tsx` | `Element Attributes.platform` |
 
+## Home page prototype (`/home-next`)
+
+`src/pages/home-next.tsx` is an internal prototype, not linked from the site. Its links and buttons carry two
+attributes, so autocapture can tell them apart without relying on translated link text:
+
+| Attribute | Values |
+| --------- | ------ |
+| `Element Attributes.home-section` | `search`, `sdk-picker`, `path-new`, `path-build`, `path-production`, `most-read`, `recent-updates`, `community` |
+| `Element Attributes.home-item` | A stable name for the link: an SDK id, a feature name, a path, or a short key such as `quickstart` or `changelog` |
+
+It also sends three existing events with `surface: home`: `Docs Ask AI Opened` (with `query` and `widget_loaded`),
+`Search Result Clicked` (with `objectID`, `url`, and `position`), and `Search No Results`.
+
 ## Add tracking
 
 - For a link, add a `data-amp-track-<name>` attribute and let autocapture send it.

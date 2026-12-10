@@ -357,7 +357,6 @@ module.exports = async function createConfigAsync() {
         // "Recent updates" on the /home-next prototype. See plugins/release-updates/index.js.
         './plugins/release-updates',
         {
-          limit: 3,
           // Features whose tagged pages don't name the feature on their own.
           overrides: {
             azure: { page: 'evaluate/cloud/regions.mdx', title: 'Temporal Cloud on Azure' },
