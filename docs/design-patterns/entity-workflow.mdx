@@ -288,7 +288,6 @@ func UserAccountWorkflow(ctx workflow.Context, input UserAccountInput) error {
 	// Carry current state forward so it is not reset on the new run
 	return workflow.NewContinueAsNewError(ctx, UserAccountWorkflow, UserAccountInput{UserID: input.UserID, State: &state})
 }
-
 ```
 <!--SNIPEND-->
 

@@ -103,7 +103,6 @@ func StartDelayedWorkflow(c client.Client) (client.WorkflowRun, error) {
 	// Created now, executes in 30 seconds
 	return we, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -215,7 +214,6 @@ func NotificationWorkflow(ctx workflow.Context, message string) error {
 	logger.Info("Sending notification: " + message)
 	return nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -233,7 +231,6 @@ func ScheduleNotification(c client.Client) (client.WorkflowRun, error) {
 	)
 	return we, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -394,7 +391,6 @@ func DelayedOrderWorkflow(ctx workflow.Context, orderID string) error {
 	status = "COMPLETED"
 	return nil
 }
-
 ```
 <!--SNIPEND-->
 

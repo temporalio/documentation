@@ -281,7 +281,6 @@ func OrderWorkflow(ctx workflow.Context, order OrderInput) (string, error) {
 	err := workflow.ExecuteActivity(ao, ProcessPayment, payment).Get(ao, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -460,7 +459,6 @@ func sendWebhook(ctx context.Context, c client.Client) (string, error) {
 	}
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -575,7 +573,6 @@ func DelayedCallbackWorkflow(ctx workflow.Context, input CallbackInput) error {
 	})
 	return workflow.ExecuteActivity(ao, SendWebhookCallback, input).Get(ao, nil)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -723,7 +720,6 @@ func CompleteJob(ctx context.Context, c client.Client, jobID string, result stri
 	}
 	return c.CompleteActivity(ctx, taskToken, result, nil)
 }
-
 ```
 <!--SNIPEND-->
 

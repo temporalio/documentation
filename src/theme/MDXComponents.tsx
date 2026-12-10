@@ -12,6 +12,7 @@ import TabItem from '@theme/TabItem';
 import LLMActions from '@site/src/components/LLMActions/LLMActions';
 import ZoomableImage from '@site/src/components/elements/Images/ZoomableImage';
 import NoZoom from '@site/src/components/elements/Images/NoZoom';
+import MermaidDiagram from '@site/src/components/elements/Images/MermaidDiagram';
 import { isExternalHref } from '@site/src/utils/links';
 import styles from '@site/src/theme/DocItem/Content/styles.module.css';
 
@@ -42,6 +43,8 @@ export default {
     Tabs,
     TabItem,
     NoZoom,
+    // plugins/pele/remarkPlugin.js turns each ```mermaid block into this.
+    MermaidDiagram,
     h1: H1WithLLMActions,
     img: ZoomableImage,
     a: A,

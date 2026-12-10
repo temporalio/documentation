@@ -118,7 +118,6 @@ func RunRateLimitedWorker(c client.Client, interruptCh <-chan interface{}) error
 	w.RegisterActivity(CallApi)
 	return w.Run(interruptCh)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -172,7 +171,6 @@ import "context"
 func CallApi(ctx context.Context, input string) (string, error) {
 	return downstreamApi.Call(input)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -262,7 +260,6 @@ func MyWorkflow(ctx workflow.Context, input string) (string, error) {
 	err := workflow.ExecuteActivity(ctx, CallApi, input).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
