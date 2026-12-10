@@ -20,7 +20,7 @@
     "check:metrics:sdks": "node ./bin/check-metrics-against-sdks.js",
     "check:orphans": "node ./bin/check-orphan-pages.js",
     "check:index-slugs": "node ./bin/check-index-slugs.js",
-    "generate:temporal-service-diagrams": "node ./bin/generate-temporal-service-diagrams.js",
+    "generate:diagrams": "node ./bin/generate-diagrams.js",
     "check:snipsync-markers": "node ./bin/check-snipsync-markers.js",
     "check:cloud-links": "node ./bin/check-cloud-console-links.js",
     "check:redirects": "node ./bin/validate-redirects.js",
