@@ -86,10 +86,10 @@ Requests that can't apply to the Activity's current state return an error rather
 - `FailedPrecondition` when the Activity exists but isn't in a state that accepts the operation.
 - `NotFound` when the Activity or its run can't be found.
 
-Before you Unpause an Activity, check its
+Before you unpause an Activity, check its
 [Schedule-To-Close deadline](/activity-operations/pause#schedule-to-close-timeout).
 
-If you Unpause a Standalone Activity before its first attempt, the Temporal Service keeps the original Start Delay
+If you unpause a Standalone Activity before its first attempt, the Temporal Service keeps the original Start Delay
 deadline. If that deadline has passed, the Activity is eligible for dispatch immediately.
 
 ## Batch operations {/* #batch-operations */}

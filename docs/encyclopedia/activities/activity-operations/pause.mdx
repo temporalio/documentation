@@ -13,7 +13,7 @@ tags:
 ---
 
 Pause holds new attempts of an [Activity Execution](/activity-execution) until you
-[Unpause it](/activity-operations/unpause).
+[unpause it](/activity-operations/unpause).
 
 ## When to Pause
 
@@ -46,11 +46,11 @@ result as usual. If the attempt fails with retries remaining, Pause holds the ne
 Time spent Paused counts toward the
 [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout).
 
-- A Paused Workflow Activity can stay pending past its deadline and time out when you Unpause it.
+- A Paused Workflow Activity can stay pending past its deadline and time out when you unpause it.
 - A Standalone Activity can time out while it is still Paused.
 
 To give an Activity more time, extend the timeout with [`update-options`](/activity-operations/update-options) before
-you Unpause a Workflow Activity or before a Standalone Activity reaches its deadline.
+you unpause a Workflow Activity or before a Standalone Activity reaches its deadline.
 
 ## CLI usage
 
