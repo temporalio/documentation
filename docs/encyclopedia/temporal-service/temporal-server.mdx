@@ -126,7 +126,7 @@ Temporal recommends starting at a ratio of 1 History Service process for every 5
 
 Although the total number of History Shards remains static for the life of the Temporal Service, the number of History Service processes can change.
 
-The History Service talks to the Matching Service and the database.
+The History Service talks to the Frontend Service, the Matching Service, the database, and Elasticsearch (if in use).
 
 - It uses grpcPort 7234 to host the service handler.
 - It uses port 6934 for membership-related communication.
