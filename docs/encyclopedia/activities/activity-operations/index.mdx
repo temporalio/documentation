@@ -50,7 +50,7 @@ gRPC API - they are not for programmatic use in Workflow or Activity code.
 | Operation                                             | What it does                                                                     | Workflow Activity    | Standalone Activity | CLI                                                                                  |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------- | ------------------- | ------------------------------------------------------------------------------------ |
 | [Pause](/activity-operations/pause)                   | Stops retries. In-flight execution continues unless the Activity uses Heartbeat. | Yes                  | Yes                 | [`temporal activity pause`](/cli/command-reference/activity#pause)                   |
-| [Unpause](/activity-operations/unpause)               | Resumes a Paused Activity and clears retry backoff.                              | Yes                  | Yes                 | [`temporal activity unpause`](/cli/command-reference/activity#unpause)               |
+| [Unpause](/activity-operations/unpause)               | Resumes a Paused Activity. The next execution starts immediately.                | Yes                  | Yes                 | [`temporal activity unpause`](/cli/command-reference/activity#unpause)               |
 | [Reset](/activity-operations/reset)                   | Clears retry state (attempts, backoff) and schedules a new execution.            | Yes                  | Yes                 | [`temporal activity reset`](/cli/command-reference/activity#reset)                   |
 | [Update Options](/activity-operations/update-options) | Changes timeouts, Retry Policy, or Task Queue without restarting the Activity.   | Yes                  | Yes                 | [`temporal activity update-options`](/cli/command-reference/activity#update-options) |
 | [Request Cancel](/activity-operations/request-cancel) | Requests that an execution close gracefully, letting your code clean up.         | Through the Workflow | Yes                 | [`temporal activity cancel`](/cli/command-reference/activity#cancel)                 |
@@ -86,11 +86,15 @@ Requests that can't apply to the Activity's current state return an error rather
 - `FailedPrecondition` when the Activity exists but isn't in a state that accepts the operation.
 - `NotFound` when the Activity or its run can't be found.
 
-Before you unpause an Activity, check its
-[Schedule-To-Close deadline](/activity-operations/pause#what-happens-when-you-pause-an-activity).
+Pause and Unpause interact with timers in a way worth knowing before you use them together:
 
-If you unpause a Standalone Activity before its first attempt, the Temporal Service keeps the original Start Delay
-deadline. If that deadline has passed, the Activity is eligible for dispatch immediately.
+- **Time spent paused counts toward the Schedule-To-Close Timeout.** See
+  [when a paused Activity can time out](/activity-operations/pause#what-happens-when-you-pause-an-activity).
+- **No new attempt is scheduled while Paused.**
+- **On Unpause, a retry that's already past due starts immediately.**
+- **Before the first attempt, Unpause honors the Activity's original Start Delay deadline.** If that deadline has
+  passed, the Activity is dispatched immediately. Start Delay isn't restarted from the Unpause time, and it doesn't
+  apply to retry attempts.
 
 ## Batch operations {/* #batch-operations */}
 
