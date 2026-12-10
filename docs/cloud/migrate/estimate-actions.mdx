@@ -27,7 +27,7 @@ Use one or more of the following methods depending on what you need to estimate.
 | --- | --- | --- |
 | Self-hosted server metrics | APS, peak APS, and Action counts over a fixed time range | Best for sizing Namespace limits and understanding usage patterns. |
 | Workflow Execution History samples | Actions per representative Workflow Execution | Best for understanding workload shape by Workflow Type. Some [Actions do not appear](/evaluate/cloud/actions) in Event History. |
-| Storage estimates | Event History storage | Storage is [priced separately](/cloud/pricing#pricing-model) from Actions. |
+| Storage estimates | Active and Retained Storage | Storage is [priced separately](/cloud/pricing#pricing-model) from Actions. |
 
 ## Estimate APS from self-hosted server metrics
 
@@ -103,5 +103,6 @@ To estimate storage, collect the following information:
 - Retention Period for closed Workflow Executions.
 - Duration for open Workflow Executions.
 - Expected number of Workflow Executions.
+- Expected number, duration, and payload size of other primitives that count toward storage, such as Standalone Activities, Standalone Nexus Operations, Schedules, and Batch operations. See [Storage](/cloud/pricing#storage).
 
 For current storage pricing, see [Temporal Cloud pricing](/cloud/pricing).
