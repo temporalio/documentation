@@ -1,0 +1,47 @@
+{
+  "guide": ".claude/skills/docs-guide-test/fixtures/typescript-order-approval.mdx",
+  "language": "typescript",
+  "extract": {
+    "mode": "concat-header",
+    "lang": "ts"
+  },
+  "npm": {
+    "@temporalio/activity": "^1.13.0",
+    "@temporalio/client": "^1.13.0",
+    "@temporalio/worker": "^1.13.0",
+    "@temporalio/workflow": "^1.13.0"
+  },
+  "npm_dev": {
+    "@types/node": "^22.9.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  },
+  "driver_files": {
+    "src/guide-check.ts": "drivers/_shared/typescript/guide-check.ts",
+    "src/check.ts": "drivers/fixture-typescript-order-approval/check.ts"
+  },
+  "worker": "ts-node src/worker.ts",
+  "driver": [
+    "ts-node src/starter.ts",
+    "ts-node src/check.ts before",
+    "temporal workflow update execute --workflow-id ORDER-3 --name approve --input '\"ops-lead\"'",
+    "ts-node src/check.ts after"
+  ],
+  "startup_wait_seconds": 10,
+  "driver_timeout_seconds": 120,
+  "assert": {
+    "stdout_contains": [
+      "Started ORDER-1",
+      "Started ORDER-2",
+      "Started ORDER-3",
+      "ORDER-1 shipped after 3 attempts",
+      "ORDER-2 failed: card declined for ORDER-2",
+      "ORDER-3 waiting status=AWAITING_APPROVAL",
+      "ORDER-3 update from intern rejected=true status=AWAITING_APPROVAL",
+      "ORDER-3 result message=ORDER-3 shipped after 3 attempts status=SHIPPED",
+      "ORDER-2 failure type=CardDeclined nonRetryable=true"
+    ],
+    "driver_exit_zero": true
+  },
+  "_notes": "Harness self-test, not a published guide. It checks that the TypeScript support isn't tuned to recover-without-restart: `ts` fences (extract.lang), files under nested src/ directories loaded through workflowsPath, a starter that awaits results, an Update with a validator, a non-retryable ApplicationFailure, and a CLI command from the guide run as a driver step between two checker phases. The checker uses the shared helpers in drivers/_shared/typescript/guide-check.ts. The guide's own tsconfig.json targets es2022; the harness default is es2021."
+}
