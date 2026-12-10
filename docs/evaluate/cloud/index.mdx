@@ -144,8 +144,11 @@ Actions are billable operations like starting Workflows, sending Signals, record
 
 ### Storage
 
-- **Active Storage**: Event History for running Workflows
-- **Retained Storage**: Event History for closed Workflows, for a Retention Period you set per Namespace, up to 90 days
+- **Active Storage**: Data for open Executions, such as the Event History of a running Workflow
+- **Retained Storage**: Data for closed Executions, for a Retention Period you set per Namespace, up to 90 days
+
+Storage isn't limited to Workflows: Standalone Activities, Standalone Nexus Operations, Schedules, and Batch operations also count toward it.
+See [Storage](/cloud/pricing#storage).
 
 ### Plans
 
