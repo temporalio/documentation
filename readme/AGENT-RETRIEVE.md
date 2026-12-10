@@ -113,7 +113,8 @@ IP changes counts more than once. A cache hit never reaches Kapa, so it isn't co
 `https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. It's the
 Temporal Docs MCP Server that [Develop with AI](../docs/with-ai.mdx#temporal-docs-mcp-server) and `llms.txt` tell
 readers to add, and the Kapa widget's MCP button points to it. The Kapa-hosted server at `https://temporal.mcp.kapa.ai`
-also searches community Slack answers and needs a Google or GitHub OAuth sign-in. Develop with AI lists it second.
+also searches community Slack answers and needs a Google or GitHub OAuth sign-in. Develop with AI doesn't list it, and
+`llms.txt` mentions it as a second option.
 `https://docs.temporal.io/mcp` is a permanent redirect to `/api/mcp` in `vercel.json`. A 308 keeps the method, so
 clients that follow redirects work from either URL.
 
