@@ -177,7 +177,7 @@ Group total: 1, values: Running
 This is the count of Activity Executions (Completed, Running, Failed, etc.) - not the number of queued tasks.
 
 `temporal activity describe` shows one job's status, attempt count, and last error.
-It also returns the [Principal Attribution](/workflow-execution/event#standalone-activities) fields when they are recorded.
+It also returns the [Principal Attribution](/principal-attribution#standalone-activities) fields when they are recorded.
 
 ```
 temporal activity describe -a process_files-1786633958
@@ -355,7 +355,7 @@ These capabilities are in
 
 - [Operator commands](/activity-operations): Pause, Unpause, Reset, and Update Options.
 - Batch operations by [List Filter](/list-filter): Request Cancel, Terminate, and Delete.
-- [Principal Attribution](/workflow-execution/event#principal-attribution): see which user or Worker started, handled, and closed an Activity Execution, for audit and investigation.
+- [Principal Attribution](/principal-attribution): see which user or Worker started, handled, and closed an Activity Execution, for audit and investigation.
 
 ## Limitations {/* #limitations */}
 
