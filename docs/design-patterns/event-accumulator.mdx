@@ -278,7 +278,6 @@ func AccumulatorWorkflow(ctx workflow.Context, bucketKey string, items []OrderIt
 	workflow.GetLogger(ctx).Info("Processed order batch", "bucketKey", bucketKey, "count", len(accumulated))
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 

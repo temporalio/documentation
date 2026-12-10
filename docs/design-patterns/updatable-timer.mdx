@@ -145,7 +145,6 @@ func sleepUntil(ctx workflow.Context, wakeUpTime time.Time, wakeUpChannel workfl
 	}
 	return nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -313,7 +312,6 @@ func ApprovalWorkflow(ctx workflow.Context, approvalDeadline time.Time) (string,
 	logger.Info("Approval workflow completed", "status", status)
 	return status, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -492,7 +490,6 @@ func MultiExtensionApprovalWorkflow(ctx workflow.Context, initialDeadline time.T
 	}
 	return "APPROVED", nil
 }
-
 ```
 <!--SNIPEND-->
 
