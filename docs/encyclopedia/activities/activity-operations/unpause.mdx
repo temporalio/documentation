@@ -2,7 +2,7 @@
 id: unpause
 title: Unpause an Activity
 sidebar_label: Unpause
-description: Unpausing reschedules an Activity immediately and discards retry backoff, but keeps its attempt count, Heartbeat details, and timeouts.
+description: Unpausing an Activity clears its remaining retry backoff and preserves its attempt count, Heartbeat details, and timeouts.
 slug: /activity-operations/unpause
 toc_max_heading_level: 4
 tags:
@@ -22,8 +22,9 @@ Unpause resumes a Paused Activity Execution.
 
 ## What happens when you Unpause an Activity
 
-- **The Activity is rescheduled immediately.** Any remaining retry backoff is discarded. The next execution starts right
-  away.
+- **Unpause clears any remaining retry backoff.** The Temporal Service can schedule the pending retry immediately.
+  If a Workflow Activity has already reached its
+  [Schedule-To-Close deadline](/activity-operations/pause#schedule-to-close-timeout), it can time out on Unpause.
 - **Attempt count, Heartbeat details, and timeouts are preserved.** The Activity resumes from where it left off. Use
   [Reset](/activity-operations/reset) to restart from attempt 1.
 
@@ -55,11 +56,6 @@ See the [CLI reference for `temporal activity unpause`](/cli/command-reference/a
 - **Unpausing doesn't override Workflow Pause.** If the parent Workflow is also Paused, Unpausing the Activity alone
   isn't enough. Both must be Unpaused before the Activity resumes. See
   [Interaction with Workflow Pause](/activity-operations/pause#interaction-with-workflow-pause).
-- **Unpausing doesn't reset the attempt count.** The Activity retries from its current attempt number. Use
-  [Reset](/activity-operations/reset) to restart from attempt 1.
-- **A Paused Activity can time out before you Unpause it.** The
-  [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout) isn't stopped or
-  extended while Paused. Use [`update-options`](/activity-operations/update-options) to extend the timeout before Unpausing if needed.
 - **Unpause doesn't interrupt or duplicate an in-flight execution.** If an Activity without Heartbeat is still running
   when you Unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
   in-flight execution fails, the next retry proceeds normally.

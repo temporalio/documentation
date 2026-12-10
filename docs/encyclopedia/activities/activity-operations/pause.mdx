@@ -12,7 +12,8 @@ tags:
   - Job Queue
 ---
 
-Pause stops the Temporal Service from scheduling new retries of an [Activity Execution](/activity-execution).
+Pause holds new attempts of an [Activity Execution](/activity-execution) until you
+[Unpause it](/activity-operations/unpause).
 
 ## When to Pause
 
@@ -23,21 +24,31 @@ Pause stops the Temporal Service from scheduling new retries of an [Activity Exe
 
 ## What happens when you Pause an Activity
 
-- **Pausing an Activity doesn't affect the parent Workflow.** The Workflow continues Running, and
-  [Signals, Queries, and Updates](/encyclopedia/workflow-message-passing) on the parent Workflow are unaffected.
-- **No further retries are scheduled.** The Temporal Service stops scheduling retries. This is enforced server-side, not
-  by the SDK.
-- **Workflow code has no visibility into Activity Operations.** Pause doesn't produce an Event History event, so the
-  Workflow can't detect or react to it. See [Observability](/activity-operations#observability).
-- **[Heartbeating](/encyclopedia/detecting-activity-failures#activity-heartbeat) determines whether the in-flight
-  execution is interrupted:**
-  - **Activities with Heartbeat** are interrupted on their next Heartbeat. Depending on the SDK, this surfaces as an
-    exception or as context cancellation, and the Activity can detect it to clean up resources before exiting. See
-    [Detect Pause in Activity code](#detect-pause-in-activity-code).
-  - **Activities without Heartbeat** continue running to completion. If the execution succeeds, the result is delivered
-    to the Workflow normally. If it fails, no retry is scheduled. Pause takes effect after the in-flight execution ends.
-- **Pause is idempotent.** Pausing an already-Paused Activity has no effect. Pausing a completed Activity returns an
-  error.
+Pausing a Workflow Activity leaves the parent Workflow running and able to receive
+[Signals, Queries, and Updates](/encyclopedia/workflow-message-passing). Check whether an Activity is Paused in the
+[CLI or UI](/activity-operations#observability).
+
+Pausing an already-Paused Activity has no effect. Pausing a completed Activity returns an error.
+
+### In-flight attempts
+
+Pause interrupts an Activity on its next [Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat).
+Depending on the SDK, Activity code receives an exception or context cancellation. See
+[Detect Pause in Activity code](#detect-pause-in-activity-code).
+
+An Activity without Heartbeat can keep running after you Pause it. If the attempt succeeds, Temporal delivers the
+result as usual. If the attempt fails with retries remaining, Pause holds the next attempt.
+
+### Schedule-To-Close Timeout
+
+Time spent Paused counts toward the
+[Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout).
+
+- A Paused Workflow Activity can stay pending past its deadline and time out when you Unpause it.
+- A Standalone Activity can time out while it is still Paused.
+
+To give an Activity more time, extend the timeout with [`update-options`](/activity-operations/update-options) before
+you Unpause a Workflow Activity or before a Standalone Activity reaches its deadline.
 
 ## CLI usage
 
@@ -79,14 +90,6 @@ but they must be Unpaused separately.
 
 - Workflow Pause blocks retries but doesn't interrupt in-flight executions via Heartbeat. Activity Pause does.
 - If both are active, both must be Unpaused before the Activity resumes.
-
-## Important considerations
-
-- **A Paused Activity can still time out.** Pause doesn't stop or extend the
-  [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout). Use
-  [`update-options`](/activity-operations/update-options) to adjust the timeout if needed.
-- **Pause won't interrupt an Activity that doesn't Heartbeat.** The current execution runs to completion, which could
-  take up to the full [Start-To-Close Timeout](/encyclopedia/detecting-activity-failures#start-to-close-timeout).
 
 ## Limitations
 
