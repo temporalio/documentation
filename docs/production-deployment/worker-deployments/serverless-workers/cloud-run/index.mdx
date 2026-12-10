@@ -809,8 +809,7 @@ long-running Activities, use Activity Heartbeats so an interrupted Activity resu
 </TabItem>
 <TabItem value="cli" label="Temporal CLI">
 
-Use [Temporal CLI](/cli) v1.10.2 or later for the commands in this tab. The
-`worker deployment version` commands are Experimental.
+Use [Temporal CLI](/cli) v1.10.2 or later.
 
 First, create the Worker Deployment if it does not already exist:
 
@@ -852,8 +851,7 @@ temporal worker deployment version compute-config gcp-cloud-run create \
 | `--utilization-target`               | Average Worker utilization the WCI aims for, as a fraction in the range (0, 1]. Lower values hold more spare capacity. Defaults to 0.8. |
 | `--scale-down-stabilization-ms`                     | How long the WCI waits after the most recent sync match failure before it scales the pool in. Raise it so the pool does not shrink while long-running Activities are still executing. `0` disables the wait. Defaults to 90000 ms (90 seconds). See [Scale-in](/serverless-workers/cloud-run#scale-in). |
 
-The five scaling flags are optional, and the values above are the defaults. You can pass them individually. See the
-[Cloud Run command reference](/cli/command-reference/worker#gcp-cloud-run) for all available flags.
+The five scaling flags are optional, and the values above are the defaults. You can pass them individually.
 
 </TabItem>
 </Tabs>

@@ -72,9 +72,7 @@ if __name__ == "__main__":
 ```
 <!--SNIPEND-->
 
-`deployment_name` and `build_id` together identify the Worker Deployment Version.
-Both values must match those you use to [create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
-or the Worker polls under a version the WCI does not manage.
+`deployment_name` and `build_id` together identify the Worker Deployment Version. Both values must match the version you [create in the deployment guide](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version), or the Worker polls under a version the WCI does not manage.
 
 Every Workflow needs a [versioning behavior](/worker-versioning#versioning-behaviors), either `PINNED` or `AUTO_UPGRADE`.
 Setting `default_versioning_behavior` as shown above covers every Workflow on the Worker.
