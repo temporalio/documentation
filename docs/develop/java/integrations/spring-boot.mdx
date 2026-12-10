@@ -16,6 +16,7 @@ This section includes the following topics:
 - [Set up the dependency](#setup-dependency)
 - [Connect to your Temporal Service](#connect)
 - [Configure Workers](#configure-workers)
+- [Inject a Nexus client](#nexus-client)
 - [Customize Options](#customize-options)
 - [Interceptors](#interceptors)
 - [Integrations](#integrations)
@@ -163,9 +164,27 @@ public class MyActivityImpl implements MyActivity {
 Auto-discovered Workflow implementation classes, Activity beans, and Nexus Service beans will be registered with the configured Workers if not already registered.
 :::
 
+## Inject a Nexus client {/* #nexus-client */}
+
+Temporal Java SDK v1.42.0 and later auto-configures a `NexusClient` bean, which you use to start [standalone Nexus Operations](/develop/java/nexus/standalone-operations) and list them.
+Inject it instead of building a `NexusClient` yourself.
+
+The root Namespace is the one set by `spring.temporal.namespace`. Non-root Namespaces are the additional, experimental Namespaces listed under `spring.temporal.namespaces`, each with an optional `alias`.
+The root Namespace gets a primary `NexusClient` bean named `temporalNexusClient`, unless your application defines its own `NexusClient` bean.
+Each non-root Namespace gets a bean named `<alias-or-namespace>NexusClient`, using the Namespace's alias when one is configured and its name otherwise.
+For example, if a Namespace named `applications` has the alias `apps`, inject its client with `@Qualifier("appsNexusClient")`.
+If you define your own `NexusClient` bean alongside non-root clients, inject it with a qualifier or mark it `@Primary`.
+
+Each auto-configured client is a singleton that uses its Namespace's connection and Data Converter.
+To change its options, define a `TemporalOptionsCustomizer<NexusClientOptions.Builder>` bean, as described in [Customization of options](#customize-options).
+For a non-root Namespace, name the customizer bean `<alias-or-namespace>NexusClientCustomizer`.
+
 ## Interceptors {/* #interceptors */}
 
 To enable Interceptors, you can create beans by implementing the `io.temporal.common.interceptors.WorkflowClientInterceptor`, `io.temporal.common.interceptors.ScheduleClientInterceptor`, or `io.temporal.common.interceptors.WorkerInterceptor` interface. Interceptors will be registered in the order specified by the `@Order` annotation.
+
+`NexusClientInterceptor` beans apply only to the root Namespace's `NexusClient`.
+To add interceptors to a non-root Namespace's client, set them in its `<alias-or-namespace>NexusClientCustomizer` bean.
 
 ## Integrations {/* #integrations */}
 
@@ -191,6 +210,7 @@ Where `OptionsType` may be one of:
 
     * `WorkflowServiceStubsOptions.Builder`
     * `WorkflowClientOptions.Builder`
+    * `NexusClientOptions.Builder`
     * `WorkerFactoryOptions.Builder`
     * `WorkerOptions.Builder`
     * `WorkflowImplementationOptions.Builder`
@@ -237,3 +257,5 @@ public class Test {
 ```
 
 See the [Java SDK test frameworks documentation](/develop/java/best-practices/testing-suite#test-frameworks) for more information about testing.
+
+Run tests that start standalone Nexus Operations against a Temporal Service that supports them, because the Java Test Server doesn't.
