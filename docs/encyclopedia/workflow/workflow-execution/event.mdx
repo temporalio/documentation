@@ -160,10 +160,9 @@ When a Worker runs an Activity, the Temporal Service doesn't re-check the permis
 If a side effect requires that user to still be authorized, check their current permissions in your application, for example in the Activity.
 To pass that user's identity into the Activity, use [Context Propagation](/encyclopedia/context-propagation).
 
-### Principal values {/* #principal-values */}
-
 A Principal has a Type and a Name.
 The Name is stored as it was at write time. It doesn't change if the user or service account is later renamed, and Names aren't guaranteed to be unique. Several mTLS certificates can share one Common Name.
+
 ### Standalone Activities {/* #standalone-activities */}
 
 A Standalone Activity has no Event History, so Temporal records Principal Attribution as three fields on the Activity Execution.
