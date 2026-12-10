@@ -64,13 +64,12 @@ await worker.ExecuteAsync(CancellationToken.None);
 ```
 <!--SNIPEND-->
 
-The two arguments to `WorkerDeploymentVersion` are the deployment name and the build ID, and together they identify the Worker Deployment Version.
-Use the same values when you
-[create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version)
-so the WCI can manage the Worker.
+When you
+[create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
+use the deployment name and build ID from your Worker code so the WCI can manage the Worker.
 
 Every Workflow needs a [versioning behavior](/worker-versioning#versioning-behaviors), either `Pinned` or `AutoUpgrade`.
-Setting `DefaultVersioningBehavior` as shown above covers every Workflow on the Worker.
+Use `DefaultVersioningBehavior` to set a default for the Workflows the Worker registers.
 To set the behavior per Workflow instead, set `VersioningBehavior` on the `Workflow` attribute:
 
 <!--SNIPSTART dotnet-cloud-run-worker-workflow-->
