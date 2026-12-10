@@ -12,8 +12,9 @@ tags:
   - Job Queue
 ---
 
-Pause holds new attempts of an [Activity Execution](/activity-execution) until you
-[unpause it](/activity-operations/unpause).
+Pause stops the Temporal Service from scheduling retries of an [Activity Execution](/activity-execution) until you
+[unpause it](/activity-operations/unpause). When a running attempt sends its next
+[Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat), the SDK signals the Activity code to stop.
 
 ## When to pause
 
@@ -40,8 +41,7 @@ Pausing an already paused Activity has no effect. Pausing a completed Activity r
 
 ### In-flight attempts
 
-Pause interrupts an Activity on its next [Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat).
-Depending on the SDK, Activity code receives an exception or context cancellation. See
+The SDK indicates a pause by raising an exception or canceling the Activity's context. See
 [Detect pause in Activity code](#detect-pause-in-activity-code).
 
 An Activity without Heartbeat can keep running after you pause it. If the attempt succeeds, Temporal delivers the
