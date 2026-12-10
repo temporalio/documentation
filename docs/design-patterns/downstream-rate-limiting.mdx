@@ -302,7 +302,7 @@ It is not a good fit when you need concurrency limits rather than throughput lim
 ## Benefits and trade-offs
 
 Centralizing rate limiting at the Task Queue ensures enforcement even when any number of Workflow instances run in parallel.
-Because the Temporal server controls dispatch, the limit holds regardless of how many Worker replicas are running — provided you account for Worker count when setting the per-worker cap.
+Because the Temporal server controls dispatch, the limit holds regardless of how many Worker replicas are running.
 
 Dedicated Task Queues require operating additional Workers.
 If the throughput cap is set too low relative to demand, the queue depth grows and scheduling latency increases.

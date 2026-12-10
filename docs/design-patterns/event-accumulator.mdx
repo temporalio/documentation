@@ -415,7 +415,7 @@ If producers stop sending signals but never send a flush, the workflow holds ope
 
 - **[Signal with Start](/design-patterns/signal-with-start)** — the atomic start-and-signal primitive this pattern uses to create or locate the accumulator workflow.
 - **[Continue-As-New](/design-patterns/continue-as-new)** — used to reset workflow history when the accumulation period is long.
-- **[Updatable Timer](/design-patterns/updatable-timer)** — an alternative approach for a resettable timer that does not require signals.
+- **[Updatable Timer](/design-patterns/updatable-timer)** — a resettable timer driven by individual Signals or Updates, with no batch to accumulate.
 - **[Entity Workflow](/design-patterns/entity-workflow)** — a broader pattern for long-lived, keyed workflow instances.
 
 ### Sample code

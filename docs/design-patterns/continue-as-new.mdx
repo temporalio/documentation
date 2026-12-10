@@ -447,7 +447,6 @@ You cannot undo Continue-As-New once triggered.
 ## Best practices
 
 - **Use the continue-as-new suggestion.** Check the SDK's built-in suggestion (`isContinueAsNewSuggested()` in Java, `continueAsNewSuggested` in TypeScript, `is_continue_as_new_suggested()` in Python, `GetContinueAsNewSuggested()` in Go) to automatically detect when history is large.
-- **Set aggressive iteration limits.** Continue as new every 100–1000 iterations to prevent history buildup and reduce storage costs. Balance frequency with the overhead of creating new executions.
 - **Pass minimal state.** Only pass necessary state to keep arguments small.
 - **Add exit Signals.** Allow graceful termination via Signals.
 - **Log transitions.** Log when continuing as new for observability.

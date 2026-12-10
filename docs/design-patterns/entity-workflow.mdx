@@ -63,7 +63,7 @@ sequenceDiagram
     Note over UserWorkflow: State: ACTIVE
     UserWorkflow-->>Client: Success
     
-    Note over UserWorkflow: After 1000 operations...
+    Note over UserWorkflow: When Continue-As-New is suggested...
     UserWorkflow->>UserWorkflow: Continue-As-New
     Note over UserWorkflow: Fresh history, same state
     
@@ -79,7 +79,7 @@ The following describes each step in the diagram:
 2. The client sends an Update to modify the profile. The Workflow validates the data via an Activity, persists the change, and returns success.
 3. The client sends a Signal to suspend the account. The Workflow transitions to SUSPENDED and starts a Child Workflow to send a notification email.
 4. The client sends an Update to reactivate the account. The Workflow transitions back to ACTIVE.
-5. After 1000 operations, the Workflow calls Continue-As-New to reset its history while preserving state.
+5. When the SDK suggests Continue-As-New, the Workflow calls Continue-As-New to reset its history while preserving state.
 6. The client sends a Signal to delete the account. The Workflow transitions to DELETED and completes.
 
 ## Implementation

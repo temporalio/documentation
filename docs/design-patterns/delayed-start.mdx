@@ -18,7 +18,7 @@ The Workflow execution is registered in Temporal right away, but the first Workf
 
 ## Problem
 
-Some business processes need a Workflow that exists and is queryable immediately, but doesn't actually start executing until a specific time in the future — a one-time delay, not a recurring schedule.
+Some business processes need a Workflow that exists and is visible immediately, but doesn't actually start executing until a specific time in the future — a one-time delay, not a recurring schedule.
 
 Without delayed start, the alternatives are all a worse fit: trigger Workflow creation from an external scheduler, start the Workflow immediately and make `sleep()` its first operation (which runs Workflow code — and processes any regular Signal sent during the wait — before the delay you actually wanted has elapsed), build a custom queueing system for deferred execution, or reach for [Temporal Schedules](/schedule) — built for recurring executions, more machinery than a single delay needs.
 
@@ -54,7 +54,7 @@ sequenceDiagram
 The following describes each step in the diagram:
 
 1. The client starts the Workflow with a 30-second delay. Temporal creates the execution immediately.
-2. The execution is visible and queryable, but no Workflow code runs during the delay.
+2. The execution is visible to List and Describe calls, but no Workflow code runs during the delay.
 3. If the client sends a Signal-With-Start or Update-With-Start during the delay, the remaining delay is bypassed and a Workflow Task is dispatched immediately. Regular Signals do not interrupt the delay.
 4. After the delay expires, Temporal schedules the first Workflow Task and the Workflow begins execution.
 
@@ -313,8 +313,9 @@ The Workflow is created immediately, but the notification logic does not execute
 
 ### Cancellable delayed execution
 
-The following implementation adds Signal handlers for cancellation and a Query for status.
-You can cancel the Workflow before it runs or check its status during the delay:
+The following implementation adds a `cancel` Signal and a `getStatus` Query.
+Both handlers run only after the delay expires and the Workflow begins execution.
+During the delay, check the execution with List or Describe, and cancel the Workflow Execution directly to stop it before it runs:
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
@@ -491,7 +492,7 @@ It is not a good fit for recurring Schedules (use Temporal Schedules), immediate
 
 ## Benefits and trade-offs
 
-The Workflow is queryable before execution starts (immediate visibility).
+The Workflow Execution exists as soon as it's created, before execution starts.
 No Worker resources are consumed during the delay.
 You can cancel the Workflow Execution before it runs.
 A Signal-With-Start or Update-With-Start bypasses the remaining delay.
@@ -518,8 +519,7 @@ Regular Signals sent during the delay are not delivered until the first Workflow
 
 - **Use for one-time delays.** For recurring Schedules, use Temporal Schedules instead.
 - **Set Workflow ID.** Always set an explicit Workflow ID for tracking and cancellation.
-- **Add Query methods.** Expose status via Queries to check state during the delay.
-- **Enable cancellation.** Add Signal handlers to cancel before execution.
+- **Cancel the Workflow Execution to stop it during the delay.** Signal handlers don't run until the delay expires.
 - **Validate delay duration.** Ensure the delay is reasonable (not too short or too long).
 - **Monitor backoff.** Check `firstWorkflowTaskBackoff` in history for verification.
 - **Consider time zones.** Use absolute timestamps if the delay depends on a specific time.

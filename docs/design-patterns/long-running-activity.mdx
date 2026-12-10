@@ -1,8 +1,8 @@
 ---
 id: long-running-activity
-title: "Long-Running Activity - Tracking Progress and Handling Cancellation with Heartbeats"
-sidebar_label: "Long Running Activity"
-description: "Long-running Activities report progress via heartbeats and enable resumption after failures with cancellation support."
+title: "Long-Running Activity Pattern"
+sidebar_label: "Long-Running Activity"
+description: "Long-running Activities send Heartbeats to report progress, resume from the last checkpoint after a failure, and detect cancellation requests."
 tags:
   - Design Patterns
   - Activities
@@ -13,7 +13,7 @@ import TabItem from '@theme/TabItem';
 
 ## Overview
 
-The Activity Heartbeat pattern enables long-running Activities to report progress, handle cancellation gracefully, and resume from the last checkpoint after failures.
+In this pattern, an Activity sends Heartbeats to report progress, detect cancellation, and resume from the last checkpoint after a failure.
 Heartbeats inform Temporal that the Activity is still alive and allow storing progress details that survive Worker restarts.
 
 ## Problem
@@ -639,7 +639,7 @@ Each heartbeat stores the full progress state, so the next attempt has everythin
 
 ## When to use
 
-The Heartbeat pattern is a good fit for batch processing of large datasets, file uploads and downloads with progress tracking, database migrations or bulk operations, long-running computations (ML training, video encoding), external API polling with multiple attempts, and any Activity running longer than 30 seconds.
+The Long-Running Activity pattern is a good fit for batch processing of large datasets, file uploads and downloads with progress tracking, database migrations or bulk operations, long-running computations (ML training, video encoding), external API polling with multiple attempts, and any Activity running longer than 30 seconds.
 
 It is not a good fit for quick operations (under 10 seconds), operations that cannot be checkpointed, Activities requiring exact-once semantics without idempotency, or real-time streaming (use Workflows instead).
 
