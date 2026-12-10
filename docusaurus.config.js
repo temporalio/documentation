@@ -361,8 +361,9 @@ module.exports = async function createConfigAsync() {
           overrides: {
             azure: {
               page: 'evaluate/cloud/regions.mdx',
+              url: '/evaluate/cloud/regions#azure-service-regions',
               title: 'Temporal Cloud on Azure',
-              description: 'Run Temporal Cloud Namespaces in Azure regions. Access is rolling during Public Preview.',
+              description: 'Run Temporal Cloud Namespaces in Azure regions. Request access during Public Preview.',
             },
             cloudCli: { title: 'Temporal CLI Cloud extension' },
           },

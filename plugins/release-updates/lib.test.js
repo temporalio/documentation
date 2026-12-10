@@ -120,6 +120,12 @@ test('buildUpdates applies overrides for page, title and description', () => {
     overrides: { azure: { page: 'evaluate/cloud/regions.mdx', title: 'Temporal Cloud on Azure' } },
   });
   assert.equal(withPage.url, '/regions');
+  const [withUrl] = buildUpdates({
+    registry,
+    pagesByFeature,
+    overrides: { azure: { page: 'evaluate/cloud/regions.mdx', url: '/regions#azure' } },
+  });
+  assert.equal(withUrl.url, '/regions#azure');
   assert.equal(withPage.title, 'Temporal Cloud on Azure');
   assert.equal(withPage.description, 'Regions desc');
 

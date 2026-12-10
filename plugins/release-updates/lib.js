@@ -38,8 +38,8 @@ function pickPrimaryPage(pages) {
 // registry: registryEntries() output
 // pagesByFeature: { [feature]: pages[] }
 // addedAt: { [feature]: ISO date string | null }, when the feature reached its current stage
-// overrides: { [feature]: { page?: relPath, title?, description? } }, for a
-//   feature whose tagged pages don't name it well on their own
+// overrides: { [feature]: { page?: relPath, url?, title?, description? } }, for
+//   a feature whose tagged pages don't name it well on their own
 // Newest first; features with no date keep registry order after the dated ones.
 function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, limit }) {
   const updates = [];
@@ -54,7 +54,7 @@ function buildUpdates({ registry, pagesByFeature, addedAt = {}, overrides = {}, 
       stage,
       title: override.title || page.title,
       description: override.description || page.description,
-      url: page.url,
+      url: override.url || page.url,
       addedAt: Number.isNaN(time) ? null : new Date(time).toISOString(),
       time,
       order,

@@ -87,8 +87,9 @@ function useStoredLanguage(): [string | null, (id: string | null) => void] {
 function useSearchResults(query: string, language: string | null): { results: Result[]; status: string } {
   const [results, setResults] = useState<Result[]>([]);
   const [status, setStatus] = useState('idle');
-  // Report each query with no matches once, not again when only the SDK changes.
-  const lastNoResults = useRef('');
+  // Report each query with no matches once per page view, not again when the
+  // reader retypes it or changes the SDK.
+  const reportedNoResults = useRef(new Set<string>());
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -113,9 +114,9 @@ function useSearchResults(query: string, language: string | null): { results: Re
         const hits = response.results?.[0]?.hits || [];
         setResults(hits.map(hitToResult));
         setStatus(hits.length ? 'results' : 'empty');
-        if (!hits.length && lastNoResults.current !== q) {
-          lastNoResults.current = q;
-          trackEvent('Search No Results', { query: q, surface: 'home' });
+        if (!hits.length && !reportedNoResults.current.has(q)) {
+          reportedNoResults.current.add(q);
+          trackEvent('Search No Results', { query: q, surface: 'home', sdk: language });
         }
       } catch {
         if (!cancelled) setStatus('error');
@@ -248,7 +249,6 @@ function SearchAndAsk({ language }: { language: string | null }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          aria-controls="home-next-results"
           aria-describedby="home-next-hint"
         />
         <button
@@ -284,7 +284,16 @@ function SearchAndAsk({ language }: { language: string | null }) {
           Ask AI didn't load. Try again, or check whether a browser extension is blocking it.
         </p>
       )}
-      <div id="home-next-results" className={styles.results} hidden={!showPanel} ref={panelRef}>
+      {/* Keep focus in the box during a mouse click on a result. Safari doesn't
+          focus clicked links, so the box's blur would otherwise hide the panel
+          before the click lands. */}
+      <div
+        id="home-next-results"
+        className={styles.results}
+        hidden={!showPanel}
+        ref={panelRef}
+        onMouseDown={(event) => event.preventDefault()}
+      >
         {status === 'results' && (
           <ul ref={listRef} onKeyDown={onListKeyDown} aria-label="Matching pages">
             {results.map((result, index) => {

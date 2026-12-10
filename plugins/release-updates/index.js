@@ -16,7 +16,7 @@ const { pathToFileURL } = require('url');
 const matter = require('gray-matter');
 const { scanSource, parseFeatureReleaseTypes } = require('../../bin/report-callouts');
 const { walkDir, resolveUrlPath } = require('../shared/docsRouting');
-const { IGNORE_REVS_FILENAME, parseIgnoreRevs } = require('../shared/lastModified');
+const { readIgnoreRevs } = require('../shared/lastModified');
 const { registryEntries, buildUpdates, stageChangeDate } = require('./lib');
 
 const REGISTRY_FILE = 'src/constants/featureReleaseTypes.js';
@@ -36,11 +36,6 @@ function hasFullHistory(siteDir) {
   } catch {
     return false;
   }
-}
-
-function readIgnoreRevs(siteDir) {
-  const file = path.join(siteDir, IGNORE_REVS_FILENAME);
-  return fs.existsSync(file) ? parseIgnoreRevs(fs.readFileSync(file, 'utf8')) : new Set();
 }
 
 // Stage of every feature in the registry as of a commit's parent.
