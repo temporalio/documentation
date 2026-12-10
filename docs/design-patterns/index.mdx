@@ -2,7 +2,7 @@
 id: index
 title: "Temporal Design Patterns"
 sidebar_label: "Design Patterns"
-description: "A catalog of common, reusable, and proven design patterns for Temporal Workflows, organized by problem domain."
+description: "Reusable patterns for Temporal Workflows and Activities, grouped by problem domain, from task orchestration and retries to batch processing."
 tags:
   - Design Patterns
 slug: /design-patterns
@@ -10,8 +10,8 @@ slug: /design-patterns
 
 import PatternCards from '@site/src/components/PatternCards';
 
-Temporal provides a set of durable execution primitives that you can compose into common, reusable, and proven patterns.
-Having these patterns in your toolbox helps you solve recurring problems in a battle-tested way.
+These patterns combine Temporal's durable execution primitives to solve recurring problems, such as fanning out work, rate-limiting a downstream service, or choosing a retry strategy.
+Each pattern page describes the problem, shows the solution in code, and lists trade-offs and common pitfalls.
 
 ## Task orchestration patterns
 
@@ -26,7 +26,7 @@ Having these patterns in your toolbox helps you solve recurring problems in a ba
     href: "/design-patterns/parallel-execution",
     icon: "parallel-execution-icon.svg",
     title: "Parallel Execution",
-    description: "Executes multiple Activities concurrently for maximum throughput with error handling and controlled parallelism.",
+    description: "Executes multiple Activities concurrently from one Workflow, with error handling for partial failures and batching to limit how many run at once.",
   },
   {
     href: "/design-patterns/pick-first",
@@ -95,7 +95,7 @@ Having these patterns in your toolbox helps you solve recurring problems in a ba
     href: "/design-patterns/long-running-activity",
     icon: "long-running-activity-icon.svg",
     title: "Long-Running Activity",
-    description: "Long-running Activities report progress via heartbeats and enable resumption after failures with cancellation support.",
+    description: "Long-running Activities send Heartbeats to report progress, resume from the last checkpoint after a failure, and detect cancellation requests.",
   },
   {
     href: "/design-patterns/delayed-start",
@@ -188,13 +188,13 @@ Having these patterns in your toolbox helps you solve recurring problems in a ba
     href: "/design-patterns/fanout-child-workflows",
     icon: "fanout-child-workflows-icon.svg",
     title: "Fan-Out with Child Workflows",
-    description: "Distributes a large record set across parallel Child Workflows for concurrent processing with automatic scaling.",
+    description: "Distributes a large record set across parallel Child Workflows so that each chunk runs concurrently and keeps its own Event History within limits.",
   },
   {
     href: "/design-patterns/batch-iterator",
     icon: "batch-iterator-icon.svg",
     title: "Batch Iterator",
-    description: "Pages through unbounded datasets using Continue-As-New to prevent history overflow while maintaining exactly-once processing guarantees.",
+    description: "Pages through unbounded datasets one page per run, using Continue-As-New to keep Event History bounded and checkpoint progress after each page.",
   },
   {
     href: "/design-patterns/sliding-window",
@@ -229,7 +229,7 @@ Having these patterns in your toolbox helps you solve recurring problems in a ba
     href: "/design-patterns/fairness",
     icon: "fairness-icon.svg",
     title: "Fairness",
-    description: "Distributes Task dispatches across tenants or users so that a burst from one caller does not starve the others.",
+    description: "Distributes Task dispatches across tenants or users with Fairness keys and weights, so that a burst from one caller does not starve the others.",
   },
 ]} />
 
@@ -269,6 +269,6 @@ Having these patterns in your toolbox helps you solve recurring problems in a ba
     href: "/design-patterns/activity-dependency-injection",
     icon: "activity-dependency-injection-icon.svg",
     title: "Activity Dependency Injection",
-    description: "Injects external dependencies into Activities at Worker startup, keeping Workflow code deterministic and Activities testable.",
+    description: "Injects external dependencies into Activities at Worker startup, keeping Workflow Definitions deterministic and Activities testable.",
   },
 ]} />

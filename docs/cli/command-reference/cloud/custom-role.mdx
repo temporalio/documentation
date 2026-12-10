@@ -3,7 +3,7 @@ id: custom-role
 title: Temporal CLI cloud custom-role command reference
 sidebar_label: custom-role
 description: Custom Role Management Commands
-toc_max_heading_level: 4
+toc_max_heading_level: 6
 tags:
   - custom-roles
 ---
@@ -27,7 +27,9 @@ This page provides a reference for the `temporal cloud custom-role` commands. Th
 
 Apply a custom role configuration to Temporal Cloud. Creates a new role
 if no role with the given name exists, or updates the existing one to
-match the specification.
+match the specification. If the spec sets "projectId", the name is
+matched against roles in that project; otherwise against
+account-scoped roles.
 
 The specification can be provided as inline JSON or loaded from a file
 by prefixing the path with '@'.
@@ -71,6 +73,12 @@ Example with file path:
 temporal cloud custom-role create --spec @custom-role.json
 ```
 
+Example scoped to a project:
+
+```
+temporal cloud custom-role create --spec @custom-role.json --project-id my-project-id
+```
+
 Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
 
 | Flag | Required | Description |
@@ -80,6 +88,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
+| `--project-id` | No | **string** Scope the custom role to this project. Equivalent to setting "projectId" in the spec. The project cannot be changed after the role is created. |
 | `--server` | No | **string** Override the Temporal Cloud API server address. Used for connecting to non-production environments. |
 | `--spec` | Yes | **string** Custom role specification in JSON format. Provide inline JSON directly, or use '@path/to/file.json' to load from a file. |
 
@@ -171,12 +180,15 @@ Use the following options to change the behavior of this command. You can also u
 | `--api-key` | No | **string** API key for authenticating with Temporal Cloud. Can be used instead of interactive login for automation and CI/CD pipelines. |
 | `--page-size` | No | **int** Number of custom roles to return per page. Use for paginated results. |
 | `--page-token` | No | **string** Token for retrieving the next page of results in a paginated list. |
+| `--project-id` | No | **string** List only the custom roles scoped to this project. If omitted, only account-scoped custom roles are listed. |
 | `--server` | No | **string** Override the Temporal Cloud API server address. Used for connecting to non-production environments. |
 
 ## update
 
 Update an existing Temporal Cloud custom role from a JSON specification.
-Replaces the role's spec with the provided one.
+Replaces the role's spec with the provided one. A role's project
+cannot be changed, so the spec of a project-scoped role must set
+"projectId" to that project.
 
 Example:
 

@@ -8,8 +8,9 @@ import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import { ReleaseNoteHeader } from '@site/src/components';
 
-Give your AI coding agent Temporal expertise with Skills, real-time documentation access with the Temporal Knowledge Base
-MCP Server, or direct access to the docs as Markdown.
+Give your AI coding agent Temporal expertise with Skills, real-time documentation access with the Temporal Docs
+MCP Server, read-only access to your Workflow Executions with the Temporal MCP server, or direct access to the docs as
+Markdown.
 
 ## Skills
 
@@ -138,62 +139,68 @@ a sample app, and runs its first Workflow on Temporal Cloud.
 
 Trigger the skill with a slash command: `/temporal:temporal-cloud-setup`. */}
 
-## Temporal knowledge base MCP server
+## Temporal Docs MCP Server
 
-Connect Temporal expertise directly to your AI assistant for accurate, up-to-date answers about Temporal. The
-Temporal knowledge base MCP server gives AI tools real-time access to best practices compiled from our documentation, educational materials, community forum responses, and slack channels, so responses draw from current expertise
-rather than training data.
+The Temporal Docs MCP Server lets an AI tool search Temporal's documentation, SDK references, code samples, community
+forum answers, and blog while it works, so its answers come from current sources rather than its training data.
+It needs no account or sign-in.
 
-:::info Authentication required
-
-The Temporal Knowledge Base MCP Server is publicly available, but requires a one-time login with a Google or GitHub account to enforce rate limits and prevent abuse.
-Only an opaque user ID is used for rate limiting. Your name, email, repositories, and other personal data are not accessed or collected.
-
-:::
+The server at `https://docs.temporal.io/api/mcp` uses the Streamable HTTP transport and is rate limited per IP address.
+The server logs questions, client names, user agents, countries, and hashed IP addresses. It sends questions to Kapa
+with a hashed user ID and client name, not your IP address. Don't include personal data in your questions.
 
 ### Claude Code
 
-Add the Temporal knowledge base MCP server globally so it's available in all your projects:
-
-1. Register the MCP server with Claude Code:
-
-   ```bash
-   claude mcp add --scope user --transport http temporal-docs https://temporal.mcp.kapa.ai
-   ```
-
-2. Restart Claude Code and run `/mcp` to authenticate with your Google account.
-
-To add the server to a specific project only, omit the `--scope user` flag. This stores the configuration in the
-project's `.mcp.json` file:
+If you added the earlier server at `https://temporal.mcp.kapa.ai` as `temporal-docs`, remove it with
+`claude mcp remove temporal-docs`.
+Then add the server for all your projects:
 
 ```bash
-claude mcp add --transport http temporal-docs https://temporal.mcp.kapa.ai
+claude mcp add --scope user --transport http temporal-docs https://docs.temporal.io/api/mcp
 ```
+
+To add it to one project only, omit `--scope user`. Claude Code then stores it in the project's `.mcp.json` file.
 
 ### Claude Desktop
 
-1. Open Claude Desktop settings
-2. Navigate to **Settings > Connectors**
-3. Add a new MCP server with the URL: `https://temporal.mcp.kapa.ai`
+1. Open **Settings > Connectors**.
+2. Add a custom connector with the URL `https://docs.temporal.io/api/mcp`.
 
 ### Other MCP-compatible tools
 
-The Temporal Knowledge Base MCP Server URL is:
+Add a remote MCP server with the URL `https://docs.temporal.io/api/mcp` and no authentication.
+For tools configured with JSON, such as Cursor, the entry looks like this:
 
-```
-https://temporal.mcp.kapa.ai
+```json
+{
+  "mcpServers": {
+    "temporal-docs": {
+      "url": "https://docs.temporal.io/api/mcp"
+    }
+  }
+}
 ```
 
-The server requires authentication through MCP OAuth.
-Not all MCP clients support this protocol.
-If your client supports MCP OAuth, it will open a browser window to verify with Google or GitHub on first connection.
-If your client does not support MCP OAuth, you may need to use a stdio proxy that handles the OAuth flow and passes credentials to the remote server.
-Check your client's documentation for details on connecting to OAuth-protected MCP servers.
+## Temporal MCP server
+
+<ReleaseNoteHeader type="prerelease">
+  The server is under active development and isn't ready for production use.
+</ReleaseNoteHeader>
+
+The [Temporal MCP server](https://github.com/temporalio/temporal-mcp) is a read-only MCP server that lets AI agents
+investigate Workflow Executions and operations in the Namespaces you configure. An agent can read a Workflow
+Execution's state and Event History, check a Task Queue's pollers and backlog, and search Workflow Executions with List
+Filters.
+
+You can run it locally over stdio for one developer, or as a centrally hosted HTTPS server for a team. The centrally
+hosted server integrates with your organization's single sign-on (SSO) provider through OpenID Connect (OIDC). For
+installation, configuration, and authentication, see the [README](https://github.com/temporalio/temporal-mcp#readme)
+and the [deployment guide](https://github.com/temporalio/temporal-mcp/blob/main/docs/deployment.md).
 
 ## Markdown pages and llms.txt
 
 Every documentation page is also available as Markdown, so AI tools that fetch a URL can read the docs without an MCP
-connection or sign-in.
+connection.
 
 - Append `.md` to any page's URL to fetch its Markdown version. For example, `https://docs.temporal.io/workflows.md`.
 - Each page has **Copy for LLM**, **View Markdown**, **Open in ChatGPT**, and **Open in Claude** buttons above its

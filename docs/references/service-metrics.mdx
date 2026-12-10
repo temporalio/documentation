@@ -30,7 +30,7 @@ For details on setting up metrics in your Temporal Service configuration, see th
 The [dashboards repository](https://github.com/temporalio/dashboards) contains community-driven Grafana dashboard templates that you can use as a starting point for monitoring the Temporal Service and SDK metrics.
 For any metrics that are missing in the dashboards, use [metric_defs.go](https://github.com/temporalio/temporal/blob/main/common/metrics/metric_defs.go) as a reference.
 
-In addition to the metrics the Temporal Service emits, monitor infrastructure metrics such as CPU, memory, and network for every host that runs a Temporal Service service.
+In addition to the metrics the Temporal Service emits, monitor infrastructure metrics such as CPU, memory, and network for every host that runs a Temporal Service.
 
 Each metric on this page lists its type:
 
@@ -444,8 +444,9 @@ Type: Counter
 
 ### `replication_tasks_lag`
 
-Measures the difference between the source replication Task ID and the destination's acknowledged Task ID. A rising
-value means the passive Temporal Service is falling behind.
+Estimates replication lag on the source Temporal Service from the difference between a shard's latest replication
+Task ID and the acknowledged Task ID. A sustained increase can indicate that a passive Temporal Service is falling
+behind.
 
 Type: Histogram
 
@@ -487,7 +488,8 @@ Type: Gauge
 ### `catchup_not_ready_shard_count`
 
 Shows the number of History shards that do not yet meet a `namespace-handover-v2` Workflow's initial catchup
-conditions. This value must reach zero before the Workflow enters the drain phase.
+conditions. This value must reach zero before the Workflow enters the drain phase. Available in Temporal Server v1.32
+and later.
 
 Type: Gauge
 

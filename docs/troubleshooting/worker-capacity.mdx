@@ -19,6 +19,7 @@ Each one opens with the alert definition, explains what the condition costs you,
 If you got here from a firing alert, the section you landed on is the runbook for it.
 
 For Worker sizing and tuning, see [Worker performance](/develop/worker-performance) and [Worker deployment and performance](/best-practices/worker).
+To see how Slot, Poller, and cache limits produce these symptoms, try the [Worker tuning simulator](/demos/worker-tuning-simulator).
 
 These failure modes are chained together.
 Slots fill up, polling stops, Tasks pile up, completions go to zero.
@@ -121,7 +122,7 @@ Fires when the rate reaches 0 while the Task Queue still has demand, held for 5m
 The SDK only bumps this counter after a response succeeds, so a zero rate means nothing is landing.
 
 **Check for demand before you act on this one.**
-A zero rate looks the same whether your Workers are broken or the Task Queue is simply quiet: outside business hours, or a batch workload between runs, zero is the correct answer.
+A zero rate looks the same whether your Workers are broken or the Task Queue is quiet: outside business hours, or a batch workload between runs, zero is the correct answer.
 The metric is tagged `namespace` and `operation`, not `task_queue`, so you can't narrow it to one Task Queue on its own either.
 
 Look for a non-zero Workflow or Activity start rate, a growing Task backlog, or schedule-to-start latency climbing.
@@ -138,7 +139,7 @@ Activities start timing out against their `scheduleToClose` timeouts and the Tem
 
 1. **Confirm there is demand.** Check the Workflow and Activity start rate, or the Task backlog on the Task Queue. If neither shows demand, the Task Queue is idle and no further action is needed.
 1. **Check whether polling also stopped.** Look at [`temporal_num_pollers`](/references/sdk-metrics#num_pollers) for the relevant `poller_type`. If pollers are at zero too, your Workers are down entirely. Go to [All pollers disconnected](#all-pollers-disconnected).
-1. **Check whether Workers are failing Tasks instead of completing them.** If polling is active but completions are zero, check [`temporal_workflow_task_execution_failed`](/references/sdk-metrics#workflow_task_execution_failed). Workers may be failing every Task. See [Non-determinism error](/troubleshooting/execution-failures#non-determinism-error) and [gRPC message too large](/troubleshooting/execution-failures#grpc-message-too-large).
+1. **Check whether Workers are failing Tasks instead of completing them.** If polling is active but completions are zero, check [`temporal_workflow_task_execution_failed`](/references/sdk-metrics#workflow_task_execution_failed). Workers may be failing every Task. See [Non-determinism error](/troubleshooting/execution-failures#non-determinism-error), [gRPC message too large](/troubleshooting/execution-failures#grpc-message-too-large), and [External Storage failures](/troubleshooting/execution-failures#external-storage-failures).
 1. **Check Task slots.** See [Worker Task slots exhausted](#worker-task-slots-exhausted). If every slot is occupied, no new Tasks are picked up or completed.
 1. **Check for throttling on respond operations.** See [RESOURCE_EXHAUSTED on respond operations](/troubleshooting/request-failures#resource_exhausted-on-respond-operations). Sustained throttling suppresses this counter directly, since the SDK only counts responses that succeeded.
 1. **Check schedule-to-start latency.** See [Workflow Task schedule-to-start latency elevated](#workflow-task-schedule-to-start-latency-elevated). If Tasks are not being dispatched, completions drop to zero even with healthy Workers.

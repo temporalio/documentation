@@ -3,7 +3,7 @@ id: user-group
 title: Temporal CLI cloud user-group command reference
 sidebar_label: user-group
 description: User Group Management Commands
-toc_max_heading_level: 4
+toc_max_heading_level: 6
 tags:
   - user-groups
 ---
@@ -384,15 +384,18 @@ Use the following options to change the behavior of this command. You can also u
 
 ## set-custom-roles
 
-Set the custom roles assigned to a Temporal Cloud user group. Replaces
-the group's current custom role list. Pass no --custom-role flags to
-remove all custom roles.
+Set the account-scoped custom roles assigned to a Temporal Cloud user
+group, or with --project-id, the group's custom roles in that project.
+Replaces the current list in that scope. Pass no --custom-role flags to
+remove all custom roles in that scope.
 
 Example:
 
 ```
 temporal cloud user-group set-custom-roles --group-id my-group-id \
   --custom-role role-id-1 --custom-role role-id-2
+temporal cloud user-group set-custom-roles --group-id my-group-id \
+  --project-id my-project-id --custom-role project-role-id
 ```
 
 Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
@@ -406,6 +409,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--group-id` | Yes | **string** The ID of the user group. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
+| `--project-id` | No | **string** Set the custom roles in this project. If omitted, only the account-scoped custom roles are set. |
 | `--resource-version`, `-v` | No | **string** Resource version for optimistic concurrency control. If not provided, the current version is fetched automatically. |
 | `--server` | No | **string** Override the Temporal Cloud API server address. Used for connecting to non-production environments. |
 

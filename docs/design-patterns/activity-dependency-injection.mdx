@@ -1,7 +1,7 @@
 ---
 id: activity-dependency-injection
 title: "Activity Dependency Injection"
-description: "Injects external dependencies into Activities at Worker startup, keeping Workflow code deterministic and Activities testable."
+description: "Injects external dependencies into Activities at Worker startup, keeping Workflow Definitions deterministic and Activities testable."
 tags:
   - Design Patterns
   - Workers
@@ -13,7 +13,7 @@ import TabItem from '@theme/TabItem';
 ## Overview
 
 The Activity Dependency Injection pattern separates the creation of external dependencies (database connections, API clients, configuration) from Activity business logic by injecting them at Worker startup.
-This approach keeps Workflow code deterministic, makes Activities testable in isolation, and ensures expensive resources are initialized once per Worker process rather than once per Activity execution.
+This approach keeps Workflow Definitions deterministic, makes Activities testable in isolation, and ensures expensive resources are initialized once per Worker process rather than once per Activity execution.
 
 ## Problem
 
@@ -27,7 +27,7 @@ Without a structured approach, you face several challenges:
 
 ## Solution
 
-You define Activities as methods on a struct or class that holds dependencies as fields. At Worker startup, you instantiate the struct or class with real implementations and register it with the Worker. The Workflow references Activity methods without knowing about the underlying dependencies.
+You define Activities as methods on a struct or class that holds dependencies as fields. At Worker startup, you instantiate the struct or class with its dependencies and register it with the Worker. The Workflow references Activity methods without knowing about the underlying dependencies.
 
 ```mermaid
 flowchart LR
@@ -62,9 +62,10 @@ Define Activities as methods on a struct or class that accepts dependencies thro
 <Tabs groupId="language" queryString>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-activity-dependency-injection-activities-->
+[go-sandbox/design-patterns/activity-dependency-injection/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/activity-dependency-injection/activities.go)
 ```go
-// activities.go
-package payment
+package activitydependencyinjection
 
 import (
 	"context"
@@ -93,14 +94,19 @@ func (a *Activities) SendReceipt(ctx context.Context, email string, receiptID st
 	return a.EmailClient.Send(email, "Payment Receipt", receiptID)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-activity-dependency-injection-activities-->
+[python-sandbox/design-patterns/activity-dependency-injection/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/activity-dependency-injection/activities.py)
+```py
 from dataclasses import dataclass
+
 from temporalio import activity
+
+from clients import DBClient, EmailClient
 
 
 @dataclass
@@ -120,19 +126,32 @@ class PaymentActivities:
     async def send_receipt(self, email: str, receipt_id: str) -> None:
         await self.email_client.send(email, "Payment Receipt", receipt_id)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-activity-dependency-injection-activities-interface-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentActivities.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentActivities.java)
 ```java
-// PaymentActivities.java
+package io.temporal.docs.designpatterns.activitydependencyinjection;
+
+import io.temporal.activity.ActivityInterface;
+
 @ActivityInterface
 public interface PaymentActivities {
     String chargeCustomer(String orderId, int amount);
+
     void sendReceipt(String email, String receiptId);
 }
+```
+<!--SNIPEND-->
 
-// PaymentActivitiesImpl.java
+<!--SNIPSTART java-pattern-activity-dependency-injection-activities-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentActivitiesImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentActivitiesImpl.java)
+```java
+package io.temporal.docs.designpatterns.activitydependencyinjection;
+
 public class PaymentActivitiesImpl implements PaymentActivities {
     private final DBClient dbClient;
     private final EmailClient emailClient;
@@ -153,12 +172,14 @@ public class PaymentActivitiesImpl implements PaymentActivities {
     }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-activity-dependency-injection-activities-->
+[typescript-sandbox/src/design-patterns/activity-dependency-injection/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/activity-dependency-injection/activities.ts)
+```ts
 export interface DB {
   processPayment(orderId: string, amount: number): Promise<string>;
 }
@@ -178,6 +199,7 @@ export const createActivities = (db: DB, emailClient: EmailClient) => ({
   },
 });
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -196,9 +218,10 @@ The Workflow references Activity methods without any knowledge of the injected d
 <Tabs groupId="language" queryString>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-activity-dependency-injection-workflow-->
+[go-sandbox/design-patterns/activity-dependency-injection/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/activity-dependency-injection/workflow.go)
 ```go
-// workflow.go
-package payment
+package activitydependencyinjection
 
 import (
 	"time"
@@ -224,13 +247,16 @@ func PaymentWorkflow(ctx workflow.Context, orderID string, amount int, email str
 	return workflow.ExecuteActivity(ctx, a.SendReceipt, email, receiptID).Get(ctx, nil)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-activity-dependency-injection-workflow-->
+[python-sandbox/design-patterns/activity-dependency-injection/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/activity-dependency-injection/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
@@ -253,12 +279,20 @@ class PaymentWorkflow:
             start_to_close_timeout=timedelta(seconds=30),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-activity-dependency-injection-workflow-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentWorkflowImpl.java)
 ```java
-// PaymentWorkflowImpl.java
+package io.temporal.docs.designpatterns.activitydependencyinjection;
+
+import io.temporal.activity.ActivityOptions;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
+
 public class PaymentWorkflowImpl implements PaymentWorkflow {
     private final PaymentActivities activities = Workflow.newActivityStub(
         PaymentActivities.class,
@@ -274,31 +308,28 @@ public class PaymentWorkflowImpl implements PaymentWorkflow {
     }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-activity-dependency-injection-workflow-->
+[typescript-sandbox/src/design-patterns/activity-dependency-injection/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/activity-dependency-injection/workflows.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type { createActivities } from './activities';
 
 // Use ReturnType to extract the Activity types from the factory function
-const { chargeCustomer, sendReceipt } = proxyActivities<
-  ReturnType<typeof createActivities>
->({
+const { chargeCustomer, sendReceipt } = proxyActivities<ReturnType<typeof createActivities>>({
   startToCloseTimeout: '30s',
 });
 
-export async function paymentWorkflow(
-  orderId: string,
-  amount: number,
-  email: string
-): Promise<void> {
+export async function paymentWorkflow(orderId: string, amount: number, email: string): Promise<void> {
   const receiptId = await chargeCustomer(orderId, amount);
   await sendReceipt(email, receiptId);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -312,13 +343,16 @@ Key points for each SDK:
 
 ### Register Activities with the Worker
 
-At Worker startup, you instantiate the Activity struct or class with real dependency implementations and register it.
+At Worker startup, you instantiate the Activity struct or class with its dependencies and register it.
+The examples inject in-memory clients so they run without a database or mail server. In production, you pass real clients, such as a database connection pool, in the same place.
+Each example creates the Worker in a separate function, so tests can pass their own dependencies to the same Worker setup.
 
 <Tabs groupId="language" queryString>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-activity-dependency-injection-worker-->
+[go-sandbox/design-patterns/activity-dependency-injection/worker/main.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/activity-dependency-injection/worker/main.go)
 ```go
-// worker/main.go
 package main
 
 import (
@@ -327,7 +361,7 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
-	"example/payment"
+	payment "my-org/quickstart/design-patterns/activity-dependency-injection"
 )
 
 func main() {
@@ -337,14 +371,10 @@ func main() {
 	}
 	defer c.Close()
 
-	w := worker.New(c, "payment", worker.Options{})
-
-	w.RegisterWorkflow(payment.PaymentWorkflow)
-
-	// Inject real dependencies at Worker startup
-	w.RegisterActivity(&payment.Activities{
-		DBClient:    payment.NewPostgresClient("postgres://localhost:5432/payments"),
-		EmailClient: payment.NewSMTPClient("smtp://mail.example.com"),
+	// Inject dependencies at Worker startup
+	w := newWorker(c, &payment.Activities{
+		DBClient:    payment.NewInMemoryDBClient(),
+		EmailClient: payment.NewInMemoryEmailClient(),
 	})
 
 	err = w.Run(worker.InterruptCh())
@@ -352,31 +382,47 @@ func main() {
 		log.Fatalln("Unable to start worker", err)
 	}
 }
+
+func newWorker(c client.Client, activities *payment.Activities) worker.Worker {
+	w := worker.New(c, "payment", worker.Options{})
+	w.RegisterWorkflow(payment.PaymentWorkflow)
+	w.RegisterActivity(activities)
+	return w
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# worker.py
+<!--SNIPSTART python-pattern-activity-dependency-injection-worker-->
+[python-sandbox/design-patterns/activity-dependency-injection/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/activity-dependency-injection/worker.py)
+```py
 import asyncio
+
 from temporalio.client import Client
 from temporalio.worker import Worker
 
 from activities import PaymentActivities
+from clients import InMemoryDBClient, InMemoryEmailClient
 from workflows import PaymentWorkflow
 
 
 async def main():
     client = await Client.connect("localhost:7233")
 
-    # Inject real dependencies at Worker startup
+    # Inject dependencies at Worker startup
     payment_activities = PaymentActivities(
-        db_client=PostgresClient("postgres://localhost:5432/payments"),
-        email_client=SMTPClient("smtp://mail.example.com"),
+        db_client=InMemoryDBClient(),
+        email_client=InMemoryEmailClient(),
     )
 
-    worker = Worker(
+    worker = create_worker(client, payment_activities)
+    await worker.run()
+
+
+def create_worker(client: Client, payment_activities: PaymentActivities) -> Worker:
+    return Worker(
         client,
         task_queue="payment",
         workflows=[PaymentWorkflow],
@@ -385,68 +431,95 @@ async def main():
             payment_activities.send_receipt,
         ],
     )
-    await worker.run()
 
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-activity-dependency-injection-worker-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentWorker.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/PaymentWorker.java)
 ```java
-// PaymentWorker.java
+package io.temporal.docs.designpatterns.activitydependencyinjection;
+
+import io.temporal.client.WorkflowClient;
+import io.temporal.serviceclient.WorkflowServiceStubs;
+import io.temporal.worker.Worker;
+import io.temporal.worker.WorkerFactory;
+
 public class PaymentWorker {
+    public static final String TASK_QUEUE = "payment";
+
     public static void main(String[] args) {
         WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
         WorkflowClient client = WorkflowClient.newInstance(service);
         WorkerFactory factory = WorkerFactory.newInstance(client);
 
-        Worker worker = factory.newWorker("payment");
-        worker.registerWorkflowImplementationTypes(PaymentWorkflowImpl.class);
-
-        // Inject real dependencies at Worker startup
-        worker.registerActivitiesImplementations(
-            new PaymentActivitiesImpl(
-                new PostgresClient("postgres://localhost:5432/payments"),
-                new SMTPClient("smtp://mail.example.com")
-            )
-        );
+        // Inject dependencies at Worker startup
+        createWorker(factory, new PaymentActivitiesImpl(
+            new InMemoryDBClient(),
+            new InMemoryEmailClient()
+        ));
 
         factory.start();
     }
+
+    public static Worker createWorker(WorkerFactory factory, PaymentActivities activities) {
+        Worker worker = factory.newWorker(TASK_QUEUE);
+        worker.registerWorkflowImplementationTypes(PaymentWorkflowImpl.class);
+        worker.registerActivitiesImplementations(activities);
+        return worker;
+    }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// worker.ts
-import { Worker } from '@temporalio/worker';
+<!--SNIPSTART typescript-pattern-activity-dependency-injection-worker-->
+[typescript-sandbox/src/design-patterns/activity-dependency-injection/worker.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/activity-dependency-injection/worker.ts)
+```ts
+import { NativeConnection, Worker } from '@temporalio/worker';
 import { createActivities } from './activities';
+import { InMemoryDB, InMemoryEmailClient } from './clients';
+
+export async function createWorker(
+  connection: NativeConnection,
+  activities: ReturnType<typeof createActivities>,
+): Promise<Worker> {
+  return Worker.create({
+    connection,
+    taskQueue: 'payment',
+    workflowsPath: require.resolve('./workflows'),
+    activities,
+  });
+}
 
 async function run() {
   // Initialize dependencies at Worker startup
-  const db = new PostgresClient('postgres://localhost:5432/payments');
-  const emailClient = new SMTPClient('smtp://mail.example.com');
+  const db = new InMemoryDB();
+  const emailClient = new InMemoryEmailClient();
 
-  const worker = await Worker.create({
-    taskQueue: 'payment',
-    workflowsPath: require.resolve('./workflows'),
-    // Inject dependencies through the factory function
-    activities: createActivities(db, emailClient),
-  });
+  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
+  // Inject dependencies through the factory function
+  const worker = await createWorker(connection, createActivities(db, emailClient));
 
   await worker.run();
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -459,25 +532,30 @@ A circuit breaker is a natural fit for Worker-level injection because it is a *s
 
 By injecting a single breaker instance alongside the client it guards, all executions of the Activity feed the same failure window. When the downstream service degrades, the breaker opens and Activities fail fast instead of piling up latency against an unhealthy dependency, which in turn lets Temporal's retry policy back off rather than hammering the service.
 
-The following examples wrap an outbound payment API call in a circuit breaker, using an established library for each language:
+The following examples wrap an outbound payment API call in a circuit breaker, using an established library for each language.
+The Activities also include `sendReceipt`, because `PaymentWorkflow` calls it:
 
 <Tabs groupId="language" queryString>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-activity-dependency-injection-breaker-activities-->
+[go-sandbox/design-patterns/activity-dependency-injection/circuitbreaker/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/activity-dependency-injection/circuitbreaker/activities.go)
 ```go
-// activities.go — github.com/sony/gobreaker/v2
-package payment
+package circuitbreaker
 
 import (
 	"context"
 
 	"github.com/sony/gobreaker/v2"
 	"go.temporal.io/sdk/activity"
+
+	payment "my-org/quickstart/design-patterns/activity-dependency-injection"
 )
 
 type Activities struct {
-	PaymentAPI PaymentAPI
-	Breaker    *gobreaker.CircuitBreaker[string]
+	PaymentAPI  payment.PaymentAPI
+	EmailClient payment.EmailClient
+	Breaker     *gobreaker.CircuitBreaker[string]
 }
 
 func (a *Activities) ChargeCustomer(ctx context.Context, orderID string, amount int) (string, error) {
@@ -490,21 +568,31 @@ func (a *Activities) ChargeCustomer(ctx context.Context, orderID string, amount 
 		return a.PaymentAPI.Charge(orderID, amount)
 	})
 }
+
+func (a *Activities) SendReceipt(ctx context.Context, email string, receiptID string) error {
+	return a.EmailClient.Send(email, "Payment Receipt", receiptID)
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py — pybreaker
-import pybreaker
+<!--SNIPSTART python-pattern-activity-dependency-injection-breaker-activities-->
+[python-sandbox/design-patterns/activity-dependency-injection/breaker_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/activity-dependency-injection/breaker_activities.py)
+```py
 from dataclasses import dataclass
+
+import pybreaker
 from temporalio import activity
+
+from clients import EmailClient, PaymentAPI
 
 
 @dataclass
 class PaymentActivities:
     payment_api: PaymentAPI
+    email_client: EmailClient
     breaker: pybreaker.CircuitBreaker
 
     @activity.defn
@@ -513,24 +601,36 @@ class PaymentActivities:
             "Charging customer", extra={"order_id": order_id, "amount": amount}
         )
         # Raises pybreaker.CircuitBreakerError when the breaker is open.
-        return await self.breaker.call_async(
-            self.payment_api.charge, order_id, amount
-        )
+        with self.breaker.calling():
+            return await self.payment_api.charge(order_id, amount)
+
+    @activity.defn
+    async def send_receipt(self, email: str, receipt_id: str) -> None:
+        await self.email_client.send(email, "Payment Receipt", receipt_id)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-activity-dependency-injection-breaker-activities-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/circuitbreaker/PaymentActivitiesImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/circuitbreaker/PaymentActivitiesImpl.java)
 ```java
-// PaymentActivitiesImpl.java — resilience4j
+package io.temporal.docs.designpatterns.activitydependencyinjection.circuitbreaker;
+
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.temporal.docs.designpatterns.activitydependencyinjection.EmailClient;
+import io.temporal.docs.designpatterns.activitydependencyinjection.PaymentAPI;
+import io.temporal.docs.designpatterns.activitydependencyinjection.PaymentActivities;
 
 public class PaymentActivitiesImpl implements PaymentActivities {
     private final PaymentAPI paymentApi;
+    private final EmailClient emailClient;
     private final CircuitBreaker breaker;
 
-    public PaymentActivitiesImpl(PaymentAPI paymentApi, CircuitBreaker breaker) {
+    public PaymentActivitiesImpl(PaymentAPI paymentApi, EmailClient emailClient, CircuitBreaker breaker) {
         this.paymentApi = paymentApi;
+        this.emailClient = emailClient;
         this.breaker = breaker;
     }
 
@@ -539,23 +639,36 @@ public class PaymentActivitiesImpl implements PaymentActivities {
         // Throws CallNotPermittedException when the breaker is open.
         return breaker.executeSupplier(() -> paymentApi.charge(orderId, amount));
     }
+
+    @Override
+    public void sendReceipt(String email, String receiptId) {
+        emailClient.send(email, "Payment Receipt", receiptId);
+    }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts — opossum
+<!--SNIPSTART typescript-pattern-activity-dependency-injection-breaker-activities-->
+[typescript-sandbox/src/design-patterns/activity-dependency-injection/circuit-breaker/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/activity-dependency-injection/circuit-breaker/activities.ts)
+```ts
 import CircuitBreaker from 'opossum';
+import type { EmailClient } from '../activities';
 
-export const createActivities = (breaker: CircuitBreaker) => ({
+export const createActivities = (breaker: CircuitBreaker<[string, number], string>, emailClient: EmailClient) => ({
   async chargeCustomer(orderId: string, amount: number): Promise<string> {
     // Rejects with an EOPENBREAKER error when the breaker is open.
-    return breaker.fire(orderId, amount) as Promise<string>;
+    return breaker.fire(orderId, amount);
+  },
+
+  async sendReceipt(email: string, receiptId: string): Promise<void> {
+    await emailClient.send(email, 'Payment Receipt', receiptId);
   },
 });
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -565,8 +678,9 @@ You construct the breaker at Worker startup and inject it the same way as any ot
 <Tabs groupId="language" queryString>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-activity-dependency-injection-breaker-worker-->
+[go-sandbox/design-patterns/activity-dependency-injection/circuitbreaker/worker/main.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/activity-dependency-injection/circuitbreaker/worker/main.go)
 ```go
-// worker/main.go
 package main
 
 import (
@@ -577,7 +691,8 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
-	"example/payment"
+	payment "my-org/quickstart/design-patterns/activity-dependency-injection"
+	"my-org/quickstart/design-patterns/activity-dependency-injection/circuitbreaker"
 )
 
 func main() {
@@ -593,16 +708,10 @@ func main() {
 
 	// Construct the breaker once at Worker startup so its failure
 	// counters are shared across all Activity executions.
-	breaker := gobreaker.NewCircuitBreaker[string](gobreaker.Settings{
-		Name:        "payment-api",
-		MaxRequests: 3,                // probes allowed while half-open
-		Interval:    60 * time.Second, // window for counting failures
-		Timeout:     30 * time.Second, // cool-down before half-open
-	})
-
-	w.RegisterActivity(&payment.Activities{
-		PaymentAPI: payment.NewPaymentAPI("https://api.example.com"),
-		Breaker:    breaker,
+	w.RegisterActivity(&circuitbreaker.Activities{
+		PaymentAPI:  payment.NewFakePaymentAPI(),
+		EmailClient: payment.NewInMemoryEmailClient(),
+		Breaker:     newBreaker(),
 	})
 
 	err = w.Run(worker.InterruptCh())
@@ -610,20 +719,32 @@ func main() {
 		log.Fatalln("Unable to start worker", err)
 	}
 }
+
+func newBreaker() *gobreaker.CircuitBreaker[string] {
+	return gobreaker.NewCircuitBreaker[string](gobreaker.Settings{
+		Name:        "payment-api",
+		MaxRequests: 3,                // probes allowed while half-open
+		Interval:    60 * time.Second, // window for counting failures
+		Timeout:     30 * time.Second, // cool-down before half-open
+	})
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# worker.py
+<!--SNIPSTART python-pattern-activity-dependency-injection-breaker-worker-->
+[python-sandbox/design-patterns/activity-dependency-injection/breaker_worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/activity-dependency-injection/breaker_worker.py)
+```py
 import asyncio
 
 import pybreaker
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from activities import PaymentActivities, PaymentAPI
+from breaker_activities import PaymentActivities
+from clients import FakePaymentAPI, InMemoryEmailClient
 from workflows import PaymentWorkflow
 
 
@@ -632,10 +753,10 @@ async def main():
 
     # Construct the breaker once at Worker startup so its failure
     # counters are shared across all Activity executions.
-    breaker = pybreaker.CircuitBreaker(fail_max=5, reset_timeout=30)
     payment_activities = PaymentActivities(
-        payment_api=PaymentAPI("https://api.example.com"),
-        breaker=breaker,
+        payment_api=FakePaymentAPI(),
+        email_client=InMemoryEmailClient(),
+        breaker=new_breaker(),
     )
 
     worker = Worker(
@@ -650,18 +771,29 @@ async def main():
     await worker.run()
 
 
+def new_breaker() -> pybreaker.CircuitBreaker:
+    return pybreaker.CircuitBreaker(fail_max=5, reset_timeout=30)
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-activity-dependency-injection-breaker-worker-->
+[java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/circuitbreaker/PaymentWorker.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/activity-dependency-injection/src/main/java/io/temporal/docs/designpatterns/activitydependencyinjection/circuitbreaker/PaymentWorker.java)
 ```java
-// PaymentWorker.java
+package io.temporal.docs.designpatterns.activitydependencyinjection.circuitbreaker;
+
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.temporal.client.WorkflowClient;
+import io.temporal.docs.designpatterns.activitydependencyinjection.FakePaymentAPI;
+import io.temporal.docs.designpatterns.activitydependencyinjection.InMemoryEmailClient;
+import io.temporal.docs.designpatterns.activitydependencyinjection.PaymentWorkflowImpl;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactory;
@@ -678,55 +810,65 @@ public class PaymentWorker {
 
         // Construct the breaker once at Worker startup so its failure
         // counters are shared across all Activity executions.
+        worker.registerActivitiesImplementations(
+            new PaymentActivitiesImpl(new FakePaymentAPI(), new InMemoryEmailClient(), newBreaker())
+        );
+
+        factory.start();
+    }
+
+    public static CircuitBreaker newBreaker() {
         CircuitBreakerConfig config = CircuitBreakerConfig.custom()
             .failureRateThreshold(50)                        // percent
             .waitDurationInOpenState(Duration.ofSeconds(30)) // cool-down
             .slidingWindowSize(20)
             .build();
-        CircuitBreaker breaker = CircuitBreaker.of("payment-api", config);
-
-        worker.registerActivitiesImplementations(
-            new PaymentActivitiesImpl(new PaymentAPI("https://api.example.com"), breaker)
-        );
-
-        factory.start();
+        return CircuitBreaker.of("payment-api", config);
     }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// worker.ts
+<!--SNIPSTART typescript-pattern-activity-dependency-injection-breaker-worker-->
+[typescript-sandbox/src/design-patterns/activity-dependency-injection/circuit-breaker/worker.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/activity-dependency-injection/circuit-breaker/worker.ts)
+```ts
 import { Worker } from '@temporalio/worker';
 import CircuitBreaker from 'opossum';
+import { FakePaymentAPI, InMemoryEmailClient, PaymentAPI } from '../clients';
 import { createActivities } from './activities';
-import { PaymentAPI } from './payment-api';
+
+export function newBreaker(paymentApi: PaymentAPI): CircuitBreaker<[string, number], string> {
+  return new CircuitBreaker((orderId: string, amount: number) => paymentApi.charge(orderId, amount), {
+    errorThresholdPercentage: 50,
+    resetTimeout: 30000, // cool-down in ms
+  });
+}
 
 async function run() {
   // Construct the breaker once at Worker startup so its failure
   // counters are shared across all Activity executions.
-  const paymentApi = new PaymentAPI('https://api.example.com');
-  const breaker = new CircuitBreaker(
-    (orderId: string, amount: number) => paymentApi.charge(orderId, amount),
-    { errorThresholdPercentage: 50, resetTimeout: 30000 }, // cool-down in ms
-  );
+  const breaker = newBreaker(new FakePaymentAPI());
 
   const worker = await Worker.create({
     taskQueue: 'payment',
-    workflowsPath: require.resolve('./workflows'),
-    activities: createActivities(breaker),
+    workflowsPath: require.resolve('../workflows'),
+    activities: createActivities(breaker, new InMemoryEmailClient()),
   });
 
   await worker.run();
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -734,9 +876,11 @@ run().catch((err) => {
 Circuit breaker libraries by language:
 
 - **Go**: [`sony/gobreaker`](https://github.com/sony/gobreaker) — the generic (`v2`) API returns the wrapped result type directly.
-- **Python**: [`pybreaker`](https://github.com/danielfm/pybreaker) — `call_async` wraps coroutine-based clients.
+- **Python**: [`pybreaker`](https://github.com/danielfm/pybreaker) — the `calling()` context manager wraps an `await`. Its `call_async` method requires Tornado.
 - **Java**: [`resilience4j`](https://resilience4j.readme.io/docs/circuitbreaker) — the successor to Netflix Hystrix, built around functional decorators.
 - **TypeScript**: [`opossum`](https://nodeshift.dev/opossum/) — wraps a single async action bound at construction time.
+
+Each library uses a different rule for when to open the circuit. With the settings shown, against an API that fails every call, gobreaker opens after 6 consecutive failures, pybreaker after 5, resilience4j after its 20-call window fills, and opossum after the first failure, because its default `volumeThreshold` is 0.
 
 Because the breaker counts failures, size the Activity retry policy accordingly. A breaker that opens after a burst of failures pairs well with a retry policy that backs off, so an open breaker returns fast errors that Temporal retries later rather than each attempt waiting on a timeout.
 
@@ -764,7 +908,7 @@ The trade-off is that all Activity executions on a given Worker share the same d
 
 - **Keep dependencies thread-safe.** Multiple Activity executions run concurrently on the same Worker. Use connection pools rather than single connections, and avoid mutable shared state.
 - **Define dependencies as interfaces.** In Go, Python, and Java, using interfaces (or protocols in Python) for dependencies makes it possible to swap implementations for testing or different environments.
-- **Do not inject dependencies into Workflows.** Workflow code must remain deterministic. If a Workflow needs configuration, retrieve it through a Local Activity so the value gets recorded in the Event History.
+- **Do not inject dependencies into Workflows.** A Workflow Definition must remain deterministic. If a Workflow needs configuration, retrieve it through a Local Activity so the value gets recorded in the Event History.
 - **Initialize dependencies before Worker startup.** Create and validate all connections before calling `worker.Run()` or its equivalent. This ensures that the Worker does not start accepting tasks until all dependencies are ready.
 - **Group related Activities on a single struct or class.** Activities that share the same dependencies belong together. If two groups of Activities have different dependencies, use separate structs or classes for each group.
 

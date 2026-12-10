@@ -52,9 +52,9 @@ dcRedirectionPolicy:
 This static configuration requires a Temporal Server restart. It forwards Client requests, Worker polls, Activity
 heartbeats, and task-completion requests from a passive Temporal Service to the active Temporal Service.
 
-`selected-apis-forwarding` forwards only selected Client APIs. It does not forward Worker polls, task-completion
-requests, Activity heartbeats, `UpdateWorkflowExecution`, or `ExecuteMultiOperation`. If you use that policy, repoint
-Clients and Workers to the destination frontend as part of the failover procedure.
+`selected-apis-forwarding` forwards only selected Client APIs. Worker polls, task-completion requests, and Activity
+heartbeats require `all-apis-forwarding`. If you use `selected-apis-forwarding`, repoint your Workers and any Clients
+that use APIs outside the forwarding policy to the destination frontend as part of the failover.
 
 Keep `system.enableNamespaceNotActiveAutoForwarding` at its default value of `true` on every Temporal Service.
 Setting it to `false` disables forwarding regardless of `dcRedirectionPolicy`.
@@ -62,8 +62,9 @@ Setting it to `false` disables forwarding regardless of `dcRedirectionPolicy`.
 ### Populate a new passive Temporal Service
 
 The replication stream transfers tasks created after two Temporal Services are connected. If you add a passive
-Temporal Service to an existing Global Namespace, run `force-replication-v2` to copy existing Workflow Execution state
-before the first failover:
+Temporal Service to an existing Global Namespace, backfill existing Workflow Execution state before the first failover.
+Use `force-replication-v2` on Temporal Server v1.30 and later. On earlier versions that provide the migration Workflow,
+use `force-replication`. Set `--address` to the active frontend and pass the Global Namespace name in the input:
 
 ```bash
 temporal workflow start \
@@ -93,8 +94,8 @@ making progress. Monitor the following [Temporal Service metrics](/references/se
 | --- | --- |
 | `replication_stream_stuck` | No new events. A non-zero rate means a stream stopped making progress. |
 | `replication_dlq_enqueue_failed` | No new events. A failure can mean a replication task was not stored for later recovery. |
-| `replication_tasks_lag` | Low and stable or decreasing on the destination. Do not proceed while lag is rising. |
-| `replication_latency` | The p99 latency is comfortably below the handover timeout. Tasks near the 30-second maximum drain window cannot complete in time. |
+| `replication_tasks_lag` | Low and stable or decreasing for the destination. Check this on the source Temporal Service. Do not proceed while lag is rising. |
+| `replication_latency` | The p99 latency is comfortably below the handover timeout. High latency increases the chance that the drain times out. |
 | `replication_tasks_recv_backlog` | Low and not approaching the receiver's flow-control limit. |
 | `task_errors_discarded` | No new events on the passive Temporal Service. A discarded standby task can leave a Workflow Execution without a pending task after failover. |
 
@@ -119,7 +120,8 @@ missed during the handover.
 
 ## How to fail over a Global Namespace
 
-For a planned failover, run the built-in `namespace-handover-v2` Workflow against the currently active Temporal Service.
+For a planned failover, run the built-in `namespace-handover-v2` Workflow against the active Temporal Service on
+Temporal Server v1.29 and later. On earlier versions that provide the handover Workflow, use `namespace-handover`.
 The handover Workflow:
 
 1. Waits for the destination Temporal Service to approach the configured replication-lag thresholds.
@@ -131,16 +133,18 @@ This process creates a brief availability gap while traffic is paused, but it pr
 back at the cutover. If the destination cannot catch up during the handover timeout, the Workflow restores the `normal`
 replication state without changing the active Temporal Service.
 
-First check whether a handover is already running. Never run two handovers for the same Namespace at the same time:
+Check for running handovers before starting one. The query lists handovers for all Namespaces on the active Temporal
+Service. Inspect the Workflow input for each result to see which Namespace it targets:
 
 ```bash
 temporal workflow list \
   --address ActiveClusterFrontendAddress \
   --namespace temporal-system \
-  --query 'WorkflowType="namespace-handover-v2" AND ExecutionStatus="Running"'
+  --query "WorkflowType IN ('namespace-handover', 'namespace-handover-v2') AND ExecutionStatus = 'Running'"
 ```
 
-If no handover is running for the Namespace, start the Workflow in the `temporal-system` Namespace:
+If no handover is running for the Global Namespace, start the Workflow in `temporal-system`. Use the same Workflow ID
+for each handover of this Namespace so that a second request with that ID fails while a handover is running:
 
 ```bash
 temporal workflow start \
@@ -148,6 +152,7 @@ temporal workflow start \
   --namespace temporal-system \
   --task-queue default-worker-tq \
   --workflow-id handover-YourNamespaceName \
+  --id-conflict-policy Fail \
   --type namespace-handover-v2 \
   --input '{"Namespace":"YourNamespaceName","RemoteCluster":"NewActiveCluster","AllowedLaggingSeconds":10,"AllowedLaggingTasks":500,"HandoverTimeoutSeconds":30}'
 ```
@@ -161,13 +166,15 @@ The input fields have the following behavior:
 | `AllowedLaggingTasks` | The maximum task-count lag before the Workflow can enter the drain phase. After the destination reaches the replication snapshot taken when the handover starts, a shard passes when either its time lag or task-count lag is within the corresponding limit. A value of `0` is the strictest task-count threshold; it does not disable the check. |
 | `HandoverTimeoutSeconds` | The time allowed for every shard to drain after writes pause. Set it explicitly. The maximum is 30 seconds. |
 
-While the Workflow is catching up, `catchup_not_ready_shard_count` should fall to zero. During the drain phase,
-`handover_ready_shard_count` should reach the Temporal Service's `numHistoryShards` value before the handover timeout.
-The Workflow rolls back if every shard does not become ready in time.
+Use `temporal workflow result` against the source frontend in `temporal-system` to wait for the handover result. Pass
+the Workflow ID and Run ID returned by `temporal workflow start`. Leave the Workflow Run Timeout unset.
 
-The Workflow automatically restores the Namespace to the `normal` replication state if the destination cannot drain
-within the timeout. Do not terminate a handover Workflow. Termination prevents Workflow cleanup logic from running and
-can leave the Namespace in the `handover` replication state with write requests blocked.
+During catchup, check that `catchup_ready_shard_count` reaches the source Temporal Service's `numHistoryShards` value.
+On v1.32 and later, `catchup_not_ready_shard_count` should fall to zero. During the drain, check that
+`handover_ready_shard_count` reaches `numHistoryShards` before the handover timeout.
+
+Do not terminate a handover Workflow. Termination prevents cleanup and can leave the Namespace in the `handover`
+replication state with write requests blocked.
 
 ### Verify a planned failover
 
@@ -180,30 +187,21 @@ temporal operator namespace describe \
 ```
 
 The source and destination Temporal Services must report the same new active Temporal Service and a replication state
-of `Normal`. The Workflow completing does not replace this check because Namespace metadata replication is
-asynchronous.
+of `Normal`. Allow time for Namespace metadata to replicate before evaluating the two responses.
 
 Continue monitoring after the change:
 
-- Confirm `replication_tasks_applied` begins increasing on the former active Temporal Service. This verifies that the
+- When the Namespace is processing traffic, confirm `replication_tasks_applied` increases on the former active Temporal Service. This verifies that the
   reverse replication stream is active.
-- Confirm `replication_tasks_lag` settles on the former active Temporal Service.
+- On the new active Temporal Service, confirm `replication_tasks_lag` settles for the former active Temporal Service.
 - Confirm Workflow Task Schedule-to-Start latency returns to its normal range on the new active Temporal Service.
 - Confirm Clients and Workers no longer produce `NamespaceNotActive` or forwarding errors.
 - If Clients or Workers still connect to the former active Temporal Service, confirm `client_redirection_requests`
-  increases and `client_redirection_errors` remains at zero.
+  increases and the rate of `client_redirection_errors` returns to its normal range.
 - If the Namespace uses Schedules, run `temporal schedule describe` against the new active Temporal Service and confirm
   that `FutureActionTimes` contains future times and `RecentActions` advances.
 
-If the source and destination Temporal Services disagree about the active Temporal Service, send an explicit Namespace
-update to the new active frontend, and then repeat the checks against both frontends:
-
-```bash
-temporal operator namespace update \
-  --address NewActiveClusterFrontendAddress \
-  --namespace YourNamespaceName \
-  --active-cluster NewActiveCluster
-```
+If the responses continue to disagree, check Namespace metadata replication before sending another update.
 
 ### Force a failover when the active Temporal Service is unavailable
 
@@ -653,8 +651,8 @@ cleanup is not replicated; each Temporal Service deletes closed Workflow Executi
 Namespace retention setting. An administrative force delete with `tdbg workflow delete` is also local to the Temporal
 Service against which you run it.
 
-When explicit delete replication is unavailable or disabled, a Workflow Execution deleted early on the active Temporal
-Service remains on each passive Temporal Service until its own retention cleanup runs. This can make a passive SQL
+When explicit delete replication is unavailable or disabled, a closed Workflow Execution deleted early on the active
+Temporal Service can remain on a passive Temporal Service until its own retention cleanup runs. This can make a passive SQL
 database temporarily larger than the active database.
 
 ### Monitor passive database cleanup
@@ -665,11 +663,9 @@ especially when the difference is concentrated in `executions`, `current_executi
 `history_node`.
 
 Monitor the History scavenger with `scavenger_skips`, `scavenger_success`, and `scavenger_errors`. The scavenger skips a
-History branch until it is older than `worker.historyScannerDataMinAge`, which defaults to 60 days. If leftover History
-is accumulating after failed or manual deletes, lower this dynamic configuration to a duration appropriate for your
-retention and recovery requirements. For example, use `1h` while draining a known backlog or a value of up to one week
-to remove routine leftovers sooner. The scavenger runs every 12 hours, so the new value takes effect during its next
-scheduled pass.
+History branch until it is older than `worker.historyScannerDataMinAge`, which defaults to 60 days. If orphaned History
+is accumulating after failed deletes, review this setting against your retention and recovery requirements. The
+scavenger runs every 12 hours when enabled.
 
 Do not delete rows directly from the persistence database. Removing an execution row without its History pointer can
 strand History branches. Use Temporal APIs to delete whole Workflow Executions and let the History scavenger remove
@@ -726,73 +722,41 @@ Temporal Service from the Namespace replication configuration does not clean up 
 
 ## How to set up Multi-Cluster Replication {/* #set-up-multi-cluster-replication */}
 
-The [Multi-Cluster Replication](/self-hosted-guide/multi-cluster-replication) feature asynchronously replicates Workflow Execution Event Histories from active Clusters to other passive Clusters, and can be enabled by setting the appropriate values in the `clusterMetadata` section of your configuration file.
+[Multi-Cluster Replication](/self-hosted-guide/multi-cluster-replication) asynchronously replicates Workflow Execution
+Event Histories from active Temporal Services to passive Temporal Services. Each Temporal Service needs the following
+values in the `clusterMetadata` section of its configuration file:
 
-1. `enableGlobalNamespace` must be set to `true`.
-2. `failoverVersionIncrement` has to be equal across connected Clusters.
-3. `initialFailoverVersion` in each Cluster has to assign a different value.
-   No equal value is allowed across connected Clusters.
+1. `enableGlobalNamespace` must be `true`.
+2. `failoverVersionIncrement` must be the same across connected Temporal Services.
+3. `initialFailoverVersion` must be different for each Temporal Service. No two connected Temporal Services can share a value.
 
-After the above conditions are satisfied, you can start to configure a multi-cluster setup.
+These steps apply to Temporal Server v1.14 and later, which registers remote Temporal Services with the Temporal CLI
+instead of the static configuration file. They use two Temporal Services named `clusterA` and `clusterB`.
 
-#### Set up Multi-Cluster Replication prior to v1.14
+:::note
 
-You can set this up with [`clusterMetadata` configuration](/references/service-configuration#clustermetadata); however, this is meant to be only a conceptual guide rather than a detailed tutorial.
-
-:::tip
-
-If you need help when setting up, please reach out to our [community Slack](https://temporalio.slack.com).
-Good places to start include the **\#support-community** channel, searching through previous conversations, and asking our unusually excellent Temporal-trained large language model (visit **\#ask-ai**).
-
-Need a Slack invitation?
-Here's an [invitation link](https://temporal.io/slack).
+Looking for guidance on setting up Multi-Cluster Replication prior to v1.14? See
+[Set up Multi-Cluster Replication before v1.14](/self-hosted-guide/multi-cluster-replication-before-v1-14).
 
 :::
 
-For example:
+:::tip
+
+If you need help when setting up, reach out in the [community Slack](https://temporalio.slack.com).
+Good places to start include the **\#support-community** channel, searching through previous conversations, and asking the Temporal-trained large language model in **\#ask-ai**.
+
+Need a Slack invitation? Here's an [invitation link](https://temporal.io/slack).
+
+:::
+
+### Step 1: Configure each Temporal Service with only itself
+
+In each Temporal Service's static configuration, list only that Temporal Service in
+[`clusterInformation`](/references/service-configuration#clustermetadata). Set `currentClusterName` and
+`masterClusterName` to that Temporal Service's own name. The value of `masterClusterName` is different in each file.
 
 ```yaml
-# cluster A
-clusterMetadata:
-  enableGlobalNamespace: true
-  failoverVersionIncrement: 100
-  masterClusterName: "clusterA"
-  currentClusterName: "clusterA"
-  clusterInformation:
-    clusterA:
-      enabled: true
-      initialFailoverVersion: 1
-      rpcAddress: "127.0.0.1:7233"
-    clusterB:
-      enabled: true
-      initialFailoverVersion: 2
-      rpcAddress: "127.0.0.1:8233"
-
-# cluster B
-clusterMetadata:
-  enableGlobalNamespace: true
-  failoverVersionIncrement: 100
-  masterClusterName: "clusterA"
-  currentClusterName: "clusterB"
-  clusterInformation:
-    clusterA:
-      enabled: true
-      initialFailoverVersion: 1
-      rpcAddress: "127.0.0.1:7233"
-    clusterB:
-      enabled: true
-      initialFailoverVersion: 2
-      rpcAddress: "127.0.0.1:8233"
-```
-
-#### Set up Multi-Cluster Replication in v1.14 and later
-
-You still need to set up local cluster [`clusterMetadata` configuration](/references/service-configuration#clustermetadata)
-
-For example:
-
-```yaml
-# cluster A
+# clusterA
 clusterMetadata:
   enableGlobalNamespace: true
   failoverVersionIncrement: 100
@@ -804,7 +768,7 @@ clusterMetadata:
       initialFailoverVersion: 1
       rpcAddress: "127.0.0.1:7233"
 
-# cluster B
+# clusterB
 clusterMetadata:
   enableGlobalNamespace: true
   failoverVersionIncrement: 100
@@ -817,27 +781,77 @@ clusterMetadata:
       rpcAddress: "127.0.0.1:8233"
 ```
 
-Then you can use the Temporal CLI tool to add cluster connections. All operations should be executed in both Clusters.
+:::note Why `masterClusterName` and `clusterInformation` differ between the two files
 
-{/* tctl -address 127.0.0.1:7233 admin cluster upsert-remote-cluster --frontend_address "localhost:8233" */}
+Each Temporal Service starts knowing only about itself, so each file names its own Temporal Service.
+You add the other Temporal Service in Step 3 with `temporal operator cluster upsert`, not in the configuration file.
 
-{/* tctl -address 127.0.0.1:8233 admin cluster upsert-remote-cluster --frontend_address "localhost:7233" */}
+:::
 
-{/* tctl -address 127.0.0.1:7233 admin cluster upsert-remote-cluster --frontend_address "localhost:8233" --enable_connection false
-tctl -address 127.0.0.1:8233 admin cluster upsert-remote-cluster --frontend_address "localhost:7233" --enable_connection false */}
+### Step 2: Start both Temporal Services
 
-{/* tctl -address 127.0.0.1:7233 admin cluster remove-remote-cluster --cluster "clusterB"
-tctl -address 127.0.0.1:8233 admin cluster remove-remote-cluster --cluster "clusterA" */}
+Start both Temporal Services with their own configuration file.
 
-{/* THIS MUST BE CHECKED FOR ACCURACY */}
+### Step 3: Register each Temporal Service with the other
+
+Run `temporal operator cluster upsert` against each Temporal Service, and point `--frontend-address` at the other one.
+You must run the command on both sides.
 
 ```shell
-# Add a cluster
-temporal operator cluster upsert --frontend_address="127.0.2.1:8233"
+# Register clusterB on clusterA
+temporal operator cluster upsert \
+  --address 127.0.0.1:7233 \
+  --frontend-address 127.0.0.1:8233 \
+  --enable-connection
 
-# Disable connections
-temporal operator cluster upsert --frontend_address="localhost:8233" --enable_connection false
-
-# Delete connections
-temporal operator cluster remove --name="someClusterName"
+# Register clusterA on clusterB
+temporal operator cluster upsert \
+  --address 127.0.0.1:8233 \
+  --frontend-address 127.0.0.1:7233 \
+  --enable-connection
 ```
+
+See [`temporal operator cluster upsert`](/cli/command-reference/operator#upsert) for all options, including `--enable-replication`.
+
+### Step 4: Verify the connection
+
+List the registered Temporal Services on each side. Each should show the other:
+
+```shell
+temporal operator cluster list --address 127.0.0.1:7233
+temporal operator cluster list --address 127.0.0.1:8233
+```
+
+### Disable or remove a connection
+
+Disable a connection without removing it, or remove it entirely. Run the commands against both Temporal Services, using
+`--address` to select the local one and naming the other as the peer.
+
+```shell
+# Disable clusterB's registration on clusterA
+temporal operator cluster upsert \
+  --address 127.0.0.1:7233 \
+  --frontend-address 127.0.0.1:8233 \
+  --enable-connection=false
+
+# Disable clusterA's registration on clusterB
+temporal operator cluster upsert \
+  --address 127.0.0.1:8233 \
+  --frontend-address 127.0.0.1:7233 \
+  --enable-connection=false
+
+# Remove clusterB from clusterA
+temporal operator cluster remove \
+  --address 127.0.0.1:7233 \
+  --name clusterB
+
+# Remove clusterA from clusterB
+temporal operator cluster remove \
+  --address 127.0.0.1:8233 \
+  --name clusterA
+```
+
+## How to upgrade Temporal Server with Multi-Cluster Replication
+
+When one Temporal Service is active for every Global Namespace, upgrade the passive Temporal Service before the active
+one. Don't fail over a Global Namespace while an upgrade is in progress. See [Upgrade with Multi-Cluster Replication](/self-hosted-guide/upgrade-server#upgrade-with-multi-cluster-replication).
