@@ -15,8 +15,13 @@ repository.
 | CI jobs and scheduled jobs   | [AUTOMATIONS.md](./readme/AUTOMATIONS.md)                                  |
 | AI research sources for content review | [AI-KNOWLEDGE-SOURCES.md](./readme/AI-KNOWLEDGE-SOURCES.md)       |
 | Readability check tool       | [READABILITY.md](./readme/READABILITY.md)                           |
-| Agent search endpoint (`/api/retrieve`) | [AGENT-RETRIEVE.md](./readme/AGENT-RETRIEVE.md)           |
+| Agent search endpoint (`/api/retrieve`) and no-auth MCP endpoint (`/api/mcp`) | [AGENT-RETRIEVE.md](./readme/AGENT-RETRIEVE.md)           |
+| Recommendations endpoint (`/api/recommend`) | [RECOMMEND.md](./readme/RECOMMEND.md)                 |
 | Feedback endpoint (`/api/feedback`) | [FEEDBACK.md](./readme/FEEDBACK.md)                           |
+| 404 suggested pages          | [NOT-FOUND-SUGGESTIONS.md](./readme/NOT-FOUND-SUGGESTIONS.md)        |
+| WebMCP tools for in-browser agents | [WEBMCP.md](./readme/WEBMCP.md)                              |
+| Amplitude events and click tracking | [ANALYTICS.md](./readme/ANALYTICS.md)                        |
+| Guide review pipeline skills | [GUIDE-PIPELINE.md](./readme/GUIDE-PIPELINE.md)              |
 
 ## Repository overview
 
@@ -81,25 +86,55 @@ In code blocks, follow each language's conventions.
 ### Writing style
 
 Follow [STYLE.md](./readme/STYLE.md) and the [Google developer documentation style guide](https://developers.google.com/style)
-for tone (conversational, second person, active voice) and structure (short paragraphs, one idea per sentence). A few
-additions specific to model output:
+for tone (conversational, second person, active voice) and structure (short paragraphs, one idea per sentence). Apply
+the generated-register list in [Text tone](#3-text-tone) while drafting, not only when reviewing. In addition:
 
 - Cut filler that adds no information: "it's worth noting that," "in order to," "simply," "easily," "just."
 - Avoid vague intensifiers doing the work a specific fact should do: "powerful," "robust," "seamless," "cutting-edge,"
   "leverage" (use "use"), "unlock," "elevate," "streamline." Replace with what the thing actually does.
 - Don't pad a page to look thorough. Prefer brevity over overly-verbose paragraphs.
 - Do not add emojis to documentation prose and use em-dashes sparingly.
+- State each fact once. When a fact belongs on several pages, explain it on one and link to it from the others. Within
+  a page, don't repeat a point in the intro, a section, and a later list.
+- In explanatory prose, write list items as sentences. Don't open a bullet with a bold label that isn't a sentence,
+  such as "**Detection time.**", and don't introduce a list with a bare fragment like "Common causes:". Fold the setup
+  into the sentence before the list instead. Reference lists, link lists, and index pages keep their established
+  format.
+- Use at most one hedge per claim. Write "no more than one a minute," not "no more than about one a minute." Drop
+  "about" from exact numbers.
+- State the concrete effect, not an abstract trade-off. Write "A shorter Heartbeat Timeout detects a failed Worker
+  sooner but gives each Heartbeat less time to arrive," not "A Heartbeat Timeout weighs detection against arrival
+  time."
+- When you adapt source material such as a playbook or design doc, match the target page's voice, not the source's.
+  Source documents often bold every lead sentence or use their own register.
+
+### Tone pass
+
+Before finishing a docs change that adds or rewrites prose, get a second read from an agent with no context from your
+session. Writers miss these patterns in their own text.
+
+1. Start a subagent with no conversation context. Give it the command that shows the change, such as
+   `git diff origin/main...HEAD -- docs/`, or the file path if the text isn't committed. Point it at
+   [Writing style](#writing-style) and [Word choice](#word-choice) above and at [Text tone](#3-text-tone) in the Code
+   Review Rules, and ask it to search the rest of `docs/` for pages that already state the same facts. Ask for
+   findings ordered by importance, each with the file, the quoted text, the problem in one sentence, and a rewrite.
+   Tell it not to edit files or judge technical accuracy. Don't pass it your own opinion of the text.
+2. Apply each finding unless it misreads the text or would change a technical claim.
+3. Run `vale --config .vale-ci.ini` on the files you changed.
+
+If you can't start a subagent, reread the whole diff yourself against the lists above before finishing.
 
 ### Word choice
 
 Prefer common, concrete verbs and nouns.
 
-| Prefer | Instead of                                                |
-| ------ | --------------------------------------------------------- |
-| use    | utilize, leverage                                         |
-| help   | facilitate                                                |
-| to     | in order to                                               |
-| many   | numerous, various (when you can be specific, be specific) |
+| Prefer  | Instead of                                                |
+| ------- | --------------------------------------------------------- |
+| use     | utilize, leverage                                         |
+| help    | facilitate                                                |
+| to      | in order to                                               |
+| many    | numerous, various (when you can be specific, be specific) |
+| Summary | TLDR, TL;DR (Vale rule `Temporal.TLDR`)                   |
 
 ### Tense and time
 
@@ -209,8 +244,13 @@ yarn check:redirects     # vercel.json redirect rules that can't work as written
 yarn check:py-samples    # hand-written Python samples against the published SDK package; advisory
 yarn check:ts-samples    # hand-written TypeScript samples against the published SDK packages; advisory
 yarn check:retrieve-links # /api/retrieve results whose docs links don't return 200; advisory, see AGENT-RETRIEVE.md
-yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitHub results; runs daily, see AGENT-RETRIEVE.md
+yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitHub results, and /api/mcp and its discovery documents resolve; runs daily, see AGENT-RETRIEVE.md
 yarn report:retrieve-log  # summarize the /api/retrieve request log; needs BLOB_READ_WRITE_TOKEN, see AGENT-RETRIEVE.md
+yarn report:webmcp-log    # count WebMCP tool calls on docs pages; needs BLOB_READ_WRITE_TOKEN, see WEBMCP.md
+yarn report:callouts      # admonition and ReleaseNoteHeader usage in docs/; --where lists every match, see UTILITIES.md
+yarn perf:run --label X   # Lighthouse via PageSpeed on the sample pages, saved to perf/runs; needs PSI_API_KEY, see UTILITIES.md
+yarn perf:compare         # changes between two saved perf runs beyond run-to-run noise
+yarn perf:field           # Chrome real-user data (CrUX) for the site and sample pages; --change DATE for before/after
 ```
 
 `yarn check:metrics:sdks` reports metrics an SDK defines but the page omits. When one is deliberately left undocumented,
@@ -259,15 +299,15 @@ vale docs/                            # Full Vale style set
 Before finishing any docs change, run the CI-scoped command (`vale --config .vale-ci.ini docs/`) against the files you
 touched and resolve every result it reports, unless it's a genuine false positive (for example, a heading that's a literal
 command/metric name, or a bare URL that must stay absolute for autolinking). `.vale-ci.ini` enables only the small set
-of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) that gate PRs in
+of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`, `Temporal.TLDR`) that gate PRs in
 `.github/workflows/vale-ci.yml` — treat that as the bar to hit.
 
 Do not use the full Vale style set (plain `vale docs/`, no `--config`) to judge whether a change is done. It runs many
 noisier suggestion-level rules that are not enforced in CI and are not a requirement for this repo.
 
-`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) used
-as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full style set, which
-includes noisier suggestion-level rules not enforced in CI.
+`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`,
+`Temporal.TLDR`) used as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full
+style set, which includes noisier suggestion-level rules not enforced in CI.
 
 ## Code Review Rules
 

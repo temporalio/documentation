@@ -1,7 +1,7 @@
 ---
 title: Workflow cost optimization
 sidebar_label: Cost Optimization
-description: Strategies for optimizing costs associated with workloads running on Temporal Cloud while maintaining workflow reliability and observability.
+description: Reduce Temporal Cloud Action and Storage costs by fixing anti-patterns such as excess Activity retries, large payloads, and missing Continue-As-New.
 toc_max_heading_level: 4
 tags:
   - Best Practices
@@ -170,7 +170,7 @@ Refer to this blog post on [Mastering Workflow retry logic for resilient applica
 A [Local Activity](/local-activity#local-activity) is an Activity Execution that executes in the same process as the Workflow Execution that spawns it.
 Therefore, multiple Local Activities that run back-to-back only [count as a single billable action](/evaluate/cloud/actions#activity), whereas each regular Activity counts as a billable action.
 However, there are tradeoffs to converting regular Activities to Local Activities.
-For example, if a specific Local Activity fails, *all* of them will be retried together.
+For example, if the Worker crashes before the Workflow Task completes, every Local Activity in that Workflow Task runs again, including the ones that already succeeded.
 Review [the docs](/local-activity) or reach out to your account team to learn more.
 
 #### When to stick with Regular Activities
@@ -178,8 +178,8 @@ Review [the docs](/local-activity) or reach out to your account team to learn mo
 Use Regular Activities instead of Local Activities if you require any of the following:
 
 - Activities may take more than 10 seconds to complete
-- Independent retry control for each Activity
-- Need to avoid re-running expensive Activities when unrelated Activities fail
+- Durable retries that can span minutes or hours
+- Need to avoid re-running expensive Activities after a Worker crash
 - Immediate Signal/Update handling during execution
 - Separate resource management (like rate limits) for each Activity
 
@@ -223,6 +223,19 @@ See the [Data Converter documentation](/default-custom-data-converters#custom-da
 #### Claim check pattern
 
 For very large payloads or binary data, store data externally (S3 or GCS) and pass references through Workflows.
+
+#### Schedules
+
+Audit Schedules periodically and delete the ones you no longer need, for example with `temporal schedule delete` (see [Delete](/cli/command-reference/schedule#delete)) or your SDK's delete-Schedule API.
+Each [Schedule](/schedule) keeps its own backing Workflow Execution open for as long as the Schedule exists, so running Schedules contribute to Active Storage.
+A Schedule that can no longer take scheduled Actions keeps contributing until [automatic deletion](/schedule#automatic-deletion) removes it.
+
+**Considerations**:
+
+- Deleting a Schedule reduces Active Storage, but its closed history still counts toward Retained Storage for your Namespace's retention period.
+- Deleting a Schedule doesn't affect Workflow Executions it already started; those continue to follow normal Active/Retained Storage rules based on their own state.
+
+See [Storage pricing](/cloud/pricing#payg-storage-pricing) for details on how Schedules affect your bill.
 
 ### Retained Storage
 

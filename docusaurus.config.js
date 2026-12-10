@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const { prismDarkTheme, prismLightTheme } = require('./src/prismThemes');
 const { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } = require('./src/constants/algolia');
-const mermaidTheme = require('./src/constants/mermaidTheme');
 const { AEONIK_LIGHT_FILENAME, AEONIK_REGULAR_FILENAME } = require('./src/constants/preloadFonts');
+const { createDocsVcs } = require('./plugins/shared/lastModified');
 
 // Google Consent Mode bootstrap. Injected as a synchronous inline <head> script
 // (below) so it registers the denied consent default before the GTM container
@@ -34,6 +34,17 @@ module.exports = async function createConfigAsync() {
         attributes: {},
         innerHTML: googleTagBootstrap,
       },
+      // Agentic Resource Discovery (ARD): points agents at the manifest of
+      // Temporal's MCP servers and skills, which temporal.io publishes for
+      // the whole domain. Vercel sends the same link as an HTTP Link header.
+      {
+        tagName: 'link',
+        attributes: {
+          rel: 'ard',
+          href: 'https://temporal.io/.well-known/ard.json',
+          type: 'application/json',
+        },
+      },
       {
         tagName: 'link',
         attributes: {
@@ -62,7 +73,14 @@ module.exports = async function createConfigAsync() {
     // src/theme/DocItem/StructuredData and src/constants/organizationSchema.
     // A single global block would put the full Organization property set on
     // every page, which is exactly the drift risk the JSON-LD audit flagged.
-    clientModules: ['./src/client/remote-amplitude-analytics.js', './src/client/scrollSidebarToActivePage.ts'],
+    clientModules: [
+      './src/client/remote-amplitude-analytics.js',
+      './src/client/scrollSidebarToActivePage.ts',
+      './src/client/detectOs.js',
+      './src/client/botid.ts',
+      './src/client/webmcp/index.js',
+      './src/client/kapa.js',
+    ],
     themeConfig: {
       colorMode: {
         defaultMode: 'dark',
@@ -92,13 +110,6 @@ module.exports = async function createConfigAsync() {
       //   textColor: "#ffffff",
       //   isCloseable: true,
       // },
-      //      announcementBar: {
-      //        id: "new_feedback_widget",
-      //        content: "<b>How are we doing? Try our new on-page feedback.</b>",
-      //        backgroundColor: "#312e81",
-      //        textColor: "#ffffff",
-      //        isCloseable: true,
-      //      },
       navbar: {
         hideOnScroll: false,
         logo: {
@@ -258,15 +269,6 @@ module.exports = async function createConfigAsync() {
           ],
         },
       },
-      mermaid: {
-        theme: mermaidTheme.theme,
-        options: {
-          themeVariables: { fontFamily: mermaidTheme.fontFamily },
-          flowchart: mermaidTheme.flowchart,
-          sequence: mermaidTheme.sequence,
-          state: mermaidTheme.state,
-        },
-      },
     },
     presets: [
       [
@@ -283,9 +285,11 @@ module.exports = async function createConfigAsync() {
              */
             showLastUpdateAuthor: false,
             /**
-             * Whether to display the last date the doc was updated.
+             * Computes each page's lastUpdatedAt (from future.experimental_vcs)
+             * for the JSON-LD dateModified. It isn't displayed:
+             * src/theme/EditMetaRow leaves out the visible line.
              */
-            showLastUpdateTime: false,
+            showLastUpdateTime: true,
             /**
              * Skip the next release docs when versioning is enabled.
              * This will not generate HTML files in the production build for documents
@@ -301,9 +305,13 @@ module.exports = async function createConfigAsync() {
             // // below remark plugin disabled until we can figure out why it is not transpiling to ESNext properly - swyx
             // // original PR https://github.com/temporalio/documentation/pull/496/files
             admonitions: {
-              keywords: ['note', 'tip', 'info', 'caution', 'danger', 'competency'],
+              keywords: ['note', 'tip', 'info', 'caution', 'danger'],
             },
             remarkPlugins: [require('./plugins/og-image/remarkPlugin')],
+            // Renders ```mermaid blocks to SVG at build time. It runs before
+            // Docusaurus's own remark plugins so it sees the code blocks
+            // first. See readme/MERMAID.md.
+            beforeDefaultRemarkPlugins: [require('./plugins/pele/remarkPlugin')],
           },
           theme: {
             customCss: require.resolve('./src/css/custom.css'),
@@ -319,40 +327,20 @@ module.exports = async function createConfigAsync() {
           // },
           // Will be passed to @docusaurus/plugin-content-sitemap
           sitemap: {
-            // Per v2.0.0-alpha.72 cacheTime is now deprecated
-            //cacheTime: 600 * 1000, // 600 sec - cache purge period
-            changefreq: 'daily',
-            priority: 0.5,
+            // lastmod comes from future.experimental_vcs below: the last commit
+            // that changed a page's body by 20+ words, not its last commit.
+            // Google ignores changefreq and priority, and identical values on
+            // every URL tell other crawlers nothing, so they're omitted.
+            lastmod: 'date',
+            changefreq: null,
+            priority: null,
             filename: 'sitemap.xml',
-            ignorePatterns: ['/getting-started', '/changelog', '/blog', '/blog/**'],
+            ignorePatterns: ['/getting-started', '/changelog', '/blog', '/blog/**', '/search'],
           },
         },
       ],
     ],
-    scripts: [
-      {
-        src: 'https://widget.kapa.ai/kapa-widget.bundle.js',
-        'data-button-hide': 'true',
-        'data-website-id': '91a88508-9cdc-441f-b1df-37aa9329e6bc',
-        'data-project-name': 'Temporal',
-        'data-project-color': '#000000',
-        'data-mcp-enabled': 'true',
-        'data-mcp-server-url': 'https://temporal.mcp.kapa.ai',
-        'data-project-logo': 'https://avatars.githubusercontent.com/u/56493103?s=280&v=4',
-        'data-modal-title': "Temporal's AI developer assistant",
-        'data-user-analytics-fingerprint-enabled': true,
-        'data-modal-disclaimer':
-          "I am Temporal's AI developer assistant. I can access developer docs, forum posts, product blogs, and SDK references. Responses are generated by combining various sources to provide the best possible answer, however I may not be fully accurate, so please use your best judgement. If you have feedback please give a thumbs up or down as I continue to improve.",
-        'data-modal-example-questions': [
-          'What is Temporal?',
-          'How do I get started using Temporal?',
-          'I need a Workflow written in TypeScript',
-          'How do Signals work?',
-        ],
-        async: true,
-        defer: true,
-      },
-    ],
+    // The Kapa Ask AI widget loads on first use, not here. See src/utils/kapa.js.
     plugins: [
       [
         './plugins/cloud-region-counts',
@@ -360,17 +348,8 @@ module.exports = async function createConfigAsync() {
           regionFiles: {
             aws: 'docs/cloud/references/regions/awsregions.md',
             gcp: 'docs/cloud/references/regions/gcpregions.md',
+            azure: 'docs/cloud/references/regions/azureregions.md',
           },
-        },
-      ],
-      [
-        'docusaurus-pushfeedback',
-        {
-          project: '6c1ptrxbky',
-          privacyPolicyText: 'false',
-          buttonPosition: 'center-right',
-          modalPosition: 'sidebar-right',
-          modalTitle: 'Feedback',
         },
       ],
       [
@@ -400,6 +379,7 @@ module.exports = async function createConfigAsync() {
           routeBasePath: 'ai/cookbook', // change if you use a different base
         },
       ],
+      require.resolve('./plugins/sidebar-index'),
       [
         require.resolve('./plugins/markdown-pages'),
         {
@@ -436,6 +416,25 @@ module.exports = async function createConfigAsync() {
               'For docs pages, `source_url` is the raw Markdown version of the page; fetch it for full context. `page_url` is the regular web page, for citing to your user.\n\n' +
               'Example:\n\n' +
               "```\ncurl -sS 'https://docs.temporal.io/api/retrieve?q=How+do+I+safely+change+Workflow+code+while+executions+are+still+running+in+the+Python+SDK%3F&jtb=Rolling+out+a+fix+to+a+long-running+Workflow+without+breaking+in-flight+executions&src=llms&agent=claude-code'\n```\n\n" +
+              'If a specific question gets no useful results, you can report it with `category=docs_search`, as described in the next section.\n\n' +
+              // Feedback endpoint. src=llms tells the feedback store which
+              // surface the caller found the URL on; see readme/FEEDBACK.md.
+              '## Reporting problems\n\n' +
+              'If a page is wrong, out of date, or missing something you needed, or Temporal behaves differently from what the docs say, you can report it to the Temporal docs team. ' +
+              'Use this public endpoint. No authentication is required. Send a `GET` with query parameters, or a `POST` with the same fields as a JSON body.\n\n' +
+              '```\nGET https://docs.temporal.io/api/feedback?title=<summary>&message=<what-happened>&category=documentation&page_url=<docs-page-url>&src=llms&agent=<your-name>\n```\n\n' +
+              '- `title` (required, up to 120 characters): a one-line summary.\n' +
+              '- `message` (required, up to 2,000 characters): what happened. Quote what the page says and what you found instead.\n' +
+              '- `category`: `documentation` (a page is wrong, unclear, or missing), `docs_search` (search found nothing useful), `product` (Temporal behaved differently from the docs), or `other`. Pick by what you saw, not what you think caused it.\n' +
+              '- `severity`: `high` (blocked), `medium` (found a workaround, the default), or `low` (minor).\n' +
+              '- Optional: `expected` (what you expected), `context` (what you were trying to do), `page_url`, and `product_version` (for example `temporalio==1.9.0`).\n\n' +
+              'When reporting:\n\n' +
+              '- **Report a specific problem you hit.** Don\'t send a report when nothing went wrong.\n' +
+              '- **Send each report once.** A `202` response means it was stored.\n' +
+              '- **Protect sensitive information.** Never include names, personal data, credentials, API keys, Namespace names, or confidential or proprietary code.\n' +
+              "- **Identify your agent.** Keep `src=llms` unchanged and set `agent` to your tool's name.\n\n" +
+              'The same report as a `POST`:\n\n' +
+              "```\ncurl -sS -X POST 'https://docs.temporal.io/api/feedback' -H 'Content-Type: application/json' -d '{\"title\":\"<summary>\",\"message\":\"<what the page says and what you found>\",\"category\":\"documentation\",\"page_url\":\"<docs-page-url>\",\"src\":\"llms\",\"agent\":\"<your-name>\"}'\n```\n\n" +
               '## Tools for agents\n\n' +
               "- [Temporal Developer Skill](https://github.com/temporalio/skill-temporal-developer): An agent skill covering Temporal's programming model, including Workflow determinism rules, Activity patterns, Retry Policies, error handling, testing, Worker configuration, and versioning. Works with Claude Code, Codex, Cursor, and other agents that support Skills.\n" +
               '- [Temporal Cloud Skill](https://github.com/temporalio/skill-temporal-cloud): An agent skill for troubleshooting Temporal Cloud connectivity, authentication, and configuration issues.\n' +
@@ -530,7 +529,6 @@ module.exports = async function createConfigAsync() {
         comments: true,
         admonitions: true,
       },
-      mermaid: true,
       // Adds default frontmatter (currently `tags`) from `_frontmatter.yml` files in
       // each page's folder and its ancestors. See plugins/shared/frontmatterDefaults.js.
       parseFrontMatter: async (params) => {
@@ -539,9 +537,12 @@ module.exports = async function createConfigAsync() {
         return { ...result, frontMatter: applyDefaults(params.filePath, result.frontMatter, { rootDir: __dirname }) };
       },
     },
-    themes: ['@docusaurus/theme-mermaid'],
     future: {
       v4: true,
+      // Significant-change dates for docs/ pages; see plugins/shared/lastModified.js.
+      // Feeds the sitemap's <lastmod>, the JSON-LD dateModified, and the .md
+      // "Last updated" line. Needs full git history: VERCEL_DEEP_CLONE=true on Vercel.
+      experimental_vcs: createDocsVcs({ siteDir: __dirname }),
       // `faster: true` turns on every Faster flag (SWC loader/minifier,
       // lightningcss, rspack, mdxCrossCompilerCache, worker threads, eager
       // VCS) at once. rspackPersistentCache is carved out and forced off:

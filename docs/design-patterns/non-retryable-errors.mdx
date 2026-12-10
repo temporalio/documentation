@@ -10,7 +10,7 @@ tags:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-:::info[TLDR]
+:::info[Summary]
 Raise a non-retryable `ApplicationError` from the Activity — or list error types in the `RetryPolicy` — so **the Temporal Activity fails fast instead of retrying indefinitely**. Use this for permanent failures such as invalid input, missing records, or authorization errors where repeating the same call will never succeed.
 :::
 
@@ -72,10 +72,14 @@ Temporal propagates the error type name and the flag to the Workflow without ret
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-non-retryable-errors-throw-site-->
+[python-sandbox/design-patterns/non-retryable-errors/throw_site_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/non-retryable-errors/throw_site_activities.py)
+```py
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
+
+from orders_api import http_client
+
 
 @activity.defn
 async def process_order(order_id: str) -> str:
@@ -96,100 +100,114 @@ async def process_order(order_id: str) -> str:
     response.raise_for_status()
     return response.json()["confirmation_id"]
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-non-retryable-errors-throw-site-->
+[go-sandbox/design-patterns/non-retryable-errors/throwsite/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/non-retryable-errors/throwsite/activities.go)
 ```go
-// activities.go
 package orders
 
 import (
-    "context"
-    "fmt"
+	"context"
+	"fmt"
 
-    "go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/temporal"
 )
 
 func ProcessOrder(ctx context.Context, orderID string) (string, error) {
-    resp, err := httpClient.Post(fmt.Sprintf("/orders/%s/process", orderID))
-    if err != nil {
-        return "", err
-    }
-    if resp.StatusCode == 404 {
-        return "", temporal.NewNonRetryableApplicationError(
-            fmt.Sprintf("order %s not found", orderID),
-            "OrderNotFoundError",
-            nil,
-        )
-    }
-    if resp.StatusCode == 422 {
-        return "", temporal.NewNonRetryableApplicationError(
-            fmt.Sprintf("order %s rejected: %s", orderID, resp.ErrorDetail),
-            "ValidationError",
-            nil,
-        )
-    }
-    return resp.ConfirmationID, nil
+	resp, err := httpClient.Post(fmt.Sprintf("/orders/%s/process", orderID))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode == 404 {
+		return "", temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("order %s not found", orderID),
+			"OrderNotFoundError",
+			nil,
+		)
+	}
+	if resp.StatusCode == 422 {
+		return "", temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("order %s rejected: %s", orderID, resp.ErrorDetail),
+			"ValidationError",
+			nil,
+		)
+	}
+	if resp.StatusCode >= 500 {
+		return "", fmt.Errorf("orders API returned %d", resp.StatusCode)
+	}
+	return resp.ConfirmationID, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-non-retryable-errors-throw-site-->
+[java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/ProcessOrderActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/ProcessOrderActivityImpl.java)
 ```java
-// ProcessOrderActivityImpl.java
 import io.temporal.failure.ApplicationFailure;
 
 public class ProcessOrderActivityImpl implements ProcessOrderActivity {
-    @Override
-    public String processOrder(String orderId) {
-        HttpResponse response = httpClient.post("/orders/" + orderId + "/process");
-        if (response.getStatusCode() == 404) {
-            throw ApplicationFailure.newNonRetryableFailure(
-                "Order " + orderId + " not found",
-                "OrderNotFoundError"
-            );
-        }
-        if (response.getStatusCode() == 422) {
-            throw ApplicationFailure.newNonRetryableFailure(
-                "Order " + orderId + " rejected: " + response.getErrorDetail(),
-                "ValidationError"
-            );
-        }
-        return response.getConfirmationId();
+  private final OrdersHttpClient httpClient;
+
+  public ProcessOrderActivityImpl(OrdersHttpClient httpClient) {
+    this.httpClient = httpClient;
+  }
+
+  @Override
+  public String processOrder(String orderId) {
+    HttpResponse response = httpClient.post("/orders/" + orderId + "/process");
+    if (response.getStatusCode() == 404) {
+      throw ApplicationFailure.newNonRetryableFailure(
+          "Order " + orderId + " not found", "OrderNotFoundError");
     }
+    if (response.getStatusCode() == 422) {
+      throw ApplicationFailure.newNonRetryableFailure(
+          "Order " + orderId + " rejected: " + response.getErrorDetail(), "ValidationError");
+    }
+    if (response.getStatusCode() >= 500) {
+      throw new IllegalStateException("Orders API returned " + response.getStatusCode());
+    }
+    return response.getConfirmationId();
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-non-retryable-errors-throw-site-->
+[typescript-sandbox/src/design-patterns/non-retryable-errors/throw-site-activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/non-retryable-errors/throw-site-activities.ts)
+```ts
 import { ApplicationFailure } from '@temporalio/activity';
+import { ORDERS_API } from './orders-api';
 
 export async function processOrder(orderId: string): Promise<string> {
-    const response = await fetch(`/orders/${orderId}/process`, { method: 'POST' });
-    if (response.status === 404) {
-        throw ApplicationFailure.nonRetryable(
-            `Order ${orderId} not found`,
-            'OrderNotFoundError',
-        );
-    }
-    if (response.status === 422) {
-        const body = await response.json();
-        throw ApplicationFailure.nonRetryable(
-            `Order ${orderId} rejected: ${body.detail ?? 'validation error'}`,
-            'ValidationError',
-        );
-    }
+  const response = await fetch(`${ORDERS_API}/orders/${orderId}/process`, { method: 'POST' });
+  if (response.status === 404) {
+    throw ApplicationFailure.nonRetryable(`Order ${orderId} not found`, 'OrderNotFoundError');
+  }
+  if (response.status === 422) {
+    const body = (await response.json()) as { detail?: string };
+    throw ApplicationFailure.nonRetryable(
+      `Order ${orderId} rejected: ${body.detail ?? 'validation error'}`,
+      'ValidationError',
+    );
+  }
 
-    if (!response.ok) throw new Error(`API error ${response.status}`);
-    const body = await response.json();
-    return body.confirmation_id;
+  if (!response.ok) throw new Error(`API error ${response.status}`);
+  const body = (await response.json()) as { confirmation_id: string };
+  return body.confirmation_id;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -205,8 +223,9 @@ The Activity raises a standard `ApplicationError` with a type name but without t
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-non-retryable-errors-policy-activity-->
+[python-sandbox/design-patterns/non-retryable-errors/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/non-retryable-errors/activities.py)
+```py
 @activity.defn
 async def process_order(order_id: str) -> str:
     response = await http_client.post(f"/orders/{order_id}/process")
@@ -221,74 +240,88 @@ async def process_order(order_id: str) -> str:
     response.raise_for_status()
     return response.json()["confirmation_id"]
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-non-retryable-errors-policy-activity-->
+[go-sandbox/design-patterns/non-retryable-errors/retrypolicy/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/non-retryable-errors/retrypolicy/activities.go)
 ```go
-// activities.go
 func ProcessOrder(ctx context.Context, orderID string) (string, error) {
-    resp, err := httpClient.Post(fmt.Sprintf("/orders/%s/process", orderID))
-    if err != nil {
-        return "", err
-    }
-    if resp.StatusCode == 404 {
-        // Use NewApplicationError, not NewNonRetryableApplicationError
-        return "", temporal.NewApplicationError(
-            fmt.Sprintf("order %s not found", orderID), "OrderNotFoundError",
-        )
-    }
-    if resp.StatusCode == 422 {
-        return "", temporal.NewApplicationError(
-            fmt.Sprintf("order %s rejected: %s", orderID, resp.ErrorDetail), "ValidationError",
-        )
-    }
-    return resp.ConfirmationID, nil
+	resp, err := httpClient.Post(fmt.Sprintf("/orders/%s/process", orderID))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode == 404 {
+		// Use NewApplicationError, not NewNonRetryableApplicationError
+		return "", temporal.NewApplicationError(
+			fmt.Sprintf("order %s not found", orderID), "OrderNotFoundError",
+		)
+	}
+	if resp.StatusCode == 422 {
+		return "", temporal.NewApplicationError(
+			fmt.Sprintf("order %s rejected: %s", orderID, resp.ErrorDetail), "ValidationError",
+		)
+	}
+	if resp.StatusCode >= 500 {
+		return "", fmt.Errorf("orders API returned %d", resp.StatusCode)
+	}
+	return resp.ConfirmationID, nil
 }
+
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-non-retryable-errors-policy-activity {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/PolicyProcessOrderActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/PolicyProcessOrderActivityImpl.java)
 ```java
-// ProcessOrderActivityImpl.java
 public String processOrder(String orderId) {
-    HttpResponse response = httpClient.post("/orders/" + orderId + "/process");
-    if (response.getStatusCode() == 404) {
-        // Use newFailure, not newNonRetryableFailure
-        throw ApplicationFailure.newFailure("Order " + orderId + " not found", "OrderNotFoundError");
-    }
-    if (response.getStatusCode() == 422) {
-        throw ApplicationFailure.newFailure(
-            "Order " + orderId + " rejected: " + response.getErrorDetail(), "ValidationError");
-    }
-    return response.getConfirmationId();
+  HttpResponse response = httpClient.post("/orders/" + orderId + "/process");
+  if (response.getStatusCode() == 404) {
+    // Use newFailure, not newNonRetryableFailure
+    throw ApplicationFailure.newFailure("Order " + orderId + " not found", "OrderNotFoundError");
+  }
+  if (response.getStatusCode() == 422) {
+    throw ApplicationFailure.newFailure(
+        "Order " + orderId + " rejected: " + response.getErrorDetail(), "ValidationError");
+  }
+  if (response.getStatusCode() >= 500) {
+    throw new IllegalStateException("Orders API returned " + response.getStatusCode());
+  }
+  return response.getConfirmationId();
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-non-retryable-errors-policy-activity-->
+[typescript-sandbox/src/design-patterns/non-retryable-errors/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/non-retryable-errors/activities.ts)
+```ts
 export async function processOrder(orderId: string): Promise<string> {
-    const response = await fetch(`/orders/${orderId}/process`, { method: 'POST' });
-    if (response.status === 404) {
-        // Use ApplicationFailure.create, not .nonRetryable
-        throw ApplicationFailure.create({ message: `Order ${orderId} not found`, type: 'OrderNotFoundError' });
-    }
-    if (response.status === 422) {
-        const body = await response.json();
-        throw ApplicationFailure.create({
-            message: `Order ${orderId} rejected: ${body.detail ?? 'validation error'}`,
-            type: 'ValidationError',
-        });
-    }
-    if (!response.ok) throw new Error(`API error ${response.status}`);
-    const body = await response.json();
-    return body.confirmation_id;
+  const response = await fetch(`${ORDERS_API}/orders/${orderId}/process`, { method: 'POST' });
+  if (response.status === 404) {
+    // Use ApplicationFailure.create, not .nonRetryable
+    throw ApplicationFailure.create({ message: `Order ${orderId} not found`, type: 'OrderNotFoundError' });
+  }
+  if (response.status === 422) {
+    const body = (await response.json()) as { detail?: string };
+    throw ApplicationFailure.create({
+      message: `Order ${orderId} rejected: ${body.detail ?? 'validation error'}`,
+      type: 'ValidationError',
+    });
+  }
+  if (!response.ok) throw new Error(`API error ${response.status}`);
+  const body = (await response.json()) as { confirmation_id: string };
+  return body.confirmation_id;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -298,12 +331,16 @@ The Workflow lists which error type names to never retry:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-non-retryable-errors-policy-workflow-->
+[python-sandbox/design-patterns/non-retryable-errors/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/non-retryable-errors/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+
 import activities
+
 
 @workflow.defn
 class OrderWorkflow:
@@ -318,49 +355,57 @@ class OrderWorkflow:
             ),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-non-retryable-errors-policy-workflow {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/non-retryable-errors/retrypolicy/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/non-retryable-errors/retrypolicy/workflow.go)
 ```go
-// workflow.go
 ao := workflow.ActivityOptions{
-    StartToCloseTimeout: 10 * time.Second,
-    RetryPolicy: &temporal.RetryPolicy{
-        NonRetryableErrorTypes: []string{"OrderNotFoundError", "ValidationError"},
-    },
+	StartToCloseTimeout: 10 * time.Second,
+	RetryPolicy: &temporal.RetryPolicy{
+		NonRetryableErrorTypes: []string{"OrderNotFoundError", "ValidationError"},
+	},
 }
 ctx = workflow.WithActivityOptions(ctx, ao)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-non-retryable-errors-policy-workflow {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/OrderWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/OrderWorkflowImpl.java)
 ```java
-// OrderWorkflowImpl.java
-private final ProcessOrderActivity activities = Workflow.newActivityStub(
-    ProcessOrderActivity.class,
-    ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(10))
-        .setRetryOptions(RetryOptions.newBuilder()
-            .setDoNotRetry("OrderNotFoundError", "ValidationError")
-            .build())
-        .build()
-);
+private final ProcessOrderActivity activities =
+    Workflow.newActivityStub(
+        ProcessOrderActivity.class,
+        ActivityOptions.newBuilder()
+            .setStartToCloseTimeout(Duration.ofSeconds(10))
+            .setRetryOptions(
+                RetryOptions.newBuilder()
+                    .setDoNotRetry("OrderNotFoundError", "ValidationError")
+                    .build())
+            .build());
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-non-retryable-errors-policy-workflow-->
+[typescript-sandbox/src/design-patterns/non-retryable-errors/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/non-retryable-errors/workflows.ts)
+```ts
 const { processOrder } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '10s',
-    retry: {
-        nonRetryableErrorTypes: ['OrderNotFoundError', 'ValidationError'],
-    },
+  startToCloseTimeout: '10s',
+  retry: {
+    nonRetryableErrorTypes: ['OrderNotFoundError', 'ValidationError'],
+  },
 });
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -373,9 +418,11 @@ Inspect the underlying cause to route to the appropriate compensation or escalat
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-non-retryable-errors-handling-->
+[python-sandbox/design-patterns/non-retryable-errors/handling_workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/non-retryable-errors/handling_workflows.py)
+```py
 from temporalio.exceptions import ActivityError, ApplicationError
+
 
 @workflow.defn
 class OrderWorkflow:
@@ -394,70 +441,82 @@ class OrderWorkflow:
             cause = e.__cause__
             if isinstance(cause, ApplicationError):
                 if cause.type == "ValidationError":
-                    return f"Order rejected: {cause}"
+                    return f"Order rejected: {cause.message}"
                 if cause.type == "OrderNotFoundError":
-                    return f"Order not found: {cause}"
+                    return f"Order not found: {cause.message}"
             raise
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-non-retryable-errors-handling {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/non-retryable-errors/retrypolicy/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/non-retryable-errors/retrypolicy/workflow.go)
 ```go
-// workflow.go
 var result string
 err := workflow.ExecuteActivity(ctx, ProcessOrder, orderID).Get(ctx, &result)
 if err != nil {
-    var appErr *temporal.ApplicationError
-    if errors.As(err, &appErr) {
-        switch appErr.Type() {
-        case "ValidationError":
-            return "", fmt.Errorf("order rejected: %w", appErr)
-        case "OrderNotFoundError":
-            return "", fmt.Errorf("order not found: %w", appErr)
-        }
-    }
-    return "", err
+	var appErr *temporal.ApplicationError
+	if errors.As(err, &appErr) {
+		switch appErr.Type() {
+		case "ValidationError":
+			return "", fmt.Errorf("order rejected: %w", appErr)
+		case "OrderNotFoundError":
+			return "", fmt.Errorf("order not found: %w", appErr)
+		}
+	}
+	return "", err
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-non-retryable-errors-handling {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/OrderWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/non-retryable-errors/src/main/java/io/temporal/docs/designpatterns/nonretryableerrors/OrderWorkflowImpl.java)
 ```java
-// OrderWorkflowImpl.java
 try {
-    return activities.processOrder(orderId);
+  return activities.processOrder(orderId);
 } catch (ActivityFailure e) {
-    if (e.getCause() instanceof ApplicationFailure appFailure) {
-        switch (appFailure.getType()) {
-            case "ValidationError" -> { return "Order rejected: " + appFailure.getMessage(); }
-            case "OrderNotFoundError" -> { return "Order not found: " + appFailure.getMessage(); }
-        }
+  if (e.getCause() instanceof ApplicationFailure appFailure) {
+    switch (appFailure.getType()) {
+      case "ValidationError" -> {
+        return "Order rejected: " + appFailure.getOriginalMessage();
+      }
+      case "OrderNotFoundError" -> {
+        return "Order not found: " + appFailure.getOriginalMessage();
+      }
+      default -> {}
     }
-    throw e;
+  }
+  throw e;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-non-retryable-errors-handling {"enable_code_dedenting": true}-->
+[typescript-sandbox/src/design-patterns/non-retryable-errors/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/non-retryable-errors/workflows.ts)
+```ts
 try {
-    return await processOrder(orderId);
+  return await processOrder(orderId);
 } catch (err) {
-    if (err instanceof wf.ActivityFailure && err.cause instanceof wf.ApplicationFailure) {
-        if (err.cause.type === 'ValidationError') {
-            return `Order rejected: ${err.cause.message}`;
-        }
-        if (err.cause.type === 'OrderNotFoundError') {
-            return `Order not found: ${err.cause.message}`;
-        }
+  if (err instanceof wf.ActivityFailure && err.cause instanceof wf.ApplicationFailure) {
+    if (err.cause.type === 'ValidationError') {
+      return `Order rejected: ${err.cause.message}`;
     }
-    throw err;
+    if (err.cause.type === 'OrderNotFoundError') {
+      return `Order not found: ${err.cause.message}`;
+    }
+  }
+  throw err;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

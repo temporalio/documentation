@@ -455,7 +455,27 @@ where `query` is a [List Filter](/list-filter).
 
 After you've created custom Search Attributes in your Temporal Service (using `temporal operator search-attribute create` or the Cloud UI), you can set the values of the custom Search Attributes when starting a Workflow.
 
-Use [`WorkflowOptions.searchAttributes`](https://typescript.temporal.io/api/interfaces/client.WorkflowOptions#searchattributes).
+Define a key for each custom Search Attribute with [`defineSearchAttributeKey`](https://typescript.temporal.io/api/namespaces/common#definesearchattributekey).
+A key holds the attribute's name and type, so TypeScript checks the type of each value you set or read.
+Put the keys in a module that both your Client code and your Workflow code import:
+
+<!--SNIPSTART typescript-observability-define-search-attribute-keys-->
+[typescript-sandbox/src/platform/observability/visibility/search-attributes.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/platform/observability/visibility/search-attributes.ts)
+```ts
+import { defineSearchAttributeKey } from '@temporalio/common';
+
+export const customIntKey = defineSearchAttributeKey('CustomIntField', 'INT');
+export const customKeywordListKey = defineSearchAttributeKey('CustomKeywordListField', 'KEYWORD_LIST');
+export const customBoolKey = defineSearchAttributeKey('CustomBoolField', 'BOOL');
+export const customDatetimeKey = defineSearchAttributeKey('CustomDatetimeField', 'DATETIME');
+export const customTextKey = defineSearchAttributeKey('CustomTextField', 'TEXT');
+export const customDoubleKey = defineSearchAttributeKey('CustomDoubleField', 'DOUBLE');
+```
+<!--SNIPEND-->
+
+Pass an array of key-value pairs in [`WorkflowOptions.typedSearchAttributes`](https://typescript.temporal.io/api/interfaces/client.WorkflowOptions#typedsearchattributes).
+To read a value from the Client, call `get` on the `typedSearchAttributes` that `handle.describe()` returns.
+`get` returns a value of the key's type, or `undefined` if the Workflow Execution doesn't have that Search Attribute.
 
 <!--SNIPSTART typescript-observability-set-search-attributes {"enable_code_dedenting": true}-->
 [typescript-sandbox/src/platform/observability/visibility/client.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/platform/observability/visibility/client.ts)
@@ -463,61 +483,65 @@ Use [`WorkflowOptions.searchAttributes`](https://typescript.temporal.io/api/inte
 const handle = await client.workflow.start(example, {
   taskQueue: 'search-attributes',
   workflowId: 'search-attributes-example-0',
-  searchAttributes: {
-    CustomIntField: [2],
-    CustomKeywordListField: ['keywordA', 'keywordB'],
-    CustomBoolField: [true],
-    CustomDatetimeField: [new Date()],
-    CustomTextField: [
-      'String field is for text. When queried, it will be tokenized for partial match. StringTypeField cannot be used in Order By',
-    ],
-  },
+  typedSearchAttributes: [
+    { key: customIntKey, value: 2 },
+    { key: customKeywordListKey, value: ['keywordA', 'keywordB'] },
+    { key: customBoolKey, value: true },
+    { key: customDatetimeKey, value: new Date() },
+    { key: customTextKey, value: 'Text values are tokenized, so you can query them for a partial match.' },
+  ],
 });
 
-const { searchAttributes } = await handle.describe();
+const { typedSearchAttributes } = await handle.describe();
+const customInt = typedSearchAttributes.get(customIntKey); // number | undefined
 ```
 <!--SNIPEND-->
 
-The type of `searchAttributes` is `Record<string, string[] | number[] | boolean[] | Date[]>`.
+Use `typedSearchAttributes` in new code.
+The older `searchAttributes` option, which takes a `Record<string, string[] | number[] | boolean[] | Date[]>`, is deprecated.
 
 ### How to upsert Search Attributes {/* #upsert-search-attributes */}
 
-You can upsert Search Attributes to add or update Search Attributes from within Workflow code.
+Upsert Search Attributes from Workflow code to add, update, or remove them.
 
-Inside a Workflow, we can read from [`WorkflowInfo.searchAttributes`](https://typescript.temporal.io/api/interfaces/workflow.WorkflowInfo#searchattributes) and call [`upsertSearchAttributes`](https://typescript.temporal.io/api/namespaces/workflow#upsertsearchattributes):
+Inside a Workflow, read values from [`WorkflowInfo.typedSearchAttributes`](https://typescript.temporal.io/api/interfaces/workflow.WorkflowInfo#typedsearchattributes) and pass an array of key-value pairs to [`upsertSearchAttributes`](https://typescript.temporal.io/api/namespaces/workflow#upsertsearchattributes):
 
 <!--SNIPSTART typescript-observability-upsert-search-attributes-->
 [typescript-sandbox/src/platform/observability/visibility/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/platform/observability/visibility/workflows.ts)
 ```ts
-export async function example(): Promise<SearchAttributes> {
-  const customInt = (workflowInfo().searchAttributes.CustomIntField?.[0] as number) || 0;
-  upsertSearchAttributes({
-    // overwrite the existing CustomIntField: [2]
-    CustomIntField: [customInt + 1],
+export async function example(): Promise<void> {
+  const customInt = workflowInfo().typedSearchAttributes.get(customIntKey) ?? 0;
+  upsertSearchAttributes([
+    // overwrite the existing CustomIntField value of 2
+    { key: customIntKey, value: customInt + 1 },
 
-    // delete the existing CustomBoolField: [true]
-    CustomBoolField: [],
+    // remove the existing CustomBoolField
+    { key: customBoolKey, value: null },
 
     // add a new value
-    CustomDoubleField: [3.14],
-  });
-  return workflowInfo().searchAttributes;
+    { key: customDoubleKey, value: 3.14 },
+  ]);
 }
 ```
 <!--SNIPEND-->
 
+Adding an upsert to a Workflow Definition that has open Workflow Executions is a [non-deterministic change](/workflow-definition#non-deterministic-change).
+The upsert produces an [UpsertWorkflowSearchAttributes](/references/commands#upsertworkflowsearchattributes) Command that the existing Event Histories don't contain.
+To roll out the change, use [Worker Versioning](/production-deployment/worker-deployments/worker-versioning) with the [Pinned Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#choosing-behavior), which keeps each open Execution on the code it started on.
+For Auto-Upgrade Workflows, and for Executions that started before you adopted Worker Versioning, guard the new call with the [patching API](/develop/typescript/workflows/versioning#patching).
+
 ### How to remove a Search Attribute from a Workflow {/* #remove-search-attribute */}
 
-To remove a Search Attribute that was previously set, set it to an empty array: `[]`.
+To remove a Search Attribute that was previously set, upsert it with a value of `null`.
 
 <!--SNIPSTART typescript-observability-remove-search-attribute-->
 [typescript-sandbox/src/platform/observability/visibility/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/platform/observability/visibility/workflows.ts)
 ```ts
-export async function yourWorkflow(): Promise<SearchAttributes> {
-  upsertSearchAttributes({ CustomIntField: [1] });
+export async function yourWorkflow(): Promise<void> {
+  upsertSearchAttributes([{ key: customIntKey, value: 1 }]);
 
   // ... later, to remove:
-  upsertSearchAttributes({ CustomIntField: [] });
+  upsertSearchAttributes([{ key: customIntKey, value: null }]);
 ```
 <!--SNIPEND-->
 

@@ -78,11 +78,13 @@ The parent blocks until the child completes and returns a result:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-child-workflows-sync-->
+[python-sandbox/design-patterns/child-workflows/sync_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/sync_parent.py)
+```py
 from temporalio import workflow
 
 from child_workflows import ChildWorkflow
+
 
 @workflow.defn
 class ParentWorkflow:
@@ -97,38 +99,49 @@ class ParentWorkflow:
 
         return f"Parent received: {result}"
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-child-workflows-sync-->
+[go-sandbox/design-patterns/child-workflows/sync_parent.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/child-workflows/sync_parent.go)
 ```go
-// parent_workflow.go
+import "go.temporal.io/sdk/workflow"
+
 func ParentWorkflow(ctx workflow.Context, input string) (string, error) {
-    cwo := workflow.ChildWorkflowOptions{}
-    ctx = workflow.WithChildOptions(ctx, cwo)
+	cwo := workflow.ChildWorkflowOptions{}
+	ctx = workflow.WithChildOptions(ctx, cwo)
 
-    // Synchronous call - blocks until child completes
-    var result string
-    err := workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, input).Get(ctx, &result)
-    if err != nil {
-        return "", err
-    }
+	// Synchronous call - blocks until child completes
+	var result string
+	err := workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, input).Get(ctx, &result)
+	if err != nil {
+		return "", err
+	}
 
-    return "Parent received: " + result, nil
+	return "Parent received: " + result, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-child-workflows-sync-interface-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParentWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParentWorkflow.java)
 ```java
-// ParentWorkflowImpl.java
 @WorkflowInterface
 public interface ParentWorkflow {
   @WorkflowMethod
   String execute(String input);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-child-workflows-sync-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParentWorkflowImpl.java)
+```java
 public class ParentWorkflowImpl implements ParentWorkflow {
   @Override
   public String execute(String input) {
@@ -141,12 +154,14 @@ public class ParentWorkflowImpl implements ParentWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-child-workflows-sync-->
+[typescript-sandbox/src/design-patterns/child-workflows/sync-parent.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/child-workflows/sync-parent.ts)
+```ts
 import { executeChild } from '@temporalio/workflow';
 import { childWorkflow } from './child-workflows';
 
@@ -159,6 +174,7 @@ export async function parentWorkflow(input: string): Promise<string> {
   return `Parent received: ${result}`;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -171,7 +187,7 @@ In Go, `workflow.ExecuteChildWorkflow()` returns a `ChildWorkflowFuture`, and ca
 ### Asynchronous Child Workflow
 
 The following example starts a Child Workflow asynchronously with an ABANDON policy.
-The parent receives the child's execution info without waiting for completion. Select a concept to highlight the matching lines:
+The parent returns the child's Workflow ID without waiting for the child to complete. Select a concept to highlight the matching lines:
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
@@ -181,30 +197,33 @@ The parent receives the child's execution info without waiting for completion. S
       label: 'Parent Close Policy',
       description:
         'Controls what happens to the Child Workflow when the parent closes. ABANDON lets the child keep running after the parent completes.',
-      lines: [14],
+      lines: [15],
     },
     {
       label: 'Workflow Id',
       description:
         'Gives the Child Workflow a stable identity for tracking, querying, and deduplication in the UI.',
-      lines: [13],
+      lines: [14],
     },
     {
       label: 'Async start',
       description:
         'Starts the Child Workflow without waiting for it to finish. The parent continues after the child has started.',
-      lines: [10, 11, 12, 13, 14, 15],
+      lines: [11, 12, 13, 14, 15, 16],
     },
   ]}
 >
-```python
+<!--SNIPSTART python-pattern-child-workflows-async-->
+[python-sandbox/design-patterns/child-workflows/async_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/async_parent.py)
+```py
 from temporalio import workflow
 from temporalio.workflow import ParentClosePolicy
 
 from child_workflows import ChildWorkflow
 
+
 @workflow.defn
-class ParentWorkflow:
+class AsyncParentWorkflow:
     @workflow.run
     async def run(self, input: str) -> str:
         handle = await workflow.start_child_workflow(
@@ -216,6 +235,7 @@ class ParentWorkflow:
 
         return handle.id
 ```
+<!--SNIPEND-->
 </AnnotatedCode>
 </TabItem>
 <TabItem value="go" label="Go">
@@ -225,39 +245,47 @@ class ParentWorkflow:
       label: 'Parent Close Policy',
       description:
         'Controls what happens to the Child Workflow when the parent closes. ABANDON lets the child keep running after the parent completes.',
-      lines: [3],
+      lines: [8],
     },
     {
       label: 'Workflow Id',
       description:
         'Gives the Child Workflow a stable identity for tracking, querying, and deduplication in the UI.',
-      lines: [14],
+      lines: [19],
     },
     {
       label: 'Async start',
       description:
         'Starts the Child Workflow without waiting for it to finish. The parent continues after the child has started.',
-      lines: [7],
+      lines: [12],
     },
   ]}
 >
+<!--SNIPSTART go-pattern-child-workflows-async-->
+[go-sandbox/design-patterns/child-workflows/async_parent.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/child-workflows/async_parent.go)
 ```go
-func ParentWorkflow(ctx workflow.Context, input string) (string, error) {
-    cwo := workflow.ChildWorkflowOptions{
-        ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
-    }
-    ctx = workflow.WithChildOptions(ctx, cwo)
+import (
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/workflow"
+)
 
-    childFuture := workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, input)
+func AsyncParentWorkflow(ctx workflow.Context, input string) (string, error) {
+	cwo := workflow.ChildWorkflowOptions{
+		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
+	}
+	ctx = workflow.WithChildOptions(ctx, cwo)
 
-    var childWE workflow.Execution
-    if err := childFuture.GetChildWorkflowExecution().Get(ctx, &childWE); err != nil {
-        return "", err
-    }
+	childFuture := workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, input)
 
-    return childWE.ID, nil
+	var childWE workflow.Execution
+	if err := childFuture.GetChildWorkflowExecution().Get(ctx, &childWE); err != nil {
+		return "", err
+	}
+
+	return childWE.ID, nil
 }
 ```
+<!--SNIPEND-->
 </AnnotatedCode>
 </TabItem>
 <TabItem value="java" label="Java">
@@ -283,10 +311,12 @@ func ParentWorkflow(ctx workflow.Context, input string) (string, error) {
     },
   ]}
 >
+<!--SNIPSTART java-pattern-child-workflows-async-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/AsyncParentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/AsyncParentWorkflowImpl.java)
 ```java
-public class ParentWorkflowImpl implements ParentWorkflow {
+public class AsyncParentWorkflowImpl implements AsyncParentWorkflow {
   @Override
-  public WorkflowExecution execute(String input) {
+  public String execute(String input) {
     ChildWorkflowOptions options = ChildWorkflowOptions.newBuilder()
         .setWorkflowId("child-" + Workflow.randomUUID())
         .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
@@ -297,10 +327,11 @@ public class ParentWorkflowImpl implements ParentWorkflow {
     Async.function(child::processData, input);
 
     Promise<WorkflowExecution> childExecution = Workflow.getWorkflowExecution(child);
-    return childExecution.get();
+    return childExecution.get().getWorkflowId();
   }
 }
 ```
+<!--SNIPEND-->
 </AnnotatedCode>
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
@@ -326,19 +357,22 @@ public class ParentWorkflowImpl implements ParentWorkflow {
     },
   ]}
 >
-```typescript
+<!--SNIPSTART typescript-pattern-child-workflows-async-->
+[typescript-sandbox/src/design-patterns/child-workflows/async-parent.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/child-workflows/async-parent.ts)
+```ts
 import { startChild, ParentClosePolicy } from '@temporalio/workflow';
 import { childWorkflow } from './child-workflows';
 
-export async function parentWorkflow(input: string): Promise<string> {
+export async function asyncParentWorkflow(input: string): Promise<string> {
   const childHandle = await startChild(childWorkflow, {
     args: [input],
-    parentClosePolicy: ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON,
+    parentClosePolicy: ParentClosePolicy.ABANDON,
   });
 
   return childHandle.workflowId;
 }
 ```
+<!--SNIPEND-->
 </AnnotatedCode>
 </TabItem>
 </Tabs>
@@ -369,12 +403,15 @@ The following example starts multiple Child Workflows in parallel and waits for 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-child-workflows-parallel-->
+[python-sandbox/design-patterns/child-workflows/parallel_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/parallel_parent.py)
+```py
 import asyncio
+
 from temporalio import workflow
 
 from child_workflows import ChildWorkflow
+
 
 @workflow.defn
 class ParallelParentWorkflow:
@@ -394,49 +431,59 @@ class ParallelParentWorkflow:
 
         return ", ".join(results)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-child-workflows-parallel-->
+[go-sandbox/design-patterns/child-workflows/parallel_parent.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/child-workflows/parallel_parent.go)
 ```go
-// parallel_parent_workflow.go
+import (
+	"strings"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func ParallelParentWorkflow(ctx workflow.Context, items []string) (string, error) {
-    cwo := workflow.ChildWorkflowOptions{}
-    ctx = workflow.WithChildOptions(ctx, cwo)
+	cwo := workflow.ChildWorkflowOptions{}
+	ctx = workflow.WithChildOptions(ctx, cwo)
 
-    // Start all children - ExecuteChildWorkflow returns immediately
-    var futures []workflow.ChildWorkflowFuture
-    for _, item := range items {
-        futures = append(futures, workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, item))
-    }
+	// Start all children - ExecuteChildWorkflow returns immediately
+	var futures []workflow.ChildWorkflowFuture
+	for _, item := range items {
+		futures = append(futures, workflow.ExecuteChildWorkflow(ctx, ChildWorkflow, item))
+	}
 
-    // Wait for all children to complete
-    var results []string
-    for _, future := range futures {
-        var result string
-        if err := future.Get(ctx, &result); err != nil {
-            return "", err
-        }
-        results = append(results, result)
-    }
+	// Wait for all children to complete
+	var results []string
+	for _, future := range futures {
+		var result string
+		if err := future.Get(ctx, &result); err != nil {
+			return "", err
+		}
+		results = append(results, result)
+	}
 
-    return strings.Join(results, ", "), nil
+	return strings.Join(results, ", "), nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-child-workflows-parallel-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParallelParentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ParallelParentWorkflowImpl.java)
 ```java
-// ParallelParentWorkflowImpl.java
-public class ParallelParentWorkflowImpl implements ParentWorkflow {
+public class ParallelParentWorkflowImpl implements ParallelParentWorkflow {
   @Override
   public String execute(List<String> items) {
     List<Promise<String>> promises = new ArrayList<>();
 
     for (String item : items) {
       ChildWorkflow child = Workflow.newChildWorkflowStub(ChildWorkflow.class);
-      promises.add(Async.function(child::process, item));
+      promises.add(Async.function(child::processData, item));
     }
 
     // Wait for all children to complete
@@ -448,12 +495,14 @@ public class ParallelParentWorkflowImpl implements ParentWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-child-workflows-parallel-->
+[typescript-sandbox/src/design-patterns/child-workflows/parallel-parent.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/child-workflows/parallel-parent.ts)
+```ts
 import { executeChild } from '@temporalio/workflow';
 import { childWorkflow } from './child-workflows';
 
@@ -463,13 +512,14 @@ export async function parallelParentWorkflow(items: string[]): Promise<string> {
     items.map((item) =>
       executeChild(childWorkflow, {
         args: [item],
-      })
-    )
+      }),
+    ),
   );
 
   return results.join(', ');
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -486,12 +536,14 @@ The following example starts a Child Workflow with the ABANDON policy and return
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-child-workflows-fire-and-forget-->
+[python-sandbox/design-patterns/child-workflows/fire_and_forget_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/fire_and_forget_parent.py)
+```py
 from temporalio import workflow
 from temporalio.workflow import ParentClosePolicy
 
 from child_workflows import LongRunningChildWorkflow
+
 
 @workflow.defn
 class FireAndForgetParentWorkflow:
@@ -508,48 +560,53 @@ class FireAndForgetParentWorkflow:
         # start_child_workflow resolves once the child has started
         # Parent completes, child continues independently
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-child-workflows-fire-and-forget-->
+[go-sandbox/design-patterns/child-workflows/fire_and_forget_parent.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/child-workflows/fire_and_forget_parent.go)
 ```go
-// fire_and_forget_workflow.go
 import (
-    enumspb "go.temporal.io/api/enums/v1"
-    "go.temporal.io/sdk/workflow"
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/workflow"
 )
 
 func FireAndForgetParentWorkflow(ctx workflow.Context, data string) error {
-    cwo := workflow.ChildWorkflowOptions{
-        ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
-    }
-    ctx = workflow.WithChildOptions(ctx, cwo)
+	cwo := workflow.ChildWorkflowOptions{
+		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
+	}
+	ctx = workflow.WithChildOptions(ctx, cwo)
 
-    childFuture := workflow.ExecuteChildWorkflow(ctx, LongRunningChildWorkflow, data)
+	childFuture := workflow.ExecuteChildWorkflow(ctx, LongRunningChildWorkflow, data)
 
-    // Wait for child to start before parent completes
-    if err := childFuture.GetChildWorkflowExecution().Get(ctx, nil); err != nil {
-        return err
-    }
+	// Wait for child to start before parent completes
+	if err := childFuture.GetChildWorkflowExecution().Get(ctx, nil); err != nil {
+		return err
+	}
 
-    // Parent completes, child continues independently
-    return nil
+	// Parent completes, child continues independently
+	return nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-child-workflows-fire-and-forget-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/FireAndForgetParentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/FireAndForgetParentWorkflowImpl.java)
 ```java
-// FireAndForgetParentWorkflowImpl.java
-public class FireAndForgetParentWorkflowImpl implements ParentWorkflow {
+public class FireAndForgetParentWorkflowImpl implements FireAndForgetParentWorkflow {
   @Override
   public void execute(String data) {
     ChildWorkflowOptions options = ChildWorkflowOptions.newBuilder()
         .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
         .build();
 
-    ChildWorkflow child = Workflow.newChildWorkflowStub(ChildWorkflow.class, options);
+    LongRunningChildWorkflow child =
+        Workflow.newChildWorkflowStub(LongRunningChildWorkflow.class, options);
 
     // Start child and don't wait for completion
     Async.function(child::longRunningProcess, data);
@@ -561,12 +618,14 @@ public class FireAndForgetParentWorkflowImpl implements ParentWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-child-workflows-fire-and-forget-->
+[typescript-sandbox/src/design-patterns/child-workflows/fire-and-forget-parent.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/child-workflows/fire-and-forget-parent.ts)
+```ts
 import { startChild, ParentClosePolicy } from '@temporalio/workflow';
 import { longRunningChildWorkflow } from './child-workflows';
 
@@ -574,13 +633,14 @@ export async function fireAndForgetParentWorkflow(data: string): Promise<void> {
   // Start child with ABANDON policy - child survives parent completion
   await startChild(longRunningChildWorkflow, {
     args: [data],
-    parentClosePolicy: ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON,
+    parentClosePolicy: ParentClosePolicy.ABANDON,
   });
 
   // startChild resolves once the child has started
   // Parent completes, child continues independently
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -596,11 +656,13 @@ The following example conditionally starts different Child Workflows based on bu
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-child-workflows-conditional-->
+[python-sandbox/design-patterns/child-workflows/conditional_parent.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/child-workflows/conditional_parent.py)
+```py
 from temporalio import workflow
 
-from child_workflows import ApprovalWorkflow, FulfillmentWorkflow
+from child_workflows import ApprovalWorkflow, FulfillmentWorkflow, Order
+
 
 @workflow.defn
 class ConditionalParentWorkflow:
@@ -622,44 +684,50 @@ class ConditionalParentWorkflow:
             id=f"fulfillment-{order.id}",
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-child-workflows-conditional-->
+[go-sandbox/design-patterns/child-workflows/conditional_parent.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/child-workflows/conditional_parent.go)
 ```go
-// conditional_parent_workflow.go
+import "go.temporal.io/sdk/workflow"
+
 func ConditionalParentWorkflow(ctx workflow.Context, order Order) (string, error) {
-    cwo := workflow.ChildWorkflowOptions{}
-    ctx = workflow.WithChildOptions(ctx, cwo)
+	cwo := workflow.ChildWorkflowOptions{}
+	ctx = workflow.WithChildOptions(ctx, cwo)
 
-    if order.RequiresApproval {
-        var approved bool
-        err := workflow.ExecuteChildWorkflow(ctx, ApprovalWorkflow, order).Get(ctx, &approved)
-        if err != nil {
-            return "", err
-        }
+	if order.RequiresApproval {
+		var approved bool
+		err := workflow.ExecuteChildWorkflow(ctx, ApprovalWorkflow, order).Get(ctx, &approved)
+		if err != nil {
+			return "", err
+		}
 
-        if !approved {
-            return "Order rejected", nil
-        }
-    }
+		if !approved {
+			return "Order rejected", nil
+		}
+	}
 
-    var result string
-    err := workflow.ExecuteChildWorkflow(ctx, FulfillmentWorkflow, order).Get(ctx, &result)
-    if err != nil {
-        return "", err
-    }
+	var result string
+	err := workflow.ExecuteChildWorkflow(ctx, FulfillmentWorkflow, order).Get(ctx, &result)
+	if err != nil {
+		return "", err
+	}
 
-    return result, nil
+	return result, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-child-workflows-conditional-->
+[java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ConditionalParentWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/child-workflows/src/main/java/io/temporal/docs/designpatterns/childworkflows/ConditionalParentWorkflowImpl.java)
 ```java
-// ConditionalParentWorkflowImpl.java
-public class ConditionalParentWorkflowImpl implements ParentWorkflow {
+public class ConditionalParentWorkflowImpl implements ConditionalParentWorkflow {
   @Override
   public String execute(Order order) {
     if (order.requiresApproval()) {
@@ -676,14 +744,16 @@ public class ConditionalParentWorkflowImpl implements ParentWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-child-workflows-conditional-->
+[typescript-sandbox/src/design-patterns/child-workflows/conditional-parent.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/child-workflows/conditional-parent.ts)
+```ts
 import { executeChild } from '@temporalio/workflow';
-import { approvalWorkflow, fulfillmentWorkflow } from './child-workflows';
+import { approvalWorkflow, fulfillmentWorkflow, Order } from './child-workflows';
 
 export async function conditionalParentWorkflow(order: Order): Promise<string> {
   if (order.requiresApproval) {
@@ -701,6 +771,7 @@ export async function conditionalParentWorkflow(order: Order): Promise<string> {
   });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
