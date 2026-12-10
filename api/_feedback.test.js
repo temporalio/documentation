@@ -8,6 +8,7 @@ const Module = require('node:module');
 
 const HANDLER_PATH = require.resolve('./feedback');
 const LOG_PATH = require.resolve('./_log');
+const CORE_PATH = require.resolve('./_feedback-core');
 const DOCS = 'https://docs.temporal.io';
 
 const BASE_ENV = { FEEDBACK_LOG_SALT: 'salt', FEEDBACK_BLOB_READ_WRITE_TOKEN: 'feedback-token' };
@@ -67,11 +68,13 @@ afterEach(() => {
   }
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
 });
 
 function load() {
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
   return require('./feedback');
 }
 

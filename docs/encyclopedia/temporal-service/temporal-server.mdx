@@ -32,7 +32,8 @@ The Temporal Server consists of four independently scalable services:
 For example, a real-life production deployment can have 5 Frontend, 15 History, 17 Matching, and 3 Worker Services per Temporal Service.
 
 The Temporal Server services can run independently or be grouped together into shared processes on one or more physical or virtual machines.
-For live (production) environments, we recommend that each service runs independently, because each one has different scaling requirements and troubleshooting becomes easier.
+For high-throughput production environments, we recommend that each service runs independently, because each one has different scaling requirements and troubleshooting becomes easier.
+A small deployment can run all four services in one process. See [Run a small self-hosted Temporal Service](/self-hosted-guide/small-deployment).
 The History, Matching, and Worker Services can scale horizontally within a Temporal Service.
 The Frontend Service scales differently than the others because it has no sharding or partitioning; it is just stateless.
 
@@ -54,13 +55,17 @@ All Temporal Server releases abide by the [Semantic Versioning Specification](ht
 We support upgrade paths from every version beginning with Temporal v1.7.0.
 For details on upgrading your Temporal Service, see [Upgrade Server](/self-hosted-guide/upgrade-server#upgrade-server).
 
-We provide maintenance support for previously published minor and major versions by continuing to release critical bug fixes related to security, the prevention of data loss, and reliability, whenever they are found.
-
 We aim to publish incremental upgrade guides for each minor and major version, which include specifics about dependency upgrades that we have tested for (such as Cassandra 3.0 -> 3.11).
 
-We offer maintenance support of the last three **minor** versions after a release and do not plan to "backport" patches beyond that.
+We provide maintenance support for the three most recent **minor** versions, including the latest release.
+Maintenance support means we release patches for critical bugs, such as security, data-loss, or reliability bugs.
+We don't backport fixes to older minor versions.
 
-We offer maintenance support of **major** versions for at least 12 months after a GA release, and we provide at least 6 months' notice before EOL/deprecating support.
+When we release a new minor version, the oldest supported minor version leaves maintenance support.
+For example, while v1.32 is the latest minor version, v1.30, v1.31, and v1.32 receive patches and v1.29 doesn't.
+Minor versions don't ship on a fixed schedule, so support for a minor version doesn't end on a fixed date.
+
+We provide maintenance support for **major** versions for at least 12 months after a GA release, and we give at least 6 months' notice before support ends.
 
 **Dependencies**
 
@@ -196,15 +201,16 @@ Ports are configurable in the Temporal Service configuration.
 
 ## What is a Retention Period? {/* #retention-period */}
 
-Retention Period is the duration for which the Temporal Service stores data associated with closed Workflow Executions on a Namespace in the Persistence store.
+Retention Period is the duration for which the Temporal Service stores data for closed Executions on a Namespace in the Persistence store.
+Closed Executions include Workflow Executions, [Standalone Activity](/standalone-activity) Executions, and [Standalone Nexus Operation](/standalone-nexus-operation) Executions.
 
 - [How to set the Retention Period for a Namespace](/cli/command-reference/operator#create)
 - [How to set the Retention Period for a Namespace using the Go SDK](/develop/go/client/namespaces)
 - [How to set the Retention Period for a Namespace using the Java SDK](/develop/java/client/namespaces)
 
-A Retention Period applies to all closed Workflow Executions within a [Namespace](/namespaces) and is set when the Namespace is registered.
+A Retention Period is set when the [Namespace](/namespaces) is registered.
 
-The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Workflow Execution on that Namespace.
+The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Execution on that Namespace.
 
 The minimum Retention Period is 1 hour for a local Namespace and 1 day for a global Namespace that replicates across clusters.
 On Temporal Service version 1.18 and later, the maximum Retention Period value for Namespaces can be set to anything over the minimum requirement of 1 day. Ensure that your Persistence store has enough capacity for the storage.
@@ -214,15 +220,20 @@ Setting the Retention Period to 0 results in the error _A valid retention period
 If you don't set the Retention Period value when using the [`temporal operator namespace create`](/cli/command-reference/operator#create) command, it defaults to 3 days.
 If you don't set the Retention Period value when using the Register Namespace Request API, it returns an error.
 
-When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Workflow Executions that close after the change is saved.
+When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Executions that close after the change is saved.
 
 :::info
 
-Changing the Retention Period does NOT affect existing closed Workflow Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
+Changing the Retention Period does NOT affect existing closed Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
 
 ::: 
 
-### Manual cleanup of closed Workflow Executions
+### Delete closed Executions before the Retention Period ends {/* #manual-cleanup-of-closed-workflow-executions */}
 
-For cases where you need to remove closed Workflow Executions before their retention timer expires, you can use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
-This is particularly useful along with reducing the Retention Period to clean up previously closed Workflow Executions to reduce storage costs.
+To remove a closed Execution before its Retention Period ends, use the delete command for its type:
+
+- For a Workflow Execution, use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
+- For a Standalone Activity Execution, use [`temporal activity delete`](/cli/command-reference/activity#delete).
+- For a Standalone Nexus Operation Execution, use [`temporal nexus operation delete`](/cli/command-reference/nexus#delete).
+
+After you shorten the Retention Period, delete previously closed Executions this way to reduce storage costs.

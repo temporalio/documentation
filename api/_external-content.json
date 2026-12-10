@@ -379,6 +379,11 @@
   "description": "Take your first steps into building apps with Temporal and TypeScript by setting up your development environment, exploring how Temporal Applications work, and diving into the documentation.",
   "url": "https://learn.temporal.io/getting_started/typescript/"
  },
+ "https://learn.temporal.io/getting_started/typescript/build_an_order": {
+  "title": "Build an Order That Can't Get Stuck",
+  "description": "Break a food delivery app on purpose, then make it durable by writing your first Temporal Workflow in TypeScript, in a hands-on Instruqt lab with nothing to install.",
+  "url": "https://learn.temporal.io/getting_started/typescript/build_an_order/"
+ },
  "https://learn.temporal.io/getting_started/typescript/dev_environment": {
   "title": "Set up a local development environment for Temporal and TypeScript",
   "description": "Set up a local development environment for developing Temporal applications using the TypeScript programming language.",
@@ -403,6 +408,11 @@
   "title": "Replay 2023 Temporal Workshops",
   "description": "Thanks for attending the Temporal workshops at Replay 2023. You'll find the slides and code repositories for the workshops here:",
   "url": "https://learn.temporal.io/replay2023/"
+ },
+ "https://learn.temporal.io/see-temporal-in-action": {
+  "title": "See Temporal in Action",
+  "description": "Learn how durable applications survive crashes and outages by breaking one yourself. Hands-on, no code or sign-up required.",
+  "url": "https://learn.temporal.io/see-temporal-in-action/"
  },
  "https://learn.temporal.io/tutorials": {
   "title": "Project-Based Tutorials",
@@ -744,6 +754,11 @@
   "description": "Temporal Standalone Activities give background jobs a durable record from submission to outcome, with built-in retries, visibility, and lifecycle control.",
   "url": "https://temporal.io/blog/a-better-job-queue-with-temporal-standalone-activities"
  },
+ "https://temporal.io/blog/a-conversation-with-zoominfo": {
+  "title": "How ZoomInfo keeps customer AI requests first in line with Temporal",
+  "description": "See how ZoomInfo uses Temporal to coordinate tens of thousands of concurrent AI agents, prioritize customer work, and manage retries at scale.",
+  "url": "https://temporal.io/blog/a-conversation-with-zoominfo"
+ },
  "https://temporal.io/blog/a-letter-from-samar-one-year-as-ceo": {
   "title": "A letter from Samar—one year as CEO of Temporal",
   "description": "Samar shares reflections from their first year as CEO of Temporal — a year marked by growth, leadership hires, major product launches, and a Series C milestone. See what’s ahead for the team and community.",
@@ -983,6 +998,11 @@
   "title": "Building a persistent conversational AI chatbot with Temporal",
   "description": "Build a persistent, infinitely scalable chatbot with Temporal Workflows — stateless apps, full conversation history across restarts, and resilient retries in Java/Quarkus.",
   "url": "https://temporal.io/blog/building-a-persistent-conversational-ai-chatbot-with-temporal"
+ },
+ "https://temporal.io/blog/building-a-reliable-ai-agent-with-oscar": {
+  "title": "Building a reliable AI agent with OSCAR",
+  "description": "Learn how to take a Spring AI agent from prototype to production with Temporal, adding durable execution, retries, observability, and human approval.",
+  "url": "https://temporal.io/blog/building-a-reliable-ai-agent-with-oscar"
  },
  "https://temporal.io/blog/building-ai-agents-that-overcome-the-complexity-cliff": {
   "title": "Building AI agents that overcome the complexity cliff",
@@ -1339,6 +1359,11 @@
   "description": "Recently shipped features, real-world fixes from the field, a Builder Spotlight straight from the Code Exchange, fresh AI how-tos, and where to meet us live.",
   "url": "https://temporal.io/blog/durable-digest-november-2025"
  },
+ "https://temporal.io/blog/durable-digest-november-highlights": {
+  "title": "Durable Digest: November 2026",
+  "description": "Explore new integrations, hands-on tutorials, and examples of building reliable applications.",
+  "url": "https://temporal.io/blog/durable-digest-november-highlights"
+ },
  "https://temporal.io/blog/durable-digest-october-2022": {
   "title": "Durable Digest: October 2022",
   "description": "Explore Temporal's October updates: Cloud UI beta, Scheduled Actions, Batch API, Go workshop, and community highlights from GopherCon and Strange Loop 2022.",
@@ -1449,6 +1474,11 @@
   "description": "Discover why Event-Driven Architecture falls short at scale and how Durable Execution with Temporal simplifies distributed systems for better reliability.",
   "url": "https://temporal.io/blog/events-are-the-wrong-abstraction-rethinking-distributed-systems"
  },
+ "https://temporal.io/blog/everyone-has-an-ai-plan-until-reality-hits": {
+  "title": "Everyone has an AI plan until reality hits",
+  "description": "AI automation costs go beyond tokens. Learn how Temporal’s Durable Execution supports retries, human approvals, and recovery when systems fail.",
+  "url": "https://temporal.io/blog/everyone-has-an-ai-plan-until-reality-hits"
+ },
  "https://temporal.io/blog/expanding-temporal-clouds-high-availability-offerings": {
   "title": "Temporal Cloud Expands High Availability: Multi-Region & Same-Region Replication",
   "description": "Learn about Temporal Cloud’s expanded High Availability features, including Multi-region Replication (GA) and Same-region Replication (Public Preview), ensuring seamless failover and 99.99% SLA for business-critical workflows.",
@@ -1468,6 +1498,11 @@
   "title": "From FileUploadWorkflow to creative OS: How Layer scaled on Temporal",
   "description": "How Layer went from a handful of Temporal Workflows to 50 in production. The architecture, the lessons, and what broke along the way.",
   "url": "https://temporal.io/blog/fileuploadworkflow-creative-os-layer-scaled-temporal"
+ },
+ "https://temporal.io/blog/focus-on-the-workflow-pay-for-the-actions": {
+  "title": "Focus on the Workflow. Pay for the Actions.",
+  "description": "Learn how Temporal Cloud Actions make usage-based pricing easier to forecast, track, and optimize around the Workflows your application runs.",
+  "url": "https://temporal.io/blog/focus-on-the-workflow-pay-for-the-actions"
  },
  "https://temporal.io/blog/forrester-study-confirms-temporal-cloud-delivers-201-percent-roi": {
   "title": "Temporal Cloud ROI: 201% According to Forrester TEI™ Study",
@@ -1619,10 +1654,20 @@
   "description": "A conversation with Frank Hidalgo, former CTO of StackAI, now part of Asana and Hien Phan: how Temporal cut indexing failures from 20% to below 0.1%.",
   "url": "https://temporal.io/blog/how-stackai-used-temporal-cut-indexing-failures-from-20-percent-to-below-1-percent"
  },
+ "https://temporal.io/blog/how-temporal-cloud-replaced-cross-namespace-activities-with-nexus": {
+  "title": "How Temporal Cloud moved cross-Namespace calls to Nexus",
+  "description": "Temporal Cloud replaced about 70 cross-Namespace Activities with Nexus Operations. See what changed, how debugging got easier, and what to plan for.",
+  "url": "https://temporal.io/blog/how-temporal-cloud-replaced-cross-namespace-activities-with-nexus"
+ },
  "https://temporal.io/blog/how-temporal-powers-workflows-at-heygen": {
   "title": "How HeyGen runs millions of AI workflows on Temporal",
   "description": "HeyGen replaced a brittle job-queue system with Temporal, coordinating millions of daily workflow runs across a multi-cloud GPU fleet.",
   "url": "https://temporal.io/blog/how-temporal-powers-workflows-at-heygen"
+ },
+ "https://temporal.io/blog/how-to-aggregate-test-results-across-teams-with-temporal-nexus": {
+  "title": "Aggregate test results across teams with Temporal Nexus",
+  "description": "How Temporal’s Release Engineering team used a Nexus Operation and a shared report format to collect test results from many teams in one place.",
+  "url": "https://temporal.io/blog/how-to-aggregate-test-results-across-teams-with-temporal-nexus"
  },
  "https://temporal.io/blog/how-to-build-a-resilient-platform-control-plane-with-temporal": {
   "title": "How to build a resilient platform control plane with Temporal",
@@ -1703,6 +1748,11 @@
   "title": "What is idempotency? And why it matters for durable systems",
   "description": "Learn what idempotency means in programming and distributed systems. Discover how Temporal helps manage retries and durability with real-world examples.",
   "url": "https://temporal.io/blog/idempotency-and-durable-execution"
+ },
+ "https://temporal.io/blog/idempotent-workflows-temporal": {
+  "title": "How to make a Temporal Workflow idempotent",
+  "description": "Idempotent Activities are the first step. Use Workflow IDs and derived Activity keys to make a Temporal Workflow idempotent across retries and Resets.",
+  "url": "https://temporal.io/blog/idempotent-workflows-temporal"
  },
  "https://temporal.io/blog/ignition-flashing-2-300-conference-badges-with-temporal": {
   "title": "Ignition: Flashing 2,300 conference badges with Temporal",
@@ -1884,6 +1934,11 @@
   "description": "Now in Public Preview: Multi-region Namespaces (formerly Global Namespaces) enable seamless failover and 99.99% availability—no manual config required.",
   "url": "https://temporal.io/blog/maximizing-availability-with-multi-region-namespaces"
  },
+ "https://temporal.io/blog/measuring-temporal-workflow-health-with-opentelemetry-and-parseable": {
+  "title": "Measuring Temporal Workflow health with OpenTelemetry and Parseable",
+  "description": "Learn how to combine Temporal SDK metrics, lifecycle events, and traces in Parseable to spot retries, queue delays, and Workflow performance issues.",
+  "url": "https://temporal.io/blog/measuring-temporal-workflow-health-with-opentelemetry-and-parseable"
+ },
  "https://temporal.io/blog/media-processing-workflows": {
   "title": "Media processing Workflow solution",
   "description": "Dive into a media processing problem that requires high reliability and fault tolerance, and see how using Temporal can help build a robust solution.",
@@ -1900,7 +1955,7 @@
   "url": "https://temporal.io/blog/migrating-temporal-clouds-billing-store-to-clickhouse"
  },
  "https://temporal.io/blog/migrating-temporal-workflows-to-aws-lambda": {
-  "title": "From dedicated Workers to Serverless Workers: Migrating Temporal Workflows to AWS Lambda",
+  "title": "Migrate Temporal Workers to AWS Lambda",
   "description": "Learn to migrate Temporal Workers from dedicated infrastructure to AWS Lambda with Serverless Workers, with guidance on deployment, versioning, and testing.",
   "url": "https://temporal.io/blog/migrating-temporal-workflows-to-aws-lambda"
  },
@@ -2149,6 +2204,11 @@
   "description": "Route ML, analytics, and CPU Activities to separate Temporal Task Queues. Cut GPU costs by 60-80% while scaling each Worker pool independently.",
   "url": "https://temporal.io/blog/route-specialized-workloads"
  },
+ "https://temporal.io/blog/running-doom-as-a-temporal-workflow": {
+  "title": "DOOM, durably: Running DOOM as a Temporal Workflow",
+  "description": "See how DOOM runs as a Temporal Workflow, using deterministic inputs, replay, and Durable Execution to survive crashes, resume games, and even rewind death.",
+  "url": "https://temporal.io/blog/running-doom-as-a-temporal-workflow"
+ },
  "https://temporal.io/blog/running-github-actions-temporal-guide": {
   "title": "Running GitHub Actions through Temporal: A complete guide",
   "description": "If you're trying to figure out how to run GitHub Actions through Temporal, our software engineers will walk you through it.",
@@ -2191,8 +2251,13 @@
  },
  "https://temporal.io/blog/securing-self-hosted-temporal-cross-cluster-replication-with-mtls": {
   "title": "Securing self-hosted Temporal cross-cluster replication with mTLS",
-  "description": "Learn how to secure self-hosted Temporal cross-cluster replication with mTLS, including certificates, cluster configuration, failover, and testing.",
+  "description": "Learn how to secure self-hosted Temporal cross-cluster replication with mTLS, including certificates, configuration, failover, and testing.",
   "url": "https://temporal.io/blog/securing-self-hosted-temporal-cross-cluster-replication-with-mtls"
+ },
+ "https://temporal.io/blog/security-that-compounds": {
+  "title": "Security that compounds",
+  "description": "See how Temporal’s security team combines AI agents, shared security knowledge, and deterministic controls to investigate risks and scale security work.",
+  "url": "https://temporal.io/blog/security-that-compounds"
  },
  "https://temporal.io/blog/self-paced-temporal-101-training": {
   "title": "Self-paced Temporal 101 training: Learn anywhere and anytime",
@@ -2359,6 +2424,11 @@
   "description": "Temporal's new Agent Harness brings durable execution, tool-call approvals, and typed interfaces to production AI agents. An early look.",
   "url": "https://temporal.io/blog/temporal-agent-harness-durable-agent-infrastructure"
  },
+ "https://temporal.io/blog/temporal-ai-partner-ecosystem": {
+  "title": "Building Durable Execution into the production AI ecosystem",
+  "description": "The Temporal AI Partner Ecosystem brings Durable Execution to the tools you use to build AI agents that recover from failures and wait for human review.",
+  "url": "https://temporal.io/blog/temporal-ai-partner-ecosystem"
+ },
  "https://temporal.io/blog/temporal-and-aws-a-partnership-built-for-production-grade-ai": {
   "title": "Temporal and AWS: A partnership built for production-grade AI",
   "description": "See how AWS and Temporal are deepening their partnership to bring durable execution to production AI agents across Strands, AgentCore, and Lambda.",
@@ -2448,6 +2518,11 @@
   "title": "LangGraph in production: Temporal's LangGraph Plugin adds Durable Execution",
   "description": "LangGraph agents now run on Temporal: automatic crash recovery, free human-in-the-loop waits, and full observability via new LangSmith integration.",
   "url": "https://temporal.io/blog/temporal-langgraph-plugin-durable-execution"
+ },
+ "https://temporal.io/blog/temporal-named-to-2026-ai-100": {
+  "title": "Temporal is named to the 2026 AI 100 as teams ask more of their AI infrastructure",
+  "description": "Temporal joins the inaugural 2026 AI 100. Why reliability and Durable Execution matter as AI agents run for weeks and must survive failures in production.",
+  "url": "https://temporal.io/blog/temporal-named-to-2026-ai-100"
  },
  "https://temporal.io/blog/temporal-nexus-now-available": {
   "title": "Temporal Nexus is now generally available",

@@ -126,7 +126,7 @@ The following features are not supported yet:
     v1.32.1 lists the Standalone Nexus Operation APIs for selective forwarding, Standalone Nexus
     Operations are not supported on these Namespaces.
 
-Delete is supported by the Temporal Service. Neither the Temporal CLI nor the SDKs expose it yet.
+Delete is supported by the Temporal Service and by Temporal CLI v1.10.0 and later. The SDKs don't expose it yet.
 
 ## Temporal CLI support
 
@@ -158,10 +158,11 @@ Which should output v1.9.0 or higher.
 :::
 
 The `temporal nexus operation` subcommand supports Standalone Nexus Operations with commands
-including: `start`, `execute`, `result`, `list`, `count`, `describe`, `cancel`, and `terminate`.
+including: `start`, `execute`, `result`, `list`, `count`, `describe`, `cancel`, `terminate`, and `delete` (v1.10.0 and later).
 The Nexus Endpoint must already exist on the server — create it with
 [`temporal operator nexus endpoint create`](/cli/command-reference/operator#create-1).
 
 ## Temporal Cloud support
 
 Standalone Nexus Operations in Temporal Cloud are available at [Public Preview](/evaluate/product-release-stages#public-preview), with [formal support](/evaluate/cloud/support#support-ticket).
+Standalone Nexus Operation Executions count toward [Active and Retained Storage](/cloud/pricing#storage) in the caller Namespace, like Workflow Executions.

@@ -71,18 +71,28 @@ They track billable operations within the Temporal Cloud Service, such as starti
 
 ### Storage {/* #storage */}
 
-**How Workflow Storage works**
+**How storage works**
 
-A Workflow's execution might exist for a few seconds, a day, month, or even forever.
-The Temporal Service stores the Workflow Execution's [Event History](/workflow-execution/event#event-history).
-Under this framework, a Workflow Execution has only two states, open (Active Storage) or closed (Retained Storage).
+Temporal Cloud stores the state of each Execution in your Namespace, such as a Workflow Execution's [Event History](/workflow-execution/event#event-history).
 
-- _Active Storage_ measures the amount of storage used by active Workflows.
-
-- When the execution of a Workflow finishes, Temporal Cloud stores Event History for a defined [Retention Period](/temporal-service/temporal-server#retention-period), which is set by the user per Namespace.
-  This is _Retained Storage_.
+- _Active Storage_ measures the storage used by open Executions.
+- _Retained Storage_ measures the storage used by closed Executions, which Temporal Cloud keeps for the [Retention Period](/temporal-service/temporal-server#retention-period) you set for each Namespace.
   Typical uses of Retained Storage include compliance, debugging, workload refresh, and business analytics.
-  When closed Workflow Histories need to be retained for more than the 90-day maximum period on Temporal Cloud, we recommend using our [**Export**](/cloud/export) feature.
+  To keep closed Workflow Histories longer than the 90-day maximum on Temporal Cloud, use [Export](/cloud/export).
+
+Storage isn't limited to Workflows.
+Primitives that count toward Active and Retained Storage include:
+
+- [Workflow Executions](/workflow-execution).
+  Activities and Nexus Operations that a Workflow calls are recorded in that Workflow's Event History.
+- [Standalone Activity Executions](/standalone-activity).
+- [Standalone Nexus Operation Executions](/standalone-nexus-operation), in the caller Namespace.
+  Workflows and Activities that the Operation handler starts count toward the handler Namespace.
+- [Schedules](/schedule).
+  A Schedule counts toward Active Storage for as long as it exists.
+  See [Schedule limitations](/schedule#limitations) for what counts after you delete it.
+- [Batch operations](/cli/command-reference/batch), which Temporal runs as Workflow Executions in your Namespace.
+  A Batch operation's storage is separate from the storage of the Executions it acts on.
 
 Storage usage is measured in gigabyte-hours (GBh).
 
@@ -142,15 +152,6 @@ You are billed for Active and Retained Storage as follows:
 | ----------- | ----------------------- |
 | Retained | &#36;0.00105 |
 | Active | &#36;0.042 |
-
-:::tip Storage costs are also affected by Temporal System Workflows that back features such as:
-
-- [Schedules](/schedule): Each Scheduled Workflow contributes to storage usage. Supplied inputs, outputs, and failures all account for the storage usage incurred from Scheduled Workflows.
-- [Batch jobs](/cli/command-reference/batch): Batch Workflow executions also consume storage.
-
-These Workflow executions contribute to overall active and retained storage consumption.
-
-:::
 
 **Example**
 
