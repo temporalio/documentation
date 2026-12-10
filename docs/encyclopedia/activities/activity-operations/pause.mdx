@@ -36,7 +36,7 @@ Pausing an already paused Activity has no effect. Pausing a completed Activity r
 
 Pause interrupts an Activity on its next [Heartbeat](/encyclopedia/detecting-activity-failures#activity-heartbeat).
 Depending on the SDK, Activity code receives an exception or context cancellation. See
-[Detect Pause in Activity code](#detect-pause-in-activity-code).
+[Detect pause in Activity code](#detect-pause-in-activity-code).
 
 An Activity without Heartbeat can keep running after you pause it. If the attempt succeeds, Temporal delivers the
 result as usual. If the attempt fails with retries remaining, Pause holds the next attempt.
@@ -72,7 +72,7 @@ temporal activity pause \
 Check whether the Activity is paused in the [CLI or UI](/activity-operations#observability).
 See the [CLI reference for `temporal activity pause`](/cli/command-reference/activity#pause) for all options.
 
-## Detect Pause in Activity code
+## Detect pause in Activity code
 
 Activities with Heartbeat can detect that an interruption was caused by Pause rather than a timeout or Workflow
 Cancellation. A paused Activity resumes later. A Cancelled Activity doesn't. Your Activity code may need to handle these
@@ -86,7 +86,7 @@ cases differently, for example releasing held resources on Pause while preservin
 | Python     | v1.12.0+ | Check `cancellation_details().paused` on `asyncio.CancelledError`    |
 | .NET       | v1.7.0+  | Check `CancellationDetails.IsPaused` on `OperationCanceledException` |
 
-## Interaction with Workflow Pause
+## Interaction with Workflow pause
 
 [Workflow Pause](/encyclopedia/workflow/workflow-pause) and Activity Pause are independent. Both stop Activity retries,
 but they must be unpaused separately.

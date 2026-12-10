@@ -55,7 +55,7 @@ See the [CLI reference for `temporal activity unpause`](/cli/command-reference/a
   to avoid overwhelming a recovering service.
 - **Unpausing doesn't override Workflow Pause.** If the parent Workflow is also paused, unpausing the Activity alone
   isn't enough. Both must be unpaused before the Activity resumes. See
-  [Interaction with Workflow Pause](/activity-operations/pause#interaction-with-workflow-pause).
+  [Interaction with Workflow pause](/activity-operations/pause#interaction-with-workflow-pause).
 - **Unpause doesn't interrupt or duplicate an in-flight execution.** If an Activity without Heartbeat is still running
   when you unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
   in-flight execution fails, the next retry proceeds normally.
