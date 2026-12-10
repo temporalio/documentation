@@ -132,9 +132,11 @@ Temporal records the authenticated Principal (i.e. user or service) behind each 
 
 The Temporal Service sets the Principal from the authenticated caller, so client code can't forge it. This differs from the `identity` field, which SDK clients and Workers set themselves and which isn't suitable for an audit record. See [Worker Identity](/workers#worker-identity).
 
-The Temporal Service sets the Principal from the authenticated caller. Client code can't forge it.
-Don't use the `identity` field as an audit record. SDK clients and Workers set it themselves. See [Worker Identity](/workers#worker-identity).
-Temporal Cloud sets the Principal for you. On self-hosted Temporal, the Authorizer sets it.
+With Principal Attribution you can:
+
+- **Meet audit and compliance requirements.** Show a reviewer exactly which user or service performed each action.
+- **Investigate incidents faster.** Trace an unexpected start, Signal, cancellation, or termination back to the caller or Worker that made it.
+- **Support access governance and accountability.** See who is acting on your Workflows and Activities, based on credentials Temporal has verified.
 
 The Temporal Service authorizes each API call with the credentials of the caller that made it.
 When a Worker runs an Activity, the Temporal Service doesn't re-check the permissions of the user who started the Workflow or Standalone Activity.
