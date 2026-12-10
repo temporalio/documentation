@@ -201,13 +201,14 @@ Ports are configurable in the Temporal Service configuration.
 
 ## What is a Retention Period? {/* #retention-period */}
 
-Retention Period is the duration for which the Temporal Service stores data associated with closed Workflow Executions on a Namespace in the Persistence store.
+Retention Period is the duration for which the Temporal Service stores data for closed Executions on a Namespace in the Persistence store.
+Closed Executions include Workflow Executions, [Standalone Activity](/standalone-activity) Executions, and [Standalone Nexus Operation](/standalone-nexus-operation) Executions.
 
 - [How to set the Retention Period for a Namespace](/cli/command-reference/operator#create)
 - [How to set the Retention Period for a Namespace using the Go SDK](/develop/go/client/namespaces)
 - [How to set the Retention Period for a Namespace using the Java SDK](/develop/java/client/namespaces)
 
-A Retention Period applies to all closed Workflow Executions within a [Namespace](/namespaces) and is set when the Namespace is registered.
+A Retention Period is set when the [Namespace](/namespaces) is registered.
 
 The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Workflow Execution on that Namespace.
 

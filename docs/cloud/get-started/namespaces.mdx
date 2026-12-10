@@ -439,12 +439,12 @@ Namespace.
 1. In the **Delete Namespace** dialog, type `DELETE` to confirm the deletion of that Namespace.
 1. Select **Delete**.
 
-After deleting a Temporal Cloud Namespace, the Temporal Service immediately removes the Namespace's Workflow Executions
-and Task Queues. Make sure all Workflows have been completed, canceled, or terminated before removing a Namespace. The
-Namespace removal is permanent.
+After deleting a Temporal Cloud Namespace, the Temporal Service immediately removes its Task Queues and any open
+Executions. Before removing a Namespace, make sure all Workflow Executions, Standalone Activity Executions, and
+Standalone Nexus Operation Executions have closed. The Namespace removal is permanent.
 
-Closed Workflow Histories remain in Temporal storage until the user-defined retention period expires. This period
-reflects the policy in effect when the Workflow Execution was closed.
+Data for closed Executions, such as a Workflow Execution's Event History, remains in Temporal storage until the
+user-defined retention period expires. The period that applies is the one in effect when each Execution closed.
 
 For further questions or concerns, contact [Support](/evaluate/cloud/support#support-ticket).
 
