@@ -210,7 +210,7 @@ Closed Executions include Workflow Executions, [Standalone Activity](/standalone
 
 A Retention Period is set when the [Namespace](/namespaces) is registered.
 
-The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Workflow Execution on that Namespace.
+The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Execution on that Namespace.
 
 The minimum Retention Period is 1 hour for a local Namespace and 1 day for a global Namespace that replicates across clusters.
 On Temporal Service version 1.18 and later, the maximum Retention Period value for Namespaces can be set to anything over the minimum requirement of 1 day. Ensure that your Persistence store has enough capacity for the storage.
@@ -220,15 +220,20 @@ Setting the Retention Period to 0 results in the error _A valid retention period
 If you don't set the Retention Period value when using the [`temporal operator namespace create`](/cli/command-reference/operator#create) command, it defaults to 3 days.
 If you don't set the Retention Period value when using the Register Namespace Request API, it returns an error.
 
-When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Workflow Executions that close after the change is saved.
+When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Executions that close after the change is saved.
 
 :::info
 
-Changing the Retention Period does NOT affect existing closed Workflow Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
+Changing the Retention Period does NOT affect existing closed Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
 
 ::: 
 
-### Manual cleanup of closed Workflow Executions
+### Delete closed Executions before the Retention Period ends {/* #manual-cleanup-of-closed-workflow-executions */}
 
-For cases where you need to remove closed Workflow Executions before their retention timer expires, you can use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
-This is particularly useful along with reducing the Retention Period to clean up previously closed Workflow Executions to reduce storage costs.
+To remove a closed Execution before its Retention Period ends, use the delete command for its type:
+
+- For a Workflow Execution, use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
+- For a Standalone Activity Execution, use [`temporal activity delete`](/cli/command-reference/activity#delete).
+- For a Standalone Nexus Operation Execution, use [`temporal nexus operation delete`](/cli/command-reference/nexus#delete).
+
+After you shorten the Retention Period, delete previously closed Executions this way to reduce storage costs.
