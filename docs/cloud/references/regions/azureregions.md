@@ -9,12 +9,12 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
-  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
-  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
-  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
-  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
-  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-1` _(same country)_
+  - `aws-us-east-2` _(same country)_
+  - `aws-us-west-2` _(same country)_
+  - `gcp-us-central1` _(same country)_
+  - `gcp-us-west1` _(same country)_
+  - `gcp-us-east4` _(same country)_
   - `aws-ca-central-1`
 
 ### Australia {/* #azure-australia */}
@@ -28,4 +28,4 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-ap-southeast-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ap-southeast-2` _(same country)_
