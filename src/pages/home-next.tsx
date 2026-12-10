@@ -13,7 +13,9 @@ import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../c
 import { SDKS } from '../constants/sdks';
 import SdkSvg from '../components/elements/SdkSvgs/SdkSvg';
 import { BASE_RELEASE_STAGES } from '../components/elements/ReleaseNoteHeader/releaseStage';
+import ReactMarkdown from 'react-markdown';
 import { loadKapa, openKapa } from '../utils/kapa';
+import { answerLink, rateAnswer, requestAnswer } from '../utils/homeChat';
 import { trackEvent } from '../utils/analytics';
 import {
   sdkLinks,
@@ -130,6 +132,388 @@ function useSearchResults(query: string, language: string | null): { results: Re
   return { results, status };
 }
 
+type Source = { title: string; url: string; external: boolean };
+type Turn = {
+  question: string;
+  answer: string;
+  sources: Source[];
+  linkAllowlist: string[];
+  status: 'streaming' | 'done' | 'error';
+  error: string | null;
+  questionAnswerId: string | null;
+  rating: 'upvote' | 'downvote' | null;
+  // Whether Kapa has accepted the rating, so thanks are said only after it has.
+  ratingSaved: boolean;
+  ratingFailed: boolean;
+};
+type AskSource = 'input' | 'suggestion' | 'follow-up';
+
+// Production has no /api/home-chat (see readme/HOME-CHAT.md), so there the
+// page opens the Kapa widget, which answers on docs.temporal.io.
+function usesWidget(): boolean {
+  return typeof window !== 'undefined' && window.location.hostname === 'docs.temporal.io';
+}
+
+// One Ask AI conversation, answered on the page through /api/home-chat instead
+// of in the Kapa widget. A question from the search box or a suggestion starts
+// a new conversation; a follow-up continues the current one in Kapa's thread.
+function useConversation(language: string | null) {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  // Counts conversations, so the panel can move focus to each new one.
+  const [conversation, setConversation] = useState(0);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  // The same thread ID for callbacks that outlive a render.
+  const threadRef = useRef<string | null>(null);
+  const inFlight = useRef<AbortController | null>(null);
+  // How many turns the conversation has, kept outside state so a new turn
+  // knows its index before React renders it.
+  const turnCount = useRef(0);
+  const ratingsSent = useRef(new Set<string>());
+  // On docs.temporal.io: whether the Kapa widget failed to load.
+  const [widgetFailed, setWidgetFailed] = useState(false);
+
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  const setThread = (id: string | null) => {
+    threadRef.current = id;
+    setThreadId(id);
+  };
+
+  const update = (index: number, change: (turn: Turn) => Partial<Turn>) =>
+    setTurns((current) => current.map((turn, i) => (i === index ? { ...turn, ...change(turn) } : turn)));
+
+  const ask = (question: string, source: AskSource) => {
+    const query = question.trim();
+    if (!query) return;
+
+    if (usesWidget()) {
+      setWidgetFailed(false);
+      openKapa({ query, submit: true }).then((loaded: boolean) => {
+        if (!loaded) setWidgetFailed(true);
+        trackEvent('Docs Ask AI Opened', { surface: 'home', source, query, widget_loaded: loaded });
+      });
+      return;
+    }
+
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
+
+    const followup = source === 'follow-up' && threadRef.current !== null;
+    const threadForRequest = followup ? threadRef.current : null;
+    if (!followup) {
+      setThread(null);
+      setConversation((n) => n + 1);
+    }
+    const turn: Turn = {
+      question: query,
+      answer: '',
+      sources: [],
+      linkAllowlist: [],
+      status: 'streaming',
+      error: null,
+      questionAnswerId: null,
+      rating: null,
+      ratingSaved: false,
+      ratingFailed: false,
+    };
+    const index = followup ? turnCount.current : 0;
+    turnCount.current = index + 1;
+    setTurns((current) => (followup ? [...current, turn] : [turn]));
+    const started = Date.now();
+    trackEvent('Docs Home Answer Requested', { query, source, sdk: language, followup });
+
+    let sourceCount = 0;
+    let outcome = 'cut-off';
+    requestAnswer({
+      query,
+      threadId: threadForRequest,
+      signal: controller.signal,
+      onEvent: (event: any) => {
+        // A replaced question's last events must not land on the new one.
+        if (controller.signal.aborted) return;
+        if (event.type === 'sources') {
+          sourceCount = event.sources.length;
+          update(index, () => ({ sources: event.sources, linkAllowlist: event.link_allowlist || [] }));
+        } else if (event.type === 'text') {
+          update(index, (t) => ({ answer: t.answer + event.text }));
+        } else if (event.type === 'done') {
+          outcome = 'done';
+          if (event.thread_id) setThread(event.thread_id);
+          update(index, () => ({ status: 'done', questionAnswerId: event.question_answer_id }));
+        } else if (event.type === 'error') {
+          outcome = 'error';
+          update(index, () => ({ status: 'error', error: event.message }));
+        }
+      },
+    })
+      .then(() => {
+        if (outcome === 'cut-off' && !controller.signal.aborted) {
+          update(index, () => ({ status: 'error', error: 'The answer was cut off. Try again.' }));
+        }
+      })
+      .catch((error: any) => {
+        if (controller.signal.aborted) {
+          outcome = 'cancelled';
+          return;
+        }
+        outcome = error?.status ? `http-${error.status}` : 'network';
+        // Kapa won't continue this thread, so stop offering follow-ups.
+        if (error?.status === 409) setThread(null);
+        update(index, () => ({
+          status: 'error',
+          error: error?.status ? error.message : "Ask AI couldn't be reached. Check your connection and try again.",
+        }));
+      })
+      .finally(() => {
+        trackEvent('Docs Home Answer Finished', {
+          outcome,
+          followup,
+          source_count: sourceCount,
+          duration_ms: Date.now() - started,
+        });
+      });
+  };
+
+  // Ratings are matched by the answer's ID, not its position, so a rating that
+  // fails after the reader starts another conversation changes nothing there.
+  const setRating = (questionAnswerId: string, change: Pick<Turn, 'rating' | 'ratingSaved' | 'ratingFailed'>) =>
+    setTurns((current) =>
+      current.map((turn) => (turn.questionAnswerId === questionAnswerId ? { ...turn, ...change } : turn))
+    );
+
+  const rate = (questionAnswerId: string, reaction: 'upvote' | 'downvote') => {
+    if (ratingsSent.current.has(questionAnswerId)) return;
+    ratingsSent.current.add(questionAnswerId);
+    setRating(questionAnswerId, { rating: reaction, ratingSaved: false, ratingFailed: false });
+    rateAnswer(questionAnswerId, reaction).then((saved: boolean) => {
+      trackEvent('Docs Home Answer Rated', { reaction, question_answer_id: questionAnswerId, saved });
+      if (saved) {
+        setRating(questionAnswerId, { rating: reaction, ratingSaved: true, ratingFailed: false });
+      } else {
+        ratingsSent.current.delete(questionAnswerId);
+        setRating(questionAnswerId, { rating: null, ratingSaved: false, ratingFailed: true });
+      }
+    });
+  };
+
+  const reset = () => {
+    inFlight.current?.abort();
+    setThread(null);
+    turnCount.current = 0;
+    setTurns([]);
+  };
+
+  // Start loading the widget before the click, as the navbar button does,
+  // only where the page uses it.
+  const preload = () => {
+    if (usesWidget()) loadKapa();
+  };
+
+  return { turns, conversation, ask, rate, reset, preload, widgetFailed, canFollowUp: threadId !== null };
+}
+
+function AnswerMarkdown({ text, allowlist }: { text: string; allowlist: string[] }) {
+  return (
+    <ReactMarkdown
+      components={{
+        a: ({ href, children }) => {
+          const link = answerLink(href, allowlist);
+          if (!link) return <>{children}</>;
+          return link.external ? (
+            <a href={link.href} target="_blank" rel="noopener noreferrer">
+              {children}
+            </a>
+          ) : (
+            <Link to={link.href}>{children}</Link>
+          );
+        },
+        // Images in an answer would load from any host, so they're left out.
+        img: () => null,
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+
+type AnswerPanelProps = {
+  conversation: ReturnType<typeof useConversation>;
+  // Called after Close, so focus can go back to the search box.
+  onClose: () => void;
+};
+
+function AnswerPanel({ conversation, onClose }: AnswerPanelProps) {
+  const { turns, ask, rate, reset, canFollowUp } = conversation;
+  const [followUp, setFollowUp] = useState('');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Move focus to the answer when a new conversation starts, so keyboard and
+  // screen reader users land on it.
+  useEffect(() => {
+    if (conversation.conversation > 0) headingRef.current?.focus();
+  }, [conversation.conversation]);
+
+  // When Kapa won't continue a thread, the follow-up form goes away. If focus
+  // was in it, it would fall to the page, so move it to the answer instead.
+  useEffect(() => {
+    if (!canFollowUp && (document.activeElement === document.body || !document.activeElement)) {
+      headingRef.current?.focus();
+    }
+  }, [canFollowUp]);
+
+  if (!turns.length) return null;
+  const last = turns[turns.length - 1];
+  const busy = last.status === 'streaming';
+
+  return (
+    <section className={styles.answerPanel} aria-labelledby="home-next-answer-heading">
+      <div className={styles.answerHeader}>
+        <h2 id="home-next-answer-heading" tabIndex={-1} ref={headingRef} className={styles.answerTitle}>
+          Ask AI
+        </h2>
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={() => {
+            reset();
+            onClose();
+          }}
+          data-amp-track-home-section="answer"
+          data-amp-track-home-item="close"
+        >
+          Close
+        </button>
+      </div>
+      {/* Errors are announced by their own alert, so they're left out here. */}
+      <p className={styles.visuallyHidden} role="status">
+        {busy ? 'Writing an answer.' : last.status === 'done' ? 'Answer ready.' : ''}
+      </p>
+      {turns.map((turn, index) => (
+        <article key={index} className={styles.turn} aria-busy={turn.status === 'streaming'}>
+          <p className={styles.turnQuestion}>{turn.question}</p>
+          {turn.answer ? (
+            <div className={styles.turnAnswer}>
+              <AnswerMarkdown text={turn.answer} allowlist={turn.linkAllowlist} />
+            </div>
+          ) : (
+            turn.status === 'streaming' && <p className={styles.turnPending}>Looking through the docs…</p>
+          )}
+          {turn.status === 'error' && (
+            <p className={styles.turnError} role="alert">
+              {turn.error}
+            </p>
+          )}
+          {turn.sources.length > 0 && (turn.status !== 'streaming' || turn.answer) && (
+            <div className={styles.turnSources}>
+              <h3>Sources</h3>
+              <ol>
+                {turn.sources.map((source, position) => {
+                  const props = {
+                    onClick: () =>
+                      trackEvent('Docs Home Answer Source Clicked', {
+                        url: source.url,
+                        position: position + 1,
+                        turn: index + 1,
+                      }),
+                    'data-amp-track-home-section': 'answer',
+                    'data-amp-track-home-item': 'source',
+                  };
+                  return (
+                    <li key={source.url}>
+                      {source.external ? (
+                        <a href={source.url} target="_blank" rel="noopener noreferrer" {...props}>
+                          {source.title}
+                        </a>
+                      ) : (
+                        <Link to={source.url} {...props}>
+                          {source.title}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+          {turn.status === 'done' && turn.questionAnswerId && (
+            <div className={styles.turnRating}>
+              <span id={`home-next-rate-${index}`}>Was this helpful?</span>
+              {(['upvote', 'downvote'] as const).map((reaction) => (
+                // aria-disabled rather than disabled, so the button keeps focus
+                // after the click.
+                <button
+                  key={reaction}
+                  type="button"
+                  className={styles.secondaryButton}
+                  aria-pressed={turn.rating === reaction}
+                  aria-describedby={`home-next-rate-${index}`}
+                  aria-disabled={turn.rating !== null}
+                  onClick={() => {
+                    if (turn.rating === null) rate(turn.questionAnswerId as string, reaction);
+                  }}
+                  data-amp-track-home-section="answer"
+                  data-amp-track-home-item={reaction}
+                >
+                  {reaction === 'upvote' ? 'Yes' : 'No'}
+                </button>
+              ))}
+              <span role="status">
+                {turn.ratingSaved
+                  ? 'Thanks for rating this answer.'
+                  : turn.ratingFailed
+                    ? "Your rating wasn't saved. Try again."
+                    : ''}
+              </span>
+            </div>
+          )}
+        </article>
+      ))}
+      {/* The form stays while an answer streams, so focus stays in it after a
+          follow-up is sent. */}
+      {canFollowUp && (
+        <form
+          className={styles.followUp}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy || !followUp.trim()) return;
+            ask(followUp, 'follow-up');
+            setFollowUp('');
+          }}
+        >
+          <label htmlFor="home-next-followup" className={styles.visuallyHidden}>
+            Ask a follow-up question
+          </label>
+          <input
+            id="home-next-followup"
+            type="text"
+            autoComplete="off"
+            maxLength={500}
+            placeholder="Ask a follow-up question"
+            value={followUp}
+            onChange={(event) => setFollowUp(event.target.value)}
+          />
+          <button
+            type="submit"
+            className={styles.primaryButton}
+            // aria-disabled rather than disabled, so the button keeps focus
+            // after it sends a follow-up.
+            aria-disabled={busy || !followUp.trim()}
+            data-amp-track-home-section="answer"
+            data-amp-track-home-item="follow-up"
+          >
+            Ask
+          </button>
+        </form>
+      )}
+      <p className={styles.answerNote}>
+        Answers are written by AI from Temporal's docs and other public sources, and can be wrong. Check the sources
+        before you rely on an answer.
+      </p>
+    </section>
+  );
+}
+
 function SearchAndAsk({ language }: { language: string | null }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -158,20 +542,10 @@ function SearchAndAsk({ language }: { language: string | null }) {
     if (!next || !(inputRef.current?.contains(next) || panelRef.current?.contains(next))) setOpen(false);
   };
 
-  const [askFailed, setAskFailed] = useState(false);
+  const conversation = useConversation(language);
   const ask = (question: string, source: 'input' | 'suggestion') => {
-    const q = question.trim();
-    if (!q) return;
     setOpen(false);
-    setAskFailed(false);
-    openKapa({ query: q, submit: true }).then((loaded) => {
-      if (!loaded) setAskFailed(true);
-      trackEvent('Docs Ask AI Opened', { surface: 'home', source, query: q, widget_loaded: loaded });
-    });
-  };
-  // Start loading the Ask AI widget before the click, as the navbar button does.
-  const preloadAsk = () => {
-    loadKapa();
+    conversation.ask(question, source);
   };
 
   const onSubmit = (event: React.FormEvent) => {
@@ -242,6 +616,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
           type="search"
           autoComplete="off"
           placeholder="Search the docs or ask a question"
+          maxLength={500}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -263,8 +638,8 @@ function SearchAndAsk({ language }: { language: string | null }) {
           type="button"
           className={styles.primaryButton}
           onClick={() => ask(query, 'input')}
-          onPointerEnter={preloadAsk}
-          onFocus={preloadAsk}
+          onPointerEnter={conversation.preload}
+          onFocus={conversation.preload}
           disabled={!query.trim()}
           data-amp-track-home-section="search"
           data-amp-track-home-item="ask"
@@ -279,7 +654,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
       <p className={styles.visuallyHidden} role="status">
         {open ? statusText : ''}
       </p>
-      {askFailed && (
+      {conversation.widgetFailed && (
         <p className={styles.askHint} role="alert">
           Ask AI didn't load. Try again, or check whether a browser extension is blocking it.
         </p>
@@ -338,8 +713,8 @@ function SearchAndAsk({ language }: { language: string | null }) {
             type="button"
             className={styles.chip}
             onClick={() => ask(question, 'suggestion')}
-            onPointerEnter={preloadAsk}
-            onFocus={preloadAsk}
+            onPointerEnter={conversation.preload}
+            onFocus={conversation.preload}
             data-amp-track-home-section="search"
             data-amp-track-home-item="suggested-question"
           >
@@ -347,6 +722,7 @@ function SearchAndAsk({ language }: { language: string | null }) {
           </button>
         ))}
       </div>
+      <AnswerPanel conversation={conversation} onClose={() => inputRef.current?.focus()} />
     </div>
   );
 }

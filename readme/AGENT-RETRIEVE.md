@@ -78,6 +78,10 @@ These are Vercel project environment variables, set for Production and Preview:
 | `RETRIEVE_LOG_SALT` | **Required.** A random string used to hash caller IPs in the log and the user ID sent to Kapa. When it's unset the endpoint returns 500, so no request is logged without a hash. Changing it gives every caller a new ID, which resets the user counts in Kapa |
 | `BLOB_READ_WRITE_TOKEN` | Added by Vercel when the private Blob store is connected to the project |
 
+`/api/recommend` and `/api/home-chat` also read `KAPA_API_KEY`, `KAPA_PROJECT_ID`, `RETRIEVE_URL_ALLOWLIST`, and
+`RETRIEVE_LOG_SALT`, so rotating or changing them affects those endpoints too. See [RECOMMEND.md](./RECOMMEND.md) and
+[HOME-CHAT.md](./HOME-CHAT.md).
+
 To revoke access, rotate or delete the key in Kapa and update `KAPA_API_KEY`. The endpoint then returns 502 until a
 valid key is set.
 
@@ -226,8 +230,8 @@ purpose, change the question in the script rather than letting the check fail.
 
 ## Limits and cost
 
-Every call that reaches Kapa counts against the Kapa team limits for the one key, and there's no per-caller identity to
-limit on. Three things bound the cost:
+Every call that reaches Kapa counts against the Kapa team limits for the one key, which `/api/mcp`, `/api/recommend`,
+and `/api/home-chat` share, and there's no per-caller identity to limit on. Three things bound the cost:
 
 - **Vercel Firewall rate limit.** A rule on `/api/retrieve` caps calls per IP. It's set in the Vercel dashboard, not in
   this repository, so record the current threshold and action here when you change it. The function has no rate limit

@@ -110,7 +110,8 @@
   color: #fff;
 }
 
-.primaryButton:disabled {
+.primaryButton:disabled,
+.primaryButton[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -455,6 +456,150 @@
 .community span {
   color: var(--hn-muted);
   font-size: 0.875rem;
+}
+
+/* Inline Ask AI answers. */
+.answerPanel {
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.5rem 1rem;
+  border: 1px solid var(--hn-border);
+  background: var(--hn-card);
+}
+
+.answerHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.answerTitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hn-muted);
+}
+
+.answerTitle:focus {
+  outline: none;
+}
+
+.answerTitle:focus-visible {
+  outline: 2px solid var(--hn-brand);
+  outline-offset: 2px;
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ifm-link-color);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.turn + .turn {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hn-border);
+}
+
+.turnQuestion {
+  margin: 0.75rem 0 0.5rem;
+  font-weight: 600;
+}
+
+.turnAnswer {
+  line-height: 1.6;
+}
+
+.turnAnswer > :last-child {
+  margin-bottom: 0;
+}
+
+.turnAnswer pre {
+  font-size: 0.8125rem;
+}
+
+.turnPending {
+  color: var(--hn-muted);
+  font-size: 0.875rem;
+}
+
+.turnError {
+  margin: 0.5rem 0 0;
+  color: var(--ifm-color-danger-dark);
+}
+
+.turnSources {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+}
+
+.turnSources h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.turnSources ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.turnRating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: var(--hn-muted);
+}
+
+.turnRating .secondaryButton {
+  height: 2rem;
+  padding: 0 0.75rem;
+}
+
+.turnRating .secondaryButton[aria-pressed='true'] {
+  border-color: var(--hn-brand);
+  color: var(--hn-brand);
+}
+
+.turnRating .secondaryButton[aria-disabled='true'] {
+  cursor: default;
+}
+
+.followUp {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.followUp input {
+  flex: 1;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--hn-border);
+  background: transparent;
+  color: var(--ifm-font-color-base);
+  font: inherit;
+}
+
+.followUp input:focus-visible {
+  outline: 2px solid var(--hn-brand);
+  outline-offset: 1px;
+}
+
+.answerNote {
+  margin: 1rem 0 0;
+  color: var(--hn-muted);
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 900px) {
