@@ -78,13 +78,12 @@ func main() {
 ```
 <!--SNIPEND-->
 
-When you
-[create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
-use the deployment name and build ID from your Worker code so the WCI can manage the Worker.
+`DeploymentName` and `BuildID` together identify the Worker Deployment Version.
+Both values must match those you use to [create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
+or the Worker polls under a version the WCI does not manage.
 
 Every Workflow needs a [versioning behavior](/worker-versioning#versioning-behaviors), either `VersioningBehaviorPinned` or `VersioningBehaviorAutoUpgrade`.
-Use `DefaultVersioningBehavior` in `DeploymentOptions` to set a default for the Workflows the Worker registers.
-To set the behavior per Workflow instead, set `VersioningBehavior` at registration as shown above.
+Set it per Workflow at registration as shown above, or set `DefaultVersioningBehavior` in `DeploymentOptions` to cover every Workflow on the Worker.
 If a Version is set and neither is specified, registration panics with `workflow type does not have a versioning behavior`.
 
 For general Worker setup and options that are not specific to Cloud Run, see [Run a Worker](/develop/go/workers/run-worker-process).

@@ -65,12 +65,12 @@ worker.run
 ```
 <!--SNIPEND-->
 
-When you
-[create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
-use the deployment name and build ID from your Worker code so the WCI can manage the Worker.
+`deployment_name` and `build_id` together identify the Worker Deployment Version.
+Both values must match those you use to [create the Worker Deployment Version](/production-deployment/worker-deployments/serverless-workers/cloud-run#create-worker-deployment-version),
+or the Worker polls under a version the WCI does not manage.
 
 Every Workflow needs a [versioning behavior](/worker-versioning#versioning-behaviors), either `PINNED` or `AUTO_UPGRADE`.
-Use `default_versioning_behavior` to set a default for the Workflows the Worker registers.
+Setting `default_versioning_behavior` as shown above covers every Workflow on the Worker.
 To set the behavior per Workflow instead, call `workflow_versioning_behavior` in the Workflow class:
 
 <!--SNIPSTART ruby-cloud-run-workflow-versioning-behavior {"enable_code_dedenting": true}-->

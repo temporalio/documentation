@@ -65,8 +65,11 @@ Python Worker, then set `deployment_config` to declare its Worker Deployment Ver
 ```
 <!--SNIPEND-->
 
-`TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_BUILD_ID` must match the Worker Deployment Version configured with the
-AgentCore Runtime endpoint that Temporal invokes. See [Worker Versioning](/serverless-workers/agentcore#worker-versioning).
+`TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_BUILD_ID` must match the Worker Deployment Version that you
+[create in the deployment guide](/production-deployment/worker-deployments/serverless-workers/agentcore#create-worker-deployment-version).
+Configure that Worker Deployment Version with the AgentCore Runtime
+endpoint that Temporal invokes. For the endpoint configuration, see
+[Worker Versioning](/serverless-workers/agentcore#worker-versioning).
 
 Every Workflow needs a [versioning behavior](/worker-versioning#versioning-behaviors), either `PINNED` or
 `AUTO_UPGRADE`. Setting `default_versioning_behavior` as shown applies `PINNED` behavior to every Workflow on the

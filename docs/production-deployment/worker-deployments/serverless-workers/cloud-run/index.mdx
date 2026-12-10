@@ -838,21 +838,21 @@ temporal worker deployment version compute-config gcp-cloud-run create \
   --scale-down-stabilization-ms 90000
 ```
 
-| Flag                             | Description                                                                                                                                                                                                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--deployment-name`              | Worker Deployment name. Must match `deployment_name` in your Worker code.                                                                                                                                                                                                                               |
-| `--build-id`                     | Worker Deployment Version build ID. Must match `build_id` in your Worker code.                                                                                                                                                                                                                          |
-| `--project`                      | GCP project ID that contains the Worker Pool.                                                                                                                                                                                                                                                           |
-| `--worker-pool-region`           | Region of the Worker Pool.                                                                                                                                                                                                                                                                              |
-| `--worker-pool`                  | Name of the Worker Pool created in [Step 2](#create-worker-pool).                                                                                                                                                                                                                                       |
-| `--service-account`              | The invoker service account Temporal impersonates to read and scale the pool. This is the `invoker_email` output (or the invoker service account you created manually) from [Step 3](#configure-iam).                                                                                                   |
-| `--min-instances`                | Fewest instances the WCI keeps in the pool. Defaults to 0.                                                                                                                                                                                                                                              |
-| `--max-instances`                | Most instances the WCI scales the pool to. Defaults to 30.                                                                                                                                                                                                                                              |
-| `--initial-instances`            | Instance count the pool starts at. Must fall between the minimum and maximum. Defaults to 0.                                                                                                                                                                                                            |
-| `--utilization-target`           | Average Worker utilization the WCI aims for, as a fraction in the range (0, 1]. Lower values hold more spare capacity. Defaults to 0.8.                                                                                                                                                                 |
-| `--scale-down-stabilization-ms`  | How long the WCI waits after the most recent sync match failure before it scales the pool in. Raise it so the pool does not shrink while long-running Activities are still executing. `0` disables the wait. Defaults to 90000 ms (90 seconds). See [Scale-in](/serverless-workers/cloud-run#scale-in). |
+| Flag                             | Description                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--deployment-name`              | Worker Deployment name. Must match `deployment_name` in your Worker code.                                       |
+| `--build-id`                     | Worker Deployment Version build ID. Must match `build_id` in your Worker code.                                  |
+| `--project`                      | GCP project ID that contains the Worker Pool.                                                                   |
+| `--worker-pool-region`           | Region of the Worker Pool.                                                                                      |
+| `--worker-pool`                  | Name of the Worker Pool created in [Step 2](#create-worker-pool).                                               |
+| `--service-account`              | The invoker service account Temporal impersonates to read and scale the pool. This is the `invoker_email` output (or the invoker service account you created manually) from [Step 3](#configure-iam). |
+| `--min-instances`                | Fewest instances the WCI keeps in the pool. Defaults to 0.                                                      |
+| `--max-instances`                | Most instances the WCI scales the pool to. Defaults to 30.                                                      |
+| `--initial-instances`               | Instance count the pool starts at. Must fall between the minimum and maximum. Defaults to 0.                 |
+| `--utilization-target`               | Average Worker utilization the WCI aims for, as a fraction in the range (0, 1]. Lower values hold more spare capacity. Defaults to 0.8. |
+| `--scale-down-stabilization-ms`                     | How long the WCI waits after the most recent sync match failure before it scales the pool in. Raise it so the pool does not shrink while long-running Activities are still executing. `0` disables the wait. Defaults to 90000 ms (90 seconds). See [Scale-in](/serverless-workers/cloud-run#scale-in). |
 
-The example shows the defaults for these optional scaling flags. You can pass individual scaling flags. See the
+The five scaling flags are optional, and the values above are the defaults. You can pass them individually. See the
 [Cloud Run command reference](/cli/command-reference/worker#gcp-cloud-run) for all available flags.
 
 </TabItem>
