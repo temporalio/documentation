@@ -131,7 +131,6 @@ func CallDownstreamService(ctx context.Context, endpoint string) (string, error)
 	}
 	return response.Data, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -254,7 +253,6 @@ func MonitoredRetryWorkflow(ctx workflow.Context, endpoint string) (string, erro
 	err := workflow.ExecuteActivity(ctx, CallDownstreamService, endpoint).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 

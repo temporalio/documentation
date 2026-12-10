@@ -100,7 +100,6 @@ type ApprovalData struct {
 	Comments  string
 	Timestamp int64
 }
-
 ```
 <!--SNIPEND-->
 
@@ -233,7 +232,6 @@ func ApprovalWorkflow(ctx workflow.Context, requestId string, timeout time.Durat
 	status = "TIMEOUT"
 	return fmt.Sprintf("Request %s timed out", requestId), nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -362,7 +360,6 @@ type MultiLevelApprovalData struct {
 	Decision string
 	Comments string
 }
-
 ```
 <!--SNIPEND-->
 
@@ -510,7 +507,6 @@ func MultiLevelApprovalWorkflow(ctx workflow.Context, requestId string, timeoutP
 
 	return "Fully approved through all levels", nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -739,7 +735,6 @@ func EscalatingApprovalWorkflow(ctx workflow.Context, requestId string, initialT
 
 	return fmt.Sprintf("%s by %s%s", approvalData.Decision, approvalData.Approver, escalationNote), nil
 }
-
 ```
 <!--SNIPEND-->
 
