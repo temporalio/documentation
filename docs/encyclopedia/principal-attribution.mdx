@@ -20,10 +20,10 @@ Email addresses can be displayed, which may be considered Personally Identifiabl
 On Temporal Cloud, Workflow attribution is off by default and Standalone Activity attribution is on by default. To change either setting for a Namespace, contact [Temporal Cloud support](/evaluate/cloud/support#support-ticket).
 </ReleaseNoteHeader>
 
-Principal Attribution answers the audit question "who did this? and how were they authenticated?" for your Workflows and Standalone Activities.
-Temporal records the authenticated Principal (that is user or service) behind each action, so you can track who started a Workflow, sent a Signal, or requested cancellation, who started, handled, and closed a [Standalone Activity](/standalone-activity) and what authentication method were used. 
+For your Workflows and Standalone Activities, Principal Attribution answers the audit question "Who did this, and how were they authenticated?"
+Temporal records the authenticated Principal (the user or service) behind each action. You can see who started a Workflow, sent a Signal, or requested cancellation, and who started, handled, and closed a [Standalone Activity](/standalone-activity). You can also see which authentication method they used.
 
-The Temporal Service sets the Principal from the authenticated caller, so client code can't forge it. This differs from the `identity` field, which SDK clients and Workers set themselves and which isn't suitable for an audit record. See [Worker Identity](/workers#worker-identity).
+The Temporal Service sets the Principal from the authenticated caller, so Client code can't set or change it. This differs from the `identity` field, which SDK clients and Workers set themselves and which isn't suitable for an audit record. See [Worker Identity](/workers#worker-identity).
 
 With Principal Attribution you can:
 
@@ -38,8 +38,8 @@ With Principal Attribution you can:
 | Workflow | The caller of each API request that creates an Event, such as a Workflow start, a Signal, or a cancellation request. When a Worker completes a Workflow Task or an Activity, the Event carries that Worker's Principal. | [Event History](/workflow-execution/event#event-history) |
 | Standalone Activity | Who started the Activity Execution, which Worker most recently handled it, and who closed it. | The Web UI **Principals** section, or `DescribeActivityExecution`. See [Standalone Activities](#standalone-activities). |
 
-Workflow attribution is off by default. On Temporal Cloud, Standalone Activity attribution is on by default.
-To turn either on or off, see [Temporal Cloud](#temporal-cloud) or [Self-hosted Temporal](#self-hosted).
+Workflow attribution is off by default, and Standalone Activity attribution is on by default. To change either, see
+[Temporal Cloud](#temporal-cloud) or [Self-hosted Temporal](#self-hosted).
 
 A call that creates no record, such as a Query, isn't attributed.
 
@@ -92,15 +92,6 @@ A Heartbeat, a timeout, Terminate, Pause, Unpause, Reset, or Update Options leav
 A retryable Failure leaves the Activity open and updates `last_worker_principal` only.
 When a timeout closes the Activity Execution, there is no caller, so `closed_by_principal` isn't set.
 Pause, Unpause, Reset, and Update Options aren't stored on any Principal field.
-
-Open the Standalone Activity in the Web UI, or call `DescribeActivityExecution`, to view the Principals.
-
-The Web UI **Principals** section shows Started by, Last Worker (with the Worker's identity), and Closed by.
-The section appears only when at least one Principal has a name and the UI server is Temporal UI 2.58.0 or later.
-
-`DescribeActivityExecution` returns the fields on `ActivityExecutionInfo` as `started_by_principal`, `last_worker_principal`, and `closed_by_principal`.
-List APIs don't return them.
-Anyone who can read Event History or describe the Activity Execution can see the Principals, including email addresses.
 
 ## Temporal Cloud {/* #temporal-cloud */}
 
