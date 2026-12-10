@@ -8,12 +8,12 @@
   - None
 - **Multi-Cloud Replication**:
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-east-2`
-  - `aws-us-west-2`
-  - `gcp-us-central1`
-  - `gcp-us-west1`
-  - `gcp-us-east4`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
 ### Australia - Australia East (`australiaeast`)
 
@@ -24,4 +24,4 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-ap-southeast-2`
+  - `aws-ap-southeast-2` <small className="replica-same-country">(same country)</small>

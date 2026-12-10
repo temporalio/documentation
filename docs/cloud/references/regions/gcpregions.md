@@ -5,14 +5,14 @@
 - **Private Service Connect Service Attachment URI**: `projects/prod-d9ch6v2ybver8d2a8fyf7qru9/regions/us-central1/serviceAttachments/pl-5xzng`
 - **Same Region Replication**:  Not Available
 - **Multi-Region Replication**:
-  - `gcp-us-west1`
-  - `gcp-us-east4`
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-east-2`
-  - `aws-us-west-2`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
 
 ### North America - Oregon (`us-west1`)
 
@@ -21,14 +21,14 @@
 - **Private Service Connect Service Attachment URI**: `projects/prod-rbe76zxxzydz4cbdz2xt5b59q/regions/us-west1/serviceAttachments/pl-94w0x`
 - **Same Region Replication**:  Not Available
 - **Multi-Region Replication**:
-  - `gcp-us-central1`
-  - `gcp-us-east4`
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-east-2`
-  - `aws-us-west-2`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
 
 ### North America - Northern Virginia (`us-east4`)
 
@@ -37,14 +37,14 @@
 - **Private Service Connect Service Attachment URI**: `projects/prod-y399cvr9c2b43es2w3q3e4gvw/regions/us-east4/serviceAttachments/pl-8awsy`
 - **Same Region Replication**:  Not Available
 - **Multi-Region Replication**:
-  - `gcp-us-central1`
-  - `gcp-us-west1`
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-east-2`
-  - `aws-us-west-2`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
 
 ### Europe - Frankfurt (`europe-west3`)
 
@@ -55,7 +55,7 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-eu-central-1`
+  - `aws-eu-central-1` <small className="replica-same-country">(same country)</small>
   - `aws-eu-west-1`
   - `aws-eu-west-2`
 
@@ -70,8 +70,8 @@
 - **Multi-Cloud Replication**:
   - `aws-ap-northeast-1`
   - `aws-ap-northeast-2`
-  - `aws-ap-south-1`
-  - `aws-ap-south-2`
+  - `aws-ap-south-1` <small className="replica-same-country">(same country)</small>
+  - `aws-ap-south-2` <small className="replica-same-country">(same country)</small>
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 

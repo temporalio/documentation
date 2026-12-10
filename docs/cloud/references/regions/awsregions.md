@@ -37,11 +37,11 @@
 - **Multi-Region Replication**:
   - `aws-ap-northeast-1`
   - `aws-ap-northeast-2`
-  - `aws-ap-south-2`
+  - `aws-ap-south-2` <small className="replica-same-country">(same country)</small>
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 - **Multi-Cloud Replication**:
-  - `gcp-asia-south1`
+  - `gcp-asia-south1` <small className="replica-same-country">(same country)</small>
 
 ### Asia Pacific - Hyderabad (`ap-south-2`)
 
@@ -52,11 +52,11 @@
 - **Multi-Region Replication**:
   - `aws-ap-northeast-1`
   - `aws-ap-northeast-2`
-  - `aws-ap-south-1`
+  - `aws-ap-south-1` <small className="replica-same-country">(same country)</small>
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 - **Multi-Cloud Replication**:
-  - `gcp-asia-south1`
+  - `gcp-asia-south1` <small className="replica-same-country">(same country)</small>
 
 ### Asia Pacific - Singapore (`ap-southeast-1`)
 
@@ -86,7 +86,7 @@
   - `aws-ap-south-2`
   - `aws-ap-southeast-1`
 - **Multi-Cloud Replication**:
-  - `azure-australiaeast`
+  - `azure-australiaeast` <small className="replica-same-country">(same country)</small>
   - `gcp-asia-south1`
 
 ### Europe - Frankfurt (`eu-central-1`)
@@ -99,7 +99,7 @@
   - `aws-eu-west-1`
   - `aws-eu-west-2`
 - **Multi-Cloud Replication**:
-  - `gcp-europe-west3`
+  - `gcp-europe-west3` <small className="replica-same-country">(same country)</small>
 
 ### Europe - Ireland (`eu-west-1`)
 
@@ -149,13 +149,13 @@
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
   - `aws-ca-central-1`
-  - `aws-us-east-2`
-  - `aws-us-west-2`
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
-  - `gcp-us-central1`
-  - `gcp-us-west1`
-  - `gcp-us-east4`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
 ### North America - Ohio (`us-east-2`)
 
@@ -165,13 +165,13 @@
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-west-2`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
-  - `gcp-us-central1`
-  - `gcp-us-west1`
-  - `gcp-us-east4`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
 ### North America - Oregon (`us-west-2`)
 
@@ -181,13 +181,13 @@
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
   - `aws-ca-central-1`
-  - `aws-us-east-1`
-  - `aws-us-east-2`
+  - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
+  - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
-  - `azure-centralus`
-  - `gcp-us-central1`
-  - `gcp-us-west1`
-  - `gcp-us-east4`
+  - `azure-centralus` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
+  - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
 ### South America - São Paulo (`sa-east-1`)
 
