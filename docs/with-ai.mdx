@@ -146,7 +146,8 @@ forum answers, and blog while it works, so its answers come from current sources
 It needs no account or sign-in.
 
 The server at `https://docs.temporal.io/api/mcp` uses the Streamable HTTP transport and is rate limited per IP address.
-Don't include personal data in your questions.
+The server logs questions, client names, user agents, countries, and hashed IP addresses. It sends questions to Kapa
+with a hashed user ID and client name, not your IP address. Don't include personal data in your questions.
 
 ### Claude Code
 
