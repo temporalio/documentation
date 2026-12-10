@@ -128,7 +128,7 @@ If there is any chance that the code provided to the Side Effect could fail, use
 </ReleaseNoteHeader>
 
 Principal Attribution answers the audit question "who did this? and how were they authenticated?" for your Workflows and Standalone Activities.
-Temporal records the authenticated Principal (i.e. user or service) behind each action, so you can track who started a Workflow, sent a Signal, or requested cancellation, who started, handled, and closed a [Standalone Activity](/standalone-activity) and what authentication method were used. 
+Temporal records the authenticated Principal (that is user or service) behind each action, so you can track who started a Workflow, sent a Signal, or requested cancellation, who started, handled, and closed a [Standalone Activity](/standalone-activity) and what authentication method were used. 
 
 The Temporal Service sets the Principal from the authenticated caller, so client code can't forge it. This differs from the `identity` field, which SDK clients and Workers set themselves and which isn't suitable for an audit record. See [Worker Identity](/workers#worker-identity).
 
