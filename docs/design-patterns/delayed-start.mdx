@@ -18,7 +18,7 @@ The Workflow execution is registered in Temporal right away, but the first Workf
 
 ## Problem
 
-Some business processes need a Workflow that exists and is queryable immediately, but doesn't actually start executing until a specific time in the future — a one-time delay, not a recurring schedule.
+Some business processes need a Workflow that exists and is visible immediately, but doesn't actually start executing until a specific time in the future — a one-time delay, not a recurring schedule.
 
 Without delayed start, the alternatives are all a worse fit: trigger Workflow creation from an external scheduler, start the Workflow immediately and make `sleep()` its first operation (which runs Workflow code — and processes any regular Signal sent during the wait — before the delay you actually wanted has elapsed), build a custom queueing system for deferred execution, or reach for [Temporal Schedules](/schedule) — built for recurring executions, more machinery than a single delay needs.
 
@@ -54,7 +54,7 @@ sequenceDiagram
 The following describes each step in the diagram:
 
 1. The client starts the Workflow with a 30-second delay. Temporal creates the execution immediately.
-2. The execution is visible and queryable, but no Workflow code runs during the delay.
+2. The execution is visible to List and Describe calls, but no Workflow code runs during the delay.
 3. If the client sends a Signal-With-Start or Update-With-Start during the delay, the remaining delay is bypassed and a Workflow Task is dispatched immediately. Regular Signals do not interrupt the delay.
 4. After the delay expires, Temporal schedules the first Workflow Task and the Workflow begins execution.
 
@@ -63,68 +63,100 @@ The following example creates a Workflow with a 30-second start delay:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# client.py
+<!--SNIPSTART python-pattern-delayed-start-client-->
+[python-sandbox/design-patterns/delayed-start/client.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-start/client.py)
+```py
 from datetime import timedelta
 
-handle = await client.start_workflow(
-    DelayedStartWorkflow.run,
-    id=WORKFLOW_ID,
-    task_queue=TASK_QUEUE,
-    start_delay=timedelta(seconds=30),
-)
-# Created now, executes in 30 seconds
+from temporalio.client import Client, WorkflowHandle
+
+from shared import TASK_QUEUE, WORKFLOW_ID
+from workflows import DelayedStartWorkflow
+
+
+async def start_delayed_workflow(client: Client) -> WorkflowHandle:
+    handle = await client.start_workflow(
+        DelayedStartWorkflow.run,
+        id=WORKFLOW_ID,
+        task_queue=TASK_QUEUE,
+        start_delay=timedelta(seconds=30),
+    )
+    # Created now, executes in 30 seconds
+    return handle
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-start-client-->
+[go-sandbox/design-patterns/delayed-start/starter.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-start/starter.go)
 ```go
-// starter/main.go
-workflowOptions := client.StartWorkflowOptions{
-    ID:         WorkflowID,
-    TaskQueue:  TaskQueue,
-    StartDelay: 30 * time.Second,
-}
+func StartDelayedWorkflow(c client.Client) (client.WorkflowRun, error) {
+	workflowOptions := client.StartWorkflowOptions{
+		ID:         WorkflowID,
+		TaskQueue:  TaskQueue,
+		StartDelay: 30 * time.Second,
+	}
 
-we, err := c.ExecuteWorkflow(context.Background(), workflowOptions, DelayedStartWorkflow)
-// Created now, executes in 30 seconds
+	we, err := c.ExecuteWorkflow(context.Background(), workflowOptions, DelayedStartWorkflow)
+	// Created now, executes in 30 seconds
+	return we, err
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-start-client-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedStartClient.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedStartClient.java)
 ```java
-// Client.java
-DelayedStartWorkflow workflow = client.newWorkflowStub(
-    DelayedStartWorkflow.class,
-    WorkflowOptions.newBuilder()
-        .setWorkflowId(WORKFLOW_ID)
-        .setTaskQueue(TASK_QUEUE)
-        .setStartDelay(Duration.ofSeconds(30))
-        .build());
+public class DelayedStartClient {
+  public static final String WORKFLOW_ID = "delayed-start";
+  public static final String TASK_QUEUE = "delayed-start";
 
-workflow.start(); // Created now, executes in 30 seconds
+  public static WorkflowExecution startDelayedWorkflow(WorkflowClient client) {
+    DelayedStartWorkflow workflow =
+        client.newWorkflowStub(
+            DelayedStartWorkflow.class,
+            WorkflowOptions.newBuilder()
+                .setWorkflowId(WORKFLOW_ID)
+                .setTaskQueue(TASK_QUEUE)
+                .setStartDelay(Duration.ofSeconds(30))
+                .build());
+
+    // Calling workflow.start() directly would block until the Workflow completes
+    return WorkflowClient.start(workflow::start); // Created now, executes in 30 seconds
+  }
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// client.ts
-const handle = await client.workflow.start(delayedStartWorkflow, {
-  workflowId: WORKFLOW_ID,
-  taskQueue: TASK_QUEUE,
-  startDelay: '30 seconds',
-});
-// Created now, executes in 30 seconds
+<!--SNIPSTART typescript-pattern-delayed-start-client-->
+[typescript-sandbox/src/design-patterns/delayed-start/client.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-start/client.ts)
+```ts
+export async function startDelayedWorkflow(client: Client): Promise<WorkflowHandle> {
+  const handle = await client.workflow.start(delayedStartWorkflow, {
+    workflowId: WORKFLOW_ID,
+    taskQueue: TASK_QUEUE,
+    startDelay: '30 seconds',
+  });
+  // Created now, executes in 30 seconds
+  return handle;
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 The start delay option sets the `firstWorkflowTaskBackoff` on the execution.
 The Workflow is created and visible in the UI immediately, but the Worker does not receive a Task until the delay expires.
+In Java, start the Workflow with `WorkflowClient.start()`. Calling the Workflow method on the stub directly waits for the Workflow to complete, which includes the delay.
 
 ## Implementation
 
@@ -136,97 +168,143 @@ The Workflow code runs only after the delay expires:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
-
+<!--SNIPSTART python-pattern-delayed-start-notification-workflow-->
+[python-sandbox/design-patterns/delayed-start/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-start/workflows.py)
+```py
 @workflow.defn
 class NotificationWorkflow:
     @workflow.run
     async def run(self, message: str) -> None:
         workflow.logger.info(f"Sending notification: {message}")
+```
+<!--SNIPEND-->
 
-# client.py
+<!--SNIPSTART python-pattern-delayed-start-notification-client-->
+[python-sandbox/design-patterns/delayed-start/notification_client.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-start/notification_client.py)
+```py
+import uuid
 from datetime import timedelta
 
-handle = await client.start_workflow(
-    NotificationWorkflow.run,
-    "Your trial expires soon",
-    task_queue=TASK_QUEUE,
-    start_delay=timedelta(hours=1),
-)
+from temporalio.client import Client, WorkflowHandle
+
+from shared import TASK_QUEUE
+from workflows import NotificationWorkflow
+
+
+async def schedule_notification(client: Client) -> WorkflowHandle:
+    handle = await client.start_workflow(
+        NotificationWorkflow.run,
+        "Your trial expires soon",
+        id=f"notification-{uuid.uuid4()}",
+        task_queue=TASK_QUEUE,
+        start_delay=timedelta(hours=1),
+    )
+    return handle
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-start-notification-workflow-->
+[go-sandbox/design-patterns/delayed-start/notification_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-start/notification_workflow.go)
 ```go
-// workflow.go
 func NotificationWorkflow(ctx workflow.Context, message string) error {
-    logger := workflow.GetLogger(ctx)
-    logger.Info("Sending notification: " + message)
-    return nil
+	logger := workflow.GetLogger(ctx)
+	logger.Info("Sending notification: " + message)
+	return nil
 }
-
-// starter/main.go
-workflowOptions := client.StartWorkflowOptions{
-    TaskQueue:  TaskQueue,
-    StartDelay: 1 * time.Hour,
-}
-
-we, err := c.ExecuteWorkflow(
-    context.Background(), workflowOptions, NotificationWorkflow, "Your trial expires soon",
-)
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART go-pattern-delayed-start-notification-client-->
+[go-sandbox/design-patterns/delayed-start/starter.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-start/starter.go)
+```go
+func ScheduleNotification(c client.Client) (client.WorkflowRun, error) {
+	workflowOptions := client.StartWorkflowOptions{
+		TaskQueue:  TaskQueue,
+		StartDelay: 1 * time.Hour,
+	}
+
+	we, err := c.ExecuteWorkflow(
+		context.Background(), workflowOptions, NotificationWorkflow, "Your trial expires soon",
+	)
+	return we, err
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-start-notification-interface-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationWorkflow.java)
 ```java
-// NotificationWorkflowImpl.java
 @WorkflowInterface
 public interface NotificationWorkflow {
   @WorkflowMethod
   void sendNotification(String message);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-delayed-start-notification-workflow-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationWorkflowImpl.java)
+```java
 public class NotificationWorkflowImpl implements NotificationWorkflow {
   @Override
   public void sendNotification(String message) {
-    Workflow.getLogger(NotificationWorkflowImpl.class)
-        .info("Sending notification: " + message);
+    Workflow.getLogger(NotificationWorkflowImpl.class).info("Sending notification: " + message);
   }
 }
-
-// Client.java
-NotificationWorkflow workflow = client.newWorkflowStub(
-    NotificationWorkflow.class,
-    WorkflowOptions.newBuilder()
-        .setTaskQueue(TASK_QUEUE)
-        .setStartDelay(Duration.ofHours(1))
-        .build());
-
-workflow.sendNotification("Your trial expires soon");
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-delayed-start-notification-client-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationClient.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/NotificationClient.java)
+```java
+public class NotificationClient {
+  public static WorkflowExecution scheduleNotification(WorkflowClient client) {
+    NotificationWorkflow workflow =
+        client.newWorkflowStub(
+            NotificationWorkflow.class,
+            WorkflowOptions.newBuilder()
+                .setTaskQueue(DelayedStartClient.TASK_QUEUE)
+                .setStartDelay(Duration.ofHours(1))
+                .build());
+
+    return WorkflowClient.start(workflow::sendNotification, "Your trial expires soon");
+  }
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import * as wf from '@temporalio/workflow';
-
+<!--SNIPSTART typescript-pattern-delayed-start-notification-workflow-->
+[typescript-sandbox/src/design-patterns/delayed-start/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-start/workflows.ts)
+```ts
 export async function notificationWorkflow(message: string): Promise<void> {
   wf.log.info(`Sending notification: ${message}`);
 }
-
-// client.ts
-const handle = await client.workflow.start(notificationWorkflow, {
-  args: ['Your trial expires soon'],
-  taskQueue: TASK_QUEUE,
-  startDelay: '1 hour',
-});
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART typescript-pattern-delayed-start-notification-client-->
+[typescript-sandbox/src/design-patterns/delayed-start/client.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-start/client.ts)
+```ts
+export async function scheduleNotification(client: Client): Promise<WorkflowHandle> {
+  const handle = await client.workflow.start(notificationWorkflow, {
+    args: ['Your trial expires soon'],
+    workflowId: `notification-${Date.now()}`,
+    taskQueue: TASK_QUEUE,
+    startDelay: '1 hour',
+  });
+  return handle;
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -235,16 +313,16 @@ The Workflow is created immediately, but the notification logic does not execute
 
 ### Cancellable delayed execution
 
-The following implementation adds Signal handlers for cancellation and a Query for status.
-You can cancel the Workflow before it runs or check its status during the delay:
+The following implementation adds a `cancel` Signal and a `getStatus` Query.
+Both handlers run only after the delay expires and the Workflow begins execution.
+During the delay, check the execution with List or Describe, and cancel the Workflow Execution directly to stop it before it runs:
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
-
+<!--SNIPSTART python-pattern-delayed-start-cancellable-->
+[python-sandbox/design-patterns/delayed-start/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/delayed-start/workflows.py)
+```py
 @workflow.defn
 class DelayedOrderWorkflow:
     def __init__(self) -> None:
@@ -269,54 +347,59 @@ class DelayedOrderWorkflow:
     def get_status(self) -> str:
         return self._status
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-delayed-start-cancellable-->
+[go-sandbox/design-patterns/delayed-start/delayed_order_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/delayed-start/delayed_order_workflow.go)
 ```go
-// workflow.go
 func DelayedOrderWorkflow(ctx workflow.Context, orderID string) error {
-    logger := workflow.GetLogger(ctx)
-    cancelled := false
-    status := "SCHEDULED"
+	logger := workflow.GetLogger(ctx)
+	cancelled := false
+	status := "SCHEDULED"
 
-    // Register Signal handler for cancellation
-    cancelCh := workflow.GetSignalChannel(ctx, "cancel")
-    // Drain any pending signals without blocking
-    for {
-        var signal interface{}
-        ok := cancelCh.ReceiveAsync(&signal)
-        if !ok {
-            break
-        }
-        cancelled = true
-    }
+	// Register Signal handler for cancellation
+	cancelCh := workflow.GetSignalChannel(ctx, "cancel")
+	// Drain any pending signals without blocking
+	for {
+		var signal interface{}
+		ok := cancelCh.ReceiveAsync(&signal)
+		if !ok {
+			break
+		}
+		cancelled = true
+	}
 
-    // Register Query handler for status
-    err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
-        return status, nil
-    })
-    if err != nil {
-        return err
-    }
+	// Register Query handler for status
+	err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
+		return status, nil
+	})
+	if err != nil {
+		return err
+	}
 
-    if cancelled {
-        logger.Info("Order cancelled before processing", "orderId", orderID)
-        return nil
-    }
+	if cancelled {
+		status = "CANCELLED"
+		logger.Info("Order cancelled before processing", "orderId", orderID)
+		return nil
+	}
 
-    status = "PROCESSING"
-    // Process order logic
-    status = "COMPLETED"
-    return nil
+	status = "PROCESSING"
+	// Process order logic
+	status = "COMPLETED"
+	return nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-delayed-start-cancellable-interface-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedOrderWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedOrderWorkflow.java)
 ```java
-// DelayedOrderWorkflowImpl.java
 @WorkflowInterface
 public interface DelayedOrderWorkflow {
   @WorkflowMethod
@@ -328,7 +411,12 @@ public interface DelayedOrderWorkflow {
   @QueryMethod
   String getStatus();
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-delayed-start-cancellable-->
+[java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedOrderWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/delayed-start/src/main/java/io/temporal/docs/designpatterns/delayedstart/DelayedOrderWorkflowImpl.java)
+```java
 public class DelayedOrderWorkflowImpl implements DelayedOrderWorkflow {
   private boolean cancelled = false;
   private String status = "SCHEDULED";
@@ -356,14 +444,14 @@ public class DelayedOrderWorkflowImpl implements DelayedOrderWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import * as wf from '@temporalio/workflow';
-
+<!--SNIPSTART typescript-pattern-delayed-start-cancellable-->
+[typescript-sandbox/src/design-patterns/delayed-start/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/delayed-start/workflows.ts)
+```ts
 const cancelSignal = wf.defineSignal('cancel');
 const getStatusQuery = wf.defineQuery<string>('getStatus');
 
@@ -387,6 +475,7 @@ export async function delayedOrderWorkflow(orderId: string): Promise<void> {
   status = 'COMPLETED';
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -403,7 +492,7 @@ It is not a good fit for recurring Schedules (use Temporal Schedules), immediate
 
 ## Benefits and trade-offs
 
-The Workflow is queryable before execution starts (immediate visibility).
+The Workflow Execution exists as soon as it's created, before execution starts.
 No Worker resources are consumed during the delay.
 You can cancel the Workflow Execution before it runs.
 A Signal-With-Start or Update-With-Start bypasses the remaining delay.
@@ -430,8 +519,7 @@ Regular Signals sent during the delay are not delivered until the first Workflow
 
 - **Use for one-time delays.** For recurring Schedules, use Temporal Schedules instead.
 - **Set Workflow ID.** Always set an explicit Workflow ID for tracking and cancellation.
-- **Add Query methods.** Expose status via Queries to check state during the delay.
-- **Enable cancellation.** Add Signal handlers to cancel before execution.
+- **Cancel the Workflow Execution to stop it during the delay.** Signal handlers don't run until the delay expires.
 - **Validate delay duration.** Ensure the delay is reasonable (not too short or too long).
 - **Monitor backoff.** Check `firstWorkflowTaskBackoff` in history for verification.
 - **Consider time zones.** Use absolute timestamps if the delay depends on a specific time.

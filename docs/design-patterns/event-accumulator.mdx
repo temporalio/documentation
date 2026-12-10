@@ -82,13 +82,14 @@ The following describes each step in the diagram:
 ## Implementation
 
 The following examples highlight the key mechanics of the accumulator loop.
-Full implementations including the worker, starter, and shared types are available in the runner above.
+Each example links to its source file. The shared types and the `processItems` Activity are in the same folder.
 
 <Tabs groupId="language" queryString>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-event-accumulator-workflow-->
+[typescript-sandbox/src/design-patterns/event-accumulator/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/event-accumulator/workflows.ts)
+```ts
 export async function accumulatorWorkflow(
   bucketKey: string,
   accumulated: OrderItem[] = [],
@@ -108,10 +109,7 @@ export async function accumulatorWorkflow(
 
   do {
     // Sliding window: wait for a signal or let the inactivity timer fire
-    const timedOut = !(await condition(
-      () => unprocessed.length > 0 || flushRequested,
-      "10 seconds",
-    ));
+    const timedOut = !(await condition(() => unprocessed.length > 0 || flushRequested, '10 seconds'));
 
     // Drain and deduplicate incoming signals
     while (unprocessed.length > 0) {
@@ -131,15 +129,17 @@ export async function accumulatorWorkflow(
 
   // History growing large — continue as new, carrying accumulated state forward
   await continueAsNew<typeof accumulatorWorkflow>(bucketKey, items, [...seenSet]);
-  return ""; // unreachable
+  return ''; // unreachable
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-event-accumulator-workflow-->
+[python-sandbox/design-patterns/event-accumulator/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/event-accumulator/workflows.py)
+```py
 @workflow.defn
 class AccumulatorWorkflow:
     def __init__(self) -> None:
@@ -166,10 +166,14 @@ class AccumulatorWorkflow:
 
         while True:
             # Sliding window: wait for a signal or let the inactivity timer fire
-            timed_out = not await workflow.wait_condition(
-                lambda: bool(self._unprocessed) or self._flush_requested,
-                timeout=timedelta(seconds=10),
-            )
+            try:
+                await workflow.wait_condition(
+                    lambda: bool(self._unprocessed) or self._flush_requested,
+                    timeout=timedelta(seconds=10),
+                )
+                timed_out = False
+            except asyncio.TimeoutError:
+                timed_out = True
 
             # Drain and deduplicate the signal queue
             while self._unprocessed:
@@ -191,161 +195,167 @@ class AccumulatorWorkflow:
             if not self._unprocessed and workflow.info().is_continue_as_new_suggested():
                 workflow.continue_as_new(args=[bucket_key, items, sorted(seen_set)])
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-event-accumulator-workflow-->
+[go-sandbox/design-patterns/event-accumulator/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/event-accumulator/workflow.go)
 ```go
-// workflows.go
 func AccumulatorWorkflow(ctx workflow.Context, bucketKey string, items []OrderItem, seenKeys []string) (string, error) {
-    seenSet := make(map[string]bool)
-    for _, k := range seenKeys {
-        seenSet[k] = true
-    }
-    accumulated := append([]OrderItem{}, items...)
+	seenSet := make(map[string]bool)
+	for _, k := range seenKeys {
+		seenSet[k] = true
+	}
+	accumulated := append([]OrderItem{}, items...)
 
-    addItemCh := workflow.GetSignalChannel(ctx, "add-item")
-    flushCh := workflow.GetSignalChannel(ctx, "flush")
-    flushRequested := false
+	addItemCh := workflow.GetSignalChannel(ctx, "add-item")
+	flushCh := workflow.GetSignalChannel(ctx, "flush")
+	flushRequested := false
 
-    for {
-        // Drain any signals buffered before this iteration
-        for {
-            var item OrderItem
-            if !addItemCh.ReceiveAsync(&item) {
-                break
-            }
-            if item.OrderID == bucketKey && !seenSet[item.ItemID] {
-                seenSet[item.ItemID] = true
-                accumulated = append(accumulated, item)
-            }
-        }
-        var voidFlush interface{}
-        if flushCh.ReceiveAsync(&voidFlush) {
-            flushRequested = true
-        }
-        if flushRequested {
-            break
-        }
-        if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
-            keys := make([]string, 0, len(seenSet))
-            for k := range seenSet {
-                keys = append(keys, k)
-            }
-            sort.Strings(keys) // deterministic order for replay
-            return "", workflow.NewContinueAsNewError(ctx, AccumulatorWorkflow, bucketKey, accumulated, keys)
-        }
+	for {
+		// Drain any signals buffered before this iteration
+		for {
+			var item OrderItem
+			if !addItemCh.ReceiveAsync(&item) {
+				break
+			}
+			if item.OrderID == bucketKey && !seenSet[item.ItemID] {
+				seenSet[item.ItemID] = true
+				accumulated = append(accumulated, item)
+			}
+		}
+		var voidFlush interface{}
+		if flushCh.ReceiveAsync(&voidFlush) {
+			flushRequested = true
+		}
+		if flushRequested {
+			break
+		}
+		if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
+			keys := make([]string, 0, len(seenSet))
+			for k := range seenSet {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys) // deterministic order for replay
+			return "", workflow.NewContinueAsNewError(ctx, AccumulatorWorkflow, bucketKey, accumulated, keys)
+		}
 
-        // Sliding window: wait for a signal or let the inactivity timer fire
-        timedOut := false
-        timerCtx, cancelTimer := workflow.WithCancel(ctx)
-        timer := workflow.NewTimer(timerCtx, maxAwaitTime)
-        selector := workflow.NewSelector(ctx)
-        selector.AddFuture(timer, func(f workflow.Future) { timedOut = true })
-        selector.AddReceive(addItemCh, func(c workflow.ReceiveChannel, _ bool) {
-            var item OrderItem
-            c.Receive(ctx, &item)
-            if item.OrderID == bucketKey && !seenSet[item.ItemID] {
-                seenSet[item.ItemID] = true
-                accumulated = append(accumulated, item)
-            }
-        })
-        selector.AddReceive(flushCh, func(c workflow.ReceiveChannel, _ bool) {
-            var void interface{}
-            c.Receive(ctx, &void)
-            flushRequested = true
-        })
-        selector.Select(ctx)
-        cancelTimer() // no-op if timer already fired; cancels timer if a signal arrived
+		// Sliding window: wait for a signal or let the inactivity timer fire
+		timedOut := false
+		timerCtx, cancelTimer := workflow.WithCancel(ctx)
+		timer := workflow.NewTimer(timerCtx, maxAwaitTime)
+		selector := workflow.NewSelector(ctx)
+		selector.AddFuture(timer, func(f workflow.Future) { timedOut = true })
+		selector.AddReceive(addItemCh, func(c workflow.ReceiveChannel, _ bool) {
+			var item OrderItem
+			c.Receive(ctx, &item)
+			if item.OrderID == bucketKey && !seenSet[item.ItemID] {
+				seenSet[item.ItemID] = true
+				accumulated = append(accumulated, item)
+			}
+		})
+		selector.AddReceive(flushCh, func(c workflow.ReceiveChannel, _ bool) {
+			var void interface{}
+			c.Receive(ctx, &void)
+			flushRequested = true
+		})
+		selector.Select(ctx)
+		cancelTimer() // no-op if timer already fired; cancels timer if a signal arrived
 
-        if timedOut || flushRequested {
-            break
-        }
-    }
+		if timedOut || flushRequested {
+			break
+		}
+	}
 
-    ao := workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second}
-    actCtx := workflow.WithActivityOptions(ctx, ao)
-    var result string
-    if err := workflow.ExecuteActivity(actCtx, ProcessItems, bucketKey, accumulated).Get(ctx, &result); err != nil {
-        return "", err
-    }
-    workflow.GetLogger(ctx).Info("Processed order batch", "bucketKey", bucketKey, "count", len(accumulated))
-    return result, nil
+	ao := workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second}
+	actCtx := workflow.WithActivityOptions(ctx, ao)
+	var result string
+	if err := workflow.ExecuteActivity(actCtx, ProcessItems, bucketKey, accumulated).Get(ctx, &result); err != nil {
+		return "", err
+	}
+	workflow.GetLogger(ctx).Info("Processed order batch", "bucketKey", bucketKey, "count", len(accumulated))
+	return result, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-event-accumulator-workflow-->
+[java-sandbox/design-patterns/event-accumulator/src/main/java/io/temporal/docs/designpatterns/eventaccumulator/AccumulatorWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/event-accumulator/src/main/java/io/temporal/docs/designpatterns/eventaccumulator/AccumulatorWorkflow.java)
 ```java
-// AccumulatorWorkflow.java
 @WorkflowInterface
 public interface AccumulatorWorkflow {
-    @WorkflowMethod
-    String accumulate(String bucketKey, List<Shared.OrderItem> items, List<String> seenKeys);
+  @WorkflowMethod
+  String accumulate(String bucketKey, List<Shared.OrderItem> items, List<String> seenKeys);
 
-    @SignalMethod
-    void addItem(Shared.OrderItem item);
+  @SignalMethod
+  void addItem(Shared.OrderItem item);
 
-    @SignalMethod
-    void flush();
+  @SignalMethod
+  void flush();
 
-    class Impl implements AccumulatorWorkflow {
-        private final Activities activities = Workflow.newActivityStub(
+  class Impl implements AccumulatorWorkflow {
+    private final Activities activities =
+        Workflow.newActivityStub(
             Activities.class,
             ActivityOptions.newBuilder()
                 .setStartToCloseTimeout(Shared.MAX_AWAIT_TIME.plusSeconds(10))
                 .build());
 
-        private final ArrayDeque<Shared.OrderItem> unprocessed = new ArrayDeque<>();
-        private boolean flushRequested = false;
+    private final ArrayDeque<Shared.OrderItem> unprocessed = new ArrayDeque<>();
+    private boolean flushRequested = false;
 
-        @Override
-        public String accumulate(String bucketKey, List<Shared.OrderItem> itemsInput, List<String> seenKeysInput) {
-            List<Shared.OrderItem> items = new ArrayList<>(itemsInput);
-            Set<String> seenSet = new HashSet<>(seenKeysInput);
+    @Override
+    public String accumulate(
+        String bucketKey, List<Shared.OrderItem> itemsInput, List<String> seenKeysInput) {
+      List<Shared.OrderItem> items = new ArrayList<>(itemsInput);
+      Set<String> seenSet = new HashSet<>(seenKeysInput);
 
-            do {
-                // Sliding window: wait for a signal or let the inactivity timer fire
-                boolean timedOut = !Workflow.await(
-                    Shared.MAX_AWAIT_TIME,
-                    () -> !unprocessed.isEmpty() || flushRequested);
+      do {
+        // Sliding window: wait for a signal or let the inactivity timer fire
+        boolean timedOut =
+            !Workflow.await(Shared.MAX_AWAIT_TIME, () -> !unprocessed.isEmpty() || flushRequested);
 
-                // Drain and deduplicate the signal queue
-                while (!unprocessed.isEmpty()) {
-                    Shared.OrderItem item = unprocessed.removeFirst();
-                    if (item.orderId.equals(bucketKey) && seenSet.add(item.itemId)) {
-                        items.add(item);
-                    }
-                }
-
-                if (timedOut || flushRequested) {
-                    String result = activities.processItems(bucketKey, items);
-                    if (unprocessed.isEmpty()) return result;
-                    // More signals arrived after timeout/flush — loop to process them
-                }
-            } while (!unprocessed.isEmpty() || !Workflow.getInfo().isContinueAsNewSuggested());
-
-            // History growing large — continue as new, carrying accumulated state forward
-            AccumulatorWorkflow continueAsNew = Workflow.newContinueAsNewStub(AccumulatorWorkflow.class);
-            List<String> seenKeysList = new ArrayList<>(seenSet);
-            java.util.Collections.sort(seenKeysList); // deterministic order for replay
-            continueAsNew.accumulate(bucketKey, items, seenKeysList);
-            return ""; // unreachable
+        // Drain and deduplicate the signal queue
+        while (!unprocessed.isEmpty()) {
+          Shared.OrderItem item = unprocessed.removeFirst();
+          if (item.orderId().equals(bucketKey) && seenSet.add(item.itemId())) {
+            items.add(item);
+          }
         }
 
-        @Override
-        public void addItem(Shared.OrderItem item) {
-            unprocessed.add(item);
+        if (timedOut || flushRequested) {
+          String result = activities.processItems(bucketKey, items);
+          if (unprocessed.isEmpty()) return result;
+          // More signals arrived after timeout/flush — loop to process them
         }
+      } while (!unprocessed.isEmpty() || !Workflow.getInfo().isContinueAsNewSuggested());
 
-        @Override
-        public void flush() {
-            flushRequested = true;
-        }
+      // History growing large — continue as new, carrying accumulated state forward
+      AccumulatorWorkflow continueAsNew = Workflow.newContinueAsNewStub(AccumulatorWorkflow.class);
+      List<String> seenKeysList = new ArrayList<>(seenSet);
+      Collections.sort(seenKeysList); // deterministic order for replay
+      continueAsNew.accumulate(bucketKey, items, seenKeysList);
+      return ""; // unreachable
     }
+
+    @Override
+    public void addItem(Shared.OrderItem item) {
+      unprocessed.add(item);
+    }
+
+    @Override
+    public void flush() {
+      flushRequested = true;
+    }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -353,7 +363,7 @@ public interface AccumulatorWorkflow {
 The key differences between SDKs:
 
 - **TypeScript**: Uses `setHandler` to register signal handlers and `condition()` with a string duration for the sliding window. `continueAsNew<typeof accumulatorWorkflow>()` carries accumulated state to the next run.
-- **Python**: Uses `@workflow.signal(name=...)` decorators and `workflow.wait_condition()` with a `timedelta` timeout. `workflow.continue_as_new()` accepts the new run arguments.
+- **Python**: Uses `@workflow.signal(name=...)` decorators and `workflow.wait_condition()` with a `timedelta` timeout. `wait_condition()` returns nothing and raises `asyncio.TimeoutError` when the timeout expires, so the loop catches that error to detect inactivity. `workflow.continue_as_new()` accepts the new run arguments.
 - **Go**: Uses `workflow.GetSignalChannel` to obtain named signal channels, then builds a `Selector` per iteration with a `NewTimer` future and two channel receivers. Cancels the old timer whenever a signal arrives before it fires.
 - **Java**: Uses `@SignalMethod` annotations and `Workflow.await(Duration, Supplier<Boolean>)`. `Workflow.newContinueAsNewStub` carries state to the next run.
 
@@ -405,7 +415,7 @@ If producers stop sending signals but never send a flush, the workflow holds ope
 
 - **[Signal with Start](/design-patterns/signal-with-start)** — the atomic start-and-signal primitive this pattern uses to create or locate the accumulator workflow.
 - **[Continue-As-New](/design-patterns/continue-as-new)** — used to reset workflow history when the accumulation period is long.
-- **[Updatable Timer](/design-patterns/updatable-timer)** — an alternative approach for a resettable timer that does not require signals.
+- **[Updatable Timer](/design-patterns/updatable-timer)** — a resettable timer driven by individual Signals or Updates, with no batch to accumulate.
 - **[Entity Workflow](/design-patterns/entity-workflow)** — a broader pattern for long-lived, keyed workflow instances.
 
 ### Sample code
