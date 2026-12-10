@@ -393,18 +393,6 @@ temporal worker deployment version compute-config aws-agentcore create \
   --assume-role-external-id <EXTERNAL_ID>
 ```
 
-:::note Migrate existing CLI commands
-
-Replace `create-version` with `version compute-config aws-agentcore create` and `update-version-compute-config` with
-`version compute-config aws-agentcore update` after `temporal worker deployment`. Drop the `aws-agentcore-` prefix
-from the provider flag names.
-
-When updating the Runtime endpoint or invocation role, pass all three provider flags together. When updating the
-provider or scaling settings, pass all custom scaling flags you want to keep. The other scaling settings revert
-to their defaults.
-
-:::
-
 </TabItem>
 </Tabs>
 

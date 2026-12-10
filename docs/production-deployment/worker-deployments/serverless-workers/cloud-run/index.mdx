@@ -855,20 +855,6 @@ temporal worker deployment version compute-config gcp-cloud-run create \
 The example shows the defaults for these optional scaling flags. You can pass individual scaling flags. See the
 [Cloud Run command reference](/cli/command-reference/worker#gcp-cloud-run) for all available flags.
 
-:::note Migrate existing CLI commands
-
-Replace `create-version` with `version compute-config gcp-cloud-run create` and `update-version-compute-config` with
-`version compute-config gcp-cloud-run update` after `temporal worker deployment`. Use the flag names above. The
-`--worker-pool-region` flag replaces `--gcp-cloud-run-region`, and `--scale-down-stabilization-ms` replaces
-`--gcp-cloud-run-scale-down-stabilization-duration`. Convert duration values to milliseconds, for example `90s` to
-`90000`.
-
-To change the Worker Pool or invoker service account in the compute configuration, pass all four provider flags
-together. When updating the provider or scaling settings, pass all custom scaling flags you want to keep. The other
-scaling settings revert to their defaults.
-
-:::
-
 </TabItem>
 </Tabs>
 
