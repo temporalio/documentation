@@ -127,12 +127,10 @@ If there is any chance that the code provided to the Side Effect could fail, use
   Email addresses can be displayed, which may be considered Personally Identifiable Information (PII), and should be handled according to your organization's privacy, access control, logging, and retention policies.
 </ReleaseNoteHeader>
 
-Principal Attribution records the authenticated caller of the API request that created an Event or changed an Activity Execution.
-On a Workflow Execution, that Principal is stored on each Event the call creates, including a Workflow start, a Signal, or a cancellation request.
-When a Worker completes a Workflow Task or an Activity, the Event carries that Worker's Principal.
-A call that creates no record, such as a Query, is not attributed.
-See the recorded Events in [Event History](#event-history).
-For a [Standalone Activity](/standalone-activity), which has no Event History, see [Standalone Activities](#standalone-activities).
+Principal Attribution answers the audit question "who did this? and how were they authenticated?" for your Workflows and Standalone Activities.
+Temporal records the authenticated Principal (i.e. user or service) behind each action, so you can track who started a Workflow, sent a Signal, or requested cancellation, who started, handled, and closed a [Standalone Activity](/standalone-activity) and what authentication method were used. 
+
+The Temporal Service sets the Principal from the authenticated caller, so client code can't forge it. This differs from the `identity` field, which SDK clients and Workers set themselves and which isn't suitable for an audit record. See [Worker Identity](/workers#worker-identity).
 
 The Temporal Service sets the Principal from the authenticated caller. Client code can't forge it.
 Don't use the `identity` field as an audit record. SDK clients and Workers set it themselves. See [Worker Identity](/workers#worker-identity).
