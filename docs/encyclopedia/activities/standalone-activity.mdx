@@ -355,6 +355,9 @@ These capabilities are in
 - [Operator commands](/activity-operations): Pause, Unpause, Reset, and Update Options.
 - Batch operations by [List Filter](/list-filter): Request Cancel, Terminate, and Delete.
 
+[Exporting closed Standalone Activity Executions](/cloud/export#standalone-activity-executions) is in
+[Pre-release](/evaluate/product-release-stages#pre-release) in Temporal Cloud.
+
 ## Limitations {/* #limitations */}
 
 The following features are not yet supported:
@@ -365,7 +368,6 @@ The following features are not yet supported:
   [Workflow Activity](/workflow-activity) rather than a Standalone Activity.
 - Starting from [Temporal Nexus](/evaluate/features/nexus).
 - Batch Reset, Pause, Unpause, Update Options, Complete, and Fail.
-- Export for Standalone Activities similar to [Workflow Export](/cloud/export).
 
 ## Temporal CLI support
 
