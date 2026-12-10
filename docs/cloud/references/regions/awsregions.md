@@ -1,4 +1,6 @@
-### Asia Pacific - Tokyo (`ap-northeast-1`)
+### Geo: Asia Pacific {/* #aws-asia-pacific */}
+
+#### Tokyo (`ap-northeast-1`) {/* #asia-pacific---tokyo-ap-northeast-1 */}
 
 - **Cloud API Code**: `aws-ap-northeast-1`
 - **Regional Endpoint**: `ap-northeast-1.aws.api.temporal.io:7233`
@@ -13,7 +15,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-asia-south1`
 
-### Asia Pacific - Seoul (`ap-northeast-2`)
+#### Seoul (`ap-northeast-2`) {/* #asia-pacific---seoul-ap-northeast-2 */}
 
 - **Cloud API Code**: `aws-ap-northeast-2`
 - **Regional Endpoint**: `ap-northeast-2.aws.api.temporal.io:7233`
@@ -28,7 +30,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-asia-south1`
 
-### Asia Pacific - Mumbai (`ap-south-1`)
+#### Mumbai (`ap-south-1`) {/* #asia-pacific---mumbai-ap-south-1 */}
 
 - **Cloud API Code**: `aws-ap-south-1`
 - **Regional Endpoint**: `ap-south-1.aws.api.temporal.io:7233`
@@ -43,7 +45,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-asia-south1` <small className="replica-same-country">(same country)</small>
 
-### Asia Pacific - Hyderabad (`ap-south-2`)
+#### Hyderabad (`ap-south-2`) {/* #asia-pacific---hyderabad-ap-south-2 */}
 
 - **Cloud API Code**: `aws-ap-south-2`
 - **Regional Endpoint**: `ap-south-2.aws.api.temporal.io:7233`
@@ -58,7 +60,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-asia-south1` <small className="replica-same-country">(same country)</small>
 
-### Asia Pacific - Singapore (`ap-southeast-1`)
+#### Singapore (`ap-southeast-1`) {/* #asia-pacific---singapore-ap-southeast-1 */}
 
 - **Cloud API Code**: `aws-ap-southeast-1`
 - **Regional Endpoint**: `ap-southeast-1.aws.api.temporal.io:7233`
@@ -73,7 +75,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-asia-south1`
 
-### Asia Pacific - Sydney (`ap-southeast-2`)
+#### Sydney (`ap-southeast-2`) {/* #asia-pacific---sydney-ap-southeast-2 */}
 
 - **Cloud API Code**: `aws-ap-southeast-2`
 - **Regional Endpoint**: `ap-southeast-2.aws.api.temporal.io:7233`
@@ -89,7 +91,9 @@
   - `azure-australiaeast` <small className="replica-same-country">(same country)</small>
   - `gcp-asia-south1`
 
-### Europe - Frankfurt (`eu-central-1`)
+### Geo: Europe {/* #aws-europe */}
+
+#### Frankfurt (`eu-central-1`) {/* #europe---frankfurt-eu-central-1 */}
 
 - **Cloud API Code**: `aws-eu-central-1`
 - **Regional Endpoint**: `eu-central-1.aws.api.temporal.io:7233`
@@ -101,7 +105,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-europe-west3` <small className="replica-same-country">(same country)</small>
 
-### Europe - Ireland (`eu-west-1`)
+#### Ireland (`eu-west-1`) {/* #europe---ireland-eu-west-1 */}
 
 - **Cloud API Code**: `aws-eu-west-1`
 - **Regional Endpoint**: `eu-west-1.aws.api.temporal.io:7233`
@@ -113,7 +117,7 @@
 - **Multi-Cloud Replication**:
   - `gcp-europe-west3`
 
-### Europe - London (`eu-west-2`)
+#### London (`eu-west-2`) {/* #europe---london-eu-west-2 */}
 
 - **Cloud API Code**: `aws-eu-west-2`
 - **Regional Endpoint**: `eu-west-2.aws.api.temporal.io:7233`
@@ -125,7 +129,9 @@
 - **Multi-Cloud Replication**:
   - `gcp-europe-west3`
 
-### North America - Central Canada (`ca-central-1`)
+### Geo: North America {/* #aws-north-america */}
+
+#### Central Canada (`ca-central-1`) {/* #north-america---central-canada-ca-central-1 */}
 
 - **Cloud API Code**: `aws-ca-central-1`
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.ca-central-1.vpce-svc-080a781925d0b1d9d`
@@ -141,7 +147,7 @@
   - `gcp-us-west1`
   - `gcp-us-east4`
 
-### North America - Northern Virginia (`us-east-1`)
+#### Northern Virginia (`us-east-1`) {/* #north-america---northern-virginia-us-east-1 */}
 
 - **Cloud API Code**: `aws-us-east-1`
 - **Regional Endpoint**: `us-east-1.aws.api.temporal.io:7233`
@@ -157,7 +163,7 @@
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
-### North America - Ohio (`us-east-2`)
+#### Ohio (`us-east-2`) {/* #north-america---ohio-us-east-2 */}
 
 - **Cloud API Code**: `aws-us-east-2`
 - **Regional Endpoint**: `us-east-2.aws.api.temporal.io:7233`
@@ -173,7 +179,7 @@
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
-### North America - Oregon (`us-west-2`)
+#### Oregon (`us-west-2`) {/* #north-america---oregon-us-west-2 */}
 
 - **Cloud API Code**: `aws-us-west-2`
 - **Regional Endpoint**: `us-west-2.aws.api.temporal.io:7233`
@@ -189,7 +195,9 @@
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 
-### South America - São Paulo (`sa-east-1`)
+### Geo: South America {/* #aws-south-america */}
+
+#### São Paulo (`sa-east-1`) {/* #south-america---são-paulo-sa-east-1 */}
 
 - **Cloud API Code**: `aws-sa-east-1`
 - **Regional Endpoint**: `sa-east-1.aws.api.temporal.io:7233`

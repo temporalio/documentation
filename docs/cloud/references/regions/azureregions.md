@@ -1,4 +1,6 @@
-### North America - Central US (`centralus`)
+### Geo: North America {/* #azure-north-america */}
+
+#### Central US (`centralus`) {/* #north-america---central-us-centralus */}
 
 - **Cloud API Code**: `azure-centralus`
 - **Regional Endpoint**: `centralus.azure.api.temporal.io:7233`
@@ -15,7 +17,9 @@
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### Australia - Australia East (`australiaeast`)
+### Geo: Australia {/* #azure-australia */}
+
+#### Australia East (`australiaeast`) {/* #australia---australia-east-australiaeast */}
 
 - **Cloud API Code**: `azure-australiaeast`
 - **Regional Endpoint**: `australiaeast.azure.api.temporal.io:7233`

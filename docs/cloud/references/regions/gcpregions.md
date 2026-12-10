@@ -1,4 +1,6 @@
-### North America - Iowa (`us-central1`)
+### Geo: North America {/* #gcp-north-america */}
+
+#### Iowa (`us-central1`) {/* #north-america---iowa-us-central1 */}
 
 - **Cloud API Code**: `gcp-us-central1`
 - **Regional Endpoint**: `us-central1.gcp.api.temporal.io:7233`
@@ -14,7 +16,7 @@
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### North America - Oregon (`us-west1`)
+#### Oregon (`us-west1`) {/* #north-america---oregon-us-west1 */}
 
 - **Cloud API Code**: `gcp-us-west1`
 - **Regional Endpoint**: `us-west1.gcp.api.temporal.io:7233`
@@ -30,7 +32,7 @@
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### North America - Northern Virginia (`us-east4`)
+#### Northern Virginia (`us-east4`) {/* #north-america---northern-virginia-us-east4 */}
 
 - **Cloud API Code**: `gcp-us-east4`
 - **Regional Endpoint**: `us-east4.gcp.api.temporal.io:7233`
@@ -46,7 +48,9 @@
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
   - `aws-ca-central-1`
 
-### Europe - Frankfurt (`europe-west3`)
+### Geo: Europe {/* #gcp-europe */}
+
+#### Frankfurt (`europe-west3`) {/* #europe---frankfurt-europe-west3 */}
 
 - **Cloud API Code**: `gcp-europe-west3`
 - **Regional Endpoint**: `europe-west3.gcp.api.temporal.io:7233`
@@ -59,7 +63,9 @@
   - `aws-eu-west-1`
   - `aws-eu-west-2`
 
-### Asia Pacific - Mumbai (`asia-south1`)
+### Geo: Asia Pacific {/* #gcp-asia-pacific */}
+
+#### Mumbai (`asia-south1`) {/* #asia-pacific---mumbai-asia-south1 */}
 
 - **Cloud API Code**: `gcp-asia-south1`
 - **Regional Endpoint**: `asia-south1.gcp.api.temporal.io:7233`
@@ -75,7 +81,7 @@
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 
-### Asia Pacific - Jakarta (`asia-southeast2`)
+#### Jakarta (`asia-southeast2`) {/* #asia-pacific---jakarta-asia-southeast2 */}
 
 - **Cloud API Code**: `gcp-asia-southeast2`
 - **Regional Endpoint**: `gcp-asia-southeast2.region.tmprl.cloud`
