@@ -24,9 +24,12 @@ Pause holds new attempts of an [Activity Execution](/activity-execution) until y
 
 ## What happens when you Pause an Activity
 
-Pausing a Workflow Activity leaves the parent Workflow running and able to receive
-[Signals, Queries, and Updates](/encyclopedia/workflow-message-passing). Check whether an Activity is Paused in the
-[CLI or UI](/activity-operations#observability).
+If you Pause an Activity inside a Workflow, the Workflow keeps running and can still receive
+[Signals, Queries, and Updates](/encyclopedia/workflow-message-passing). Any Workflow code waiting for the Activity
+stays blocked until it receives a result or an error.
+
+If you Pause a Standalone Activity between attempts, it stays pending and any Client waiting for its result stays
+blocked. The Activity can still [time out while Paused](#schedule-to-close-timeout).
 
 Pausing an already-Paused Activity has no effect. Pausing a completed Activity returns an error.
 
@@ -67,6 +70,7 @@ temporal activity pause \
   --reason "Downstream API is down, pausing until recovery"
 ```
 
+Check whether the Activity is Paused in the [CLI or UI](/activity-operations#observability).
 See the [CLI reference for `temporal activity pause`](/cli/command-reference/activity#pause) for all options.
 
 ## Detect Pause in Activity code
