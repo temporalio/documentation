@@ -31,7 +31,7 @@ that the two agree.
 | Logo | `[Amplitude] Element Clicked` | `Element Attributes.nav-item`: `Logo` |
 | Search | `Docs Search Opened` | `method`: `button` or `shortcut`. `shortcut`: `mod+k` or `/` |
 | Theme toggle | `Docs Theme Changed` | `from`, `to`: `light`, `dark`, or `system` |
-| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar` or `search`. `widget_loaded` (navbar only): `false` when the Kapa script didn't load. The widget loads on the first Ask AI click, so this event is sent once the load finishes or fails. `query` (search only): the search text |
+| Ask AI | `Docs Ask AI Opened` | `surface`: `navbar`, `search`, or `home` (the `/home-next` prototype). `widget_loaded` (navbar and home): `false` when the Kapa script didn't load. The widget loads on first use, so the navbar and home events are sent once the load finishes or fails. `query` (search and home): the question. `source` (home only): `input` or `suggestion`. Everywhere except docs.temporal.io, `/home-next` answers on the page instead and sends the `Docs Home Answer` events below |
 
 `nav-item` stays in English when a reader's browser translates the page, so group by it rather than by
 `[Amplitude] Element Text`. The attributes are set in `src/components/TemporalNavbarLink.js` and `src/theme/Logo/index.js`.
@@ -43,13 +43,30 @@ two don't mix in charts that don't filter by domain.
 
 | Event | Fired from | Properties |
 | ----- | ---------- | ---------- |
-| `Search Result Clicked` | `src/theme/SearchBar/trackSearchEvent.ts` | `objectID`, `url` |
-| `Search No Results` | `src/theme/SearchBar/trackSearchEvent.ts` | `query` |
+| `Search Result Clicked` | `src/theme/SearchBar/trackSearchEvent.ts`; `src/pages/home-next.tsx` | `objectID`, `url`. From `/home-next` also `surface: home` and `position`; that page sends no Algolia Insights click |
+| `Search No Results` | `src/theme/SearchBar/trackSearchEvent.ts`; `src/pages/home-next.tsx` | `query`. From `/home-next` also `surface: home` and `sdk`, sent once per query per page view |
+| `Docs Home Search Submitted` | `src/pages/home-next.tsx` | `query`, `sdk` (the chosen SDK id, or null) |
+| `Docs Home Answer Requested` | `src/pages/home-next.tsx` | `query`, `source` (`input`, `suggestion`, or `follow-up`), `sdk`, `followup` (whether it continued a conversation). See [HOME-CHAT.md](./HOME-CHAT.md) |
+| `Docs Home Answer Finished` | `src/pages/home-next.tsx` | `outcome`: `done`, `error` (the endpoint sent an error event: Kapa stopped or the answer broke off), `cut-off` (the stream closed with no `done` or `error` event), `http-<status>`, `network`, or `cancelled` (the reader asked something else or closed the answer). `followup`, `source_count`, `duration_ms` |
+| `Docs Home Answer Source Clicked` | `src/pages/home-next.tsx` | `url`, `position` in the source list, `turn` in the conversation |
+| `Docs Home Answer Rated` | `src/pages/home-next.tsx` | `reaction` (`upvote` or `downvote`), `question_answer_id`, which matches the answer in Kapa, and `saved`: whether Kapa accepted the rating |
 | `Sidebar Collapsed`, `Sidebar Expanded` | `src/theme/DocSidebar/Desktop/CollapseButton`, `src/theme/DocRoot/Layout/Sidebar/ExpandButton` | none |
 | `Docs Page Not Found` | `src/theme/NotFound/Content/index.tsx` | `url`, `referrer`. See [NOT-FOUND-SUGGESTIONS.md](./NOT-FOUND-SUGGESTIONS.md) |
 | `Docs 404 Suggestion Followed` | `src/theme/Root.tsx` | `url`, `rank`, `referrer` |
 | `Docs Page Feedback`, `Docs Page Feedback Reason` | `src/components/PageFeedback/PageFeedback.tsx` | `rating`, `reason`, `url`. See [FEEDBACK.md](./FEEDBACK.md) |
 | `[Amplitude] Element Clicked` on footer social icons | `src/theme/Footer/Copyright/index.tsx` | `Element Attributes.platform` |
+
+## Home page prototype (`/home-next`)
+
+`src/pages/home-next.tsx` is an internal prototype, not linked from the site. Its links and buttons, except search
+results, carry two attributes, so autocapture can tell them apart without relying on translated link text:
+
+| Attribute | Values |
+| --------- | ------ |
+| `Element Attributes.home-section` | `search`, `answer`, `sdk-picker`, `path-new`, `path-build`, `path-production`, `most-read`, `recent-updates`, `community` |
+| `Element Attributes.home-item` | A stable name for the control: an SDK id, a feature name (`stage:<feature>` for its release stage tag), a page path, or a short key such as `search`, `ask`, `suggested-question`, `quickstart`, or `changelog`. The `answer` section uses `follow-up`, `close`, `source`, `upvote`, and `downvote` |
+
+Search results send `Search Result Clicked` instead. The events the page sends are in the tables above.
 
 ## Add tracking
 

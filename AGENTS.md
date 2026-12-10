@@ -17,6 +17,7 @@ repository.
 | Readability check tool       | [READABILITY.md](./readme/READABILITY.md)                           |
 | Agent search endpoint (`/api/retrieve`) and no-auth MCP endpoint (`/api/mcp`) | [AGENT-RETRIEVE.md](./readme/AGENT-RETRIEVE.md)           |
 | Recommendations endpoint (`/api/recommend`) | [RECOMMEND.md](./readme/RECOMMEND.md)                 |
+| Home page prototype's Ask AI endpoint (`/api/home-chat`) | [HOME-CHAT.md](./readme/HOME-CHAT.md)        |
 | Feedback endpoint (`/api/feedback`) | [FEEDBACK.md](./readme/FEEDBACK.md)                           |
 | 404 suggested pages          | [NOT-FOUND-SUGGESTIONS.md](./readme/NOT-FOUND-SUGGESTIONS.md)        |
 | WebMCP tools for in-browser agents | [WEBMCP.md](./readme/WEBMCP.md)                              |

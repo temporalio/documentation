@@ -28,6 +28,9 @@
     },
     "api/feedback-digest.js": {
       "maxDuration": 60
+    },
+    "api/home-chat.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

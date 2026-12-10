@@ -288,6 +288,7 @@ module.exports = {
   changedWordCount,
   resolveLastModified,
   parseIgnoreRevs,
+  readIgnoreRevs,
   parseRawLog,
   computeLastModified,
   createDocsVcs,
