@@ -9,10 +9,10 @@
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 
 ### North America - Oregon (`us-west1`)
 
@@ -25,10 +25,10 @@
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 
 ### North America - Northern Virginia (`us-east4`)
 
@@ -41,10 +41,10 @@
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 
 ### Europe - Frankfurt (`europe-west3`)
 
@@ -68,10 +68,10 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-ap-northeast-1`
-  - `aws-ap-northeast-2`
   - `aws-ap-south-1` <small className="replica-same-country">(same country)</small>
   - `aws-ap-south-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ap-northeast-1`
+  - `aws-ap-northeast-2`
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 

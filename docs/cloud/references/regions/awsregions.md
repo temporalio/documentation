@@ -35,9 +35,9 @@
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.ap-south-1.vpce-svc-0ad4f8ed56db15662`
 - **Same Region Replication**:  Not Available
 - **Multi-Region Replication**:
+  - `aws-ap-south-2` <small className="replica-same-country">(same country)</small>
   - `aws-ap-northeast-1`
   - `aws-ap-northeast-2`
-  - `aws-ap-south-2` <small className="replica-same-country">(same country)</small>
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 - **Multi-Cloud Replication**:
@@ -50,9 +50,9 @@
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.ap-south-2.vpce-svc-08bcf602b646c69c1`
 - **Same Region Replication**:  Not Available
 - **Multi-Region Replication**:
+  - `aws-ap-south-1` <small className="replica-same-country">(same country)</small>
   - `aws-ap-northeast-1`
   - `aws-ap-northeast-2`
-  - `aws-ap-south-1` <small className="replica-same-country">(same country)</small>
   - `aws-ap-southeast-1`
   - `aws-ap-southeast-2`
 - **Multi-Cloud Replication**:
@@ -148,9 +148,9 @@
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.us-east-1.vpce-svc-0822256b6575ea37f`
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
-  - `aws-ca-central-1`
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
@@ -164,9 +164,9 @@
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.us-east-2.vpce-svc-01b8dccfc6660d9d4`
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
@@ -180,9 +180,9 @@
 - **PrivateLink Endpoint Service**: `com.amazonaws.vpce.us-west-2.vpce-svc-0f44b3d7302816b94`
 - **Same Region Replication**:  Available
 - **Multi-Region Replication**:
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 - **Multi-Cloud Replication**:
   - `azure-centralus` <small className="replica-same-country">(same country)</small>
   - `gcp-us-central1` <small className="replica-same-country">(same country)</small>

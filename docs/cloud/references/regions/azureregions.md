@@ -7,13 +7,13 @@
 - **Multi-Region Replication**:
   - None
 - **Multi-Cloud Replication**:
-  - `aws-ca-central-1`
   - `aws-us-east-1` <small className="replica-same-country">(same country)</small>
   - `aws-us-east-2` <small className="replica-same-country">(same country)</small>
   - `aws-us-west-2` <small className="replica-same-country">(same country)</small>
   - `gcp-us-central1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-west1` <small className="replica-same-country">(same country)</small>
   - `gcp-us-east4` <small className="replica-same-country">(same country)</small>
+  - `aws-ca-central-1`
 
 ### Australia - Australia East (`australiaeast`)
 
