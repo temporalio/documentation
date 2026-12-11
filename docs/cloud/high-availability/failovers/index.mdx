@@ -175,6 +175,9 @@ The same durability boundary applies to Workflow starts, Signals, and Updates: a
 `SignalWorkflowExecution`, `SignalWithStartWorkflowExecution`, or `UpdateWorkflowExecution` call that returns success is
 durably committed in the active region, and replicated asynchronously to the replica.
 
+If the Client never receives the Start response, see [Recover when a Start response is lost](/workflow-execution/workflowid-runid#recover-when-a-start-response-is-lost).
+To check for the Start of a specific Run in the replica, see [Check whether a Workflow Start has replicated](/cloud/high-availability/monitoring#check-whether-a-workflow-start-has-replicated).
+
 ### How Workflow Id uniqueness is preserved after a forced failover
 
 The [Workflow Id uniqueness guarantee](/workflow-execution/workflowid-runid#workflow-id) — at most one Open Workflow

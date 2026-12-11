@@ -145,3 +145,18 @@ The Workflow Id Conflict Policy can have one of the following values:
   **This is the default policy, if one isn't specified.**
 - **Use Existing:** Prevents the Workflow Execution from spawning and returns a successful response with the Open Workflow Execution's Run Id.
 - **Terminate Existing:** Terminates the Open Workflow Execution then spawns the new Workflow Execution with the same Workflow Id.
+
+## Recover when a Start response is lost {/* #recover-when-a-start-response-is-lost */}
+
+If a Client times out or disconnects before getting a response to `StartWorkflowExecution`, the outcome is unknown.
+The Temporal Service might have recorded the Start before the response was lost.
+
+When an SDK retries the same Start RPC after a retryable transport error, it resends the same request, including its
+Request ID. This ID identifies the Start operation and lets the Service recognize a duplicate.
+
+If the SDK returns a transport error or times out, use the original Workflow ID to look up the Execution on the
+active Namespace and verify that it belongs to the intended operation. Use the Run ID when you know it. Calling
+the SDK's Start method again generally
+generates a new Request ID. That call follows the [Workflow ID Conflict Policy](#workflow-id-conflict-policy) for an
+open Execution or the [Workflow ID Reuse Policy](#workflow-id-reuse-policy) for a closed one. If reuse is allowed, a
+fresh Start can create a new Run even if the first one already completed.
