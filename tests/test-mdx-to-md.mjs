@@ -177,6 +177,17 @@ test("returns null when prop absent", () => {
   assertEqual(extractProp("<TabItem>", "label"), null);
 });
 
+test("keeps an apostrophe inside a double-quoted prop", () => {
+  assertEqual(
+    extractProp(`<CaptionedImage src="/a.svg" alt="Team A's caller Workflow" />`, "alt"),
+    "Team A's caller Workflow",
+  );
+});
+
+test("keeps a double quote inside a single-quoted prop", () => {
+  assertEqual(extractProp(`<X label='Say "hi"' />`, "label"), 'Say "hi"');
+});
+
 // ---------------------------------------------------------------------------
 // Unit tests: parseTabValues
 // ---------------------------------------------------------------------------
