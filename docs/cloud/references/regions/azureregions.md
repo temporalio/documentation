@@ -29,3 +29,9 @@
   - None
 - **Multi-Cloud Replication**:
   - `aws-ap-southeast-2` <small className="replica-same-country">(same country)</small>
+  - `aws-ap-northeast-1`
+  - `aws-ap-northeast-2`
+  - `aws-ap-south-1`
+  - `aws-ap-south-2`
+  - `aws-ap-southeast-1`
+  - `gcp-asia-south1`
