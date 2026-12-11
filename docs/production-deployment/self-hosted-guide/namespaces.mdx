@@ -23,8 +23,8 @@ register at least one Namespace with your Temporal Service.
 ## Create a Namespace
 
 Registering a Namespace creates it on the Temporal Service. When you register a Namespace, you must set a
-[Retention Period](/temporal-service/temporal-server#retention-period) that determines how long closed Workflow
-execution history is kept.
+[Retention Period](/temporal-service/temporal-server#retention-period) that determines how long the Temporal Service
+keeps data for closed Executions, such as a Workflow Execution's Event History.
 
 You can create Namespaces using:
 

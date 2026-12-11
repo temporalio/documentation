@@ -4,12 +4,10 @@ import ZoomModal from './ZoomModal';
 import { wouldEnlargeInModal } from './zoomSizing';
 import styles from './ZoomableImage.module.css';
 
-// Stable class Docusaurus's Mermaid theme puts on the div it injects the
-// rendered SVG into (see `@docusaurus/theme-mermaid/client`'s
-// `MermaidContainerClassName`).
-const MERMAID_CONTAINER_SELECTOR = '.docusaurus-mermaid-container';
+// Class on the div that MermaidDiagram renders the build-time SVG into.
+export const MERMAID_DIAGRAM_CLASS = 'mermaid-diagram';
 
-/** Mermaid always sets a `viewBox` on the root svg reflecting the diagram's
+/** Pele always sets a `viewBox` on the root svg reflecting the diagram's
  * natural pixel size — this is the SVG equivalent of `naturalWidth`/
  * `naturalHeight` for a raster image. `getBBox()` is a last-resort fallback
  * for hand-authored SVGs that might lack a viewBox. */
@@ -40,8 +38,8 @@ let cloneIdSeq = 0;
 
 /**
  * Serializes a clone of `svg` to an HTML string, rewriting every `id` (and
- * any same-document reference to it, e.g. the marker `<defs>` mermaid uses
- * for flowchart arrowheads) to a unique value. Without this, showing the
+ * any same-document reference to it, such as a gradient or clip path) to a
+ * unique value. Without this, showing the
  * clone in the modal while the original diagram stays mounted in the page
  * would leave two elements sharing the same id, which makes `url(#id)`
  * references resolve ambiguously across browsers.
@@ -52,18 +50,14 @@ function escapeRegExp(value: string): string {
 
 function cloneSvgMarkupWithUniqueIds(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
-  // Mermaid sets an inline `max-width: <intrinsic-width>px` on the svg it
-  // renders (so it never grows past its "natural" size in-page). That's a
-  // hard ceiling baked into the markup itself, so it would otherwise still
-  // apply inside the modal even though `ZoomModal`/`.modalSvgWrapper` no
-  // longer cap the wrapper — strip it so the vector diagram can actually
-  // fill the available modal space.
+  // Pele sets an inline `max-width` on the svg it renders. That's a ceiling
+  // baked into the markup itself, so it would otherwise still apply inside
+  // the modal even though `ZoomModal`/`.modalSvgWrapper` no longer cap the
+  // wrapper — strip it so the vector diagram can fill the modal.
   clone.style.removeProperty('max-width');
   const prefix = `zoom-modal-${cloneIdSeq++}-`;
   const idMap = new Map<string, string>();
-  // Include the root <svg> itself — querySelectorAll only matches descendants,
-  // and Mermaid's entire theme stylesheet is scoped to the root svg's id
-  // (e.g. `#mermaid-svg-123 .node rect { fill: ... }`).
+  // Include the root <svg> itself — querySelectorAll only matches descendants.
   const elementsWithId = [clone, ...Array.from(clone.querySelectorAll('[id]'))];
   elementsWithId.forEach((el) => {
     const oldId = el.getAttribute('id');
@@ -98,10 +92,8 @@ function cloneSvgMarkupWithUniqueIds(svg: SVGSVGElement): string {
         });
       });
     });
-    // Mermaid inlines its theme as a <style> block whose selectors are all
-    // prefixed with the root svg's id. Rewriting element ids without also
-    // rewriting those selectors leaves the clone unstyled (browser-default
-    // fills/strokes), which is what made zoomed diagrams change color.
+    // An inline <style> block may select elements by id. Rewrite those
+    // selectors too, or the clone loses that styling.
     clone.querySelectorAll('style').forEach((styleEl) => {
       let css = styleEl.textContent ?? '';
       idMap.forEach((newId, oldId) => {
@@ -113,18 +105,17 @@ function cloneSvgMarkupWithUniqueIds(svg: SVGSVGElement): string {
   return clone.outerHTML;
 }
 
-type ModalState = { html: string; width: number };
+type ModalState = { html: string };
 
 /**
- * Wraps Docusaurus's Mermaid theme component (via a wrap-swizzle in
- * `src/theme/Mermaid`) to add the same Stripe-style click-to-expand zoom
- * behavior as `ZoomableImage`, without forking Mermaid's own render logic.
+ * Wraps `MermaidDiagram` to add the same Stripe-style click-to-expand zoom
+ * behavior as `ZoomableImage`.
  *
- * Mermaid renders its SVG client-side and injects it with
- * `dangerouslySetInnerHTML`, so there's no render callback to hook into —
- * instead a `MutationObserver` watches this wrapper's subtree for the
- * injected `<svg>`, and a `ResizeObserver` re-checks it whenever the column
- * width changes (matching `ZoomableImage`'s pattern for raster images).
+ * The SVG arrives in the server-rendered HTML through
+ * `dangerouslySetInnerHTML`, so there's no element ref to hook into. This
+ * finds the `<svg>` in the wrapper's subtree on mount, and a
+ * `ResizeObserver` re-checks it whenever the column width changes (matching
+ * `ZoomableImage`'s pattern for raster images).
  */
 export default function MermaidZoomWrapper({
   children,
@@ -135,23 +126,18 @@ export default function MermaidZoomWrapper({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const isZoomableRef = useRef(false);
-  const intrinsicWidthRef = useRef(0);
   const [modalState, setModalState] = useState<ModalState | null>(null);
 
   const handleSvgClick = useCallback(() => {
     if (!isZoomableRef.current || !svgRef.current) {
       return;
     }
-    setModalState({
-      html: cloneSvgMarkupWithUniqueIds(svgRef.current),
-      width: intrinsicWidthRef.current,
-    });
+    setModalState({ html: cloneSvgMarkupWithUniqueIds(svgRef.current) });
   }, []);
 
   const measure = useCallback((svg: SVGSVGElement) => {
     const { width: intrinsicWidth, height: intrinsicHeight } = getIntrinsicSize(svg);
     const renderedWidth = svg.getBoundingClientRect().width;
-    intrinsicWidthRef.current = intrinsicWidth;
     // A diagram can overflow its column width-wise yet still render
     // *smaller* in the modal once the ~90vh height cap clamps it (tall
     // sequence diagrams in a short window are the common case) — only offer
@@ -196,15 +182,14 @@ export default function MermaidZoomWrapper({
     };
 
     const checkForSvg = () => {
-      const svg = container.querySelector<SVGSVGElement>(`${MERMAID_CONTAINER_SELECTOR} svg`);
+      const svg = container.querySelector<SVGSVGElement>(`.${MERMAID_DIAGRAM_CLASS} svg`);
       if (svg) {
         attachToSvg(svg);
       }
     };
 
-    // Mermaid renders asynchronously (it lazy-loads the `mermaid` module),
-    // so the svg usually isn't present on mount; the observer catches it
-    // whenever it (or a re-render on color-mode change) is injected.
+    // The svg is normally present on mount. The observer covers the case
+    // where React replaces the diagram's markup later.
     checkForSvg();
     const mutationObserver = new MutationObserver(checkForSvg);
     mutationObserver.observe(container, { childList: true, subtree: true });
@@ -241,7 +226,6 @@ export default function MermaidZoomWrapper({
         onClose={() => setModalState(null)}
         label="Expanded diagram"
         html={modalState?.html ?? ''}
-        naturalWidth={modalState?.width}
       />
     </>
   );

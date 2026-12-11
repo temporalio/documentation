@@ -3,7 +3,7 @@
 // agent sent or received. See readme/WEBMCP.md#measuring-use.
 const crypto = require('crypto');
 const { waitUntil } = require('@vercel/functions');
-const { putRecord } = require('./_log');
+const { header, putRecord } = require('./_log');
 const { parseBeacon } = require('./_webmcp-log-lib');
 
 // One JSON line in the runtime logs for live tailing, and one Blob per call for
@@ -17,6 +17,22 @@ function log(record) {
   waitUntil(putRecord(pathname, record).catch((error) => console.error(`webmcp-log: Blob write failed: ${error.message}`)));
 }
 
+// A rejected beacon gets a runtime log line only, never a Blob record, so the
+// endpoint still can't be used to fill the store. The origin and user agent tell a
+// docs page calling a tool missing from KNOWN_TOOLS apart from a scanner or bot.
+function logRejection(request, parsed) {
+  const line = {
+    event: 'webmcp_rejected',
+    ts: new Date().toISOString(),
+    reason: parsed.error,
+    tool: parsed.tool ?? null,
+    origin: header(request, 'origin'),
+    ua: (header(request, 'user-agent') || '').slice(0, 300) || null,
+    deployment: process.env.VERCEL_ENV || 'development',
+  };
+  console.log(JSON.stringify(line));
+}
+
 module.exports = async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   if (request.method !== 'POST') {
@@ -26,6 +42,7 @@ module.exports = async (request, response) => {
   }
   const parsed = parseBeacon(request.body);
   if (parsed.error) {
+    logRejection(request, parsed);
     // A beacon's response is never read, so the status is only for logs and tests.
     response.status(400).end();
     return;
