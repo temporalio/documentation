@@ -80,6 +80,9 @@ The script, in order:
    they don't turn a working guide red unless a manifest sets `checks.fail_on_findings`. For a TypeScript guide, the
    static check is the compiler instead: `tsc --noEmit --noUnusedLocals` after `npm install`, which covers unused
    imports, undefined names, and type errors. See [references/authoring-manifests.md](references/authoring-manifests.md).
+   It also compares the guide's install commands with the packages the code imports and the manifest installs, so a
+   package the reader is never told to install shows up. See
+   [Install check](references/authoring-manifests.md#install-check).
 4. **Starts a fresh local server.** It runs `temporal server start-dev`, which keeps state in memory, so every run
    starts clean and Workflow Ids never collide across runs. If port 7233 is already in use, the script stops and asks
    you to shut down the other server rather than silently reusing an unknown one.
