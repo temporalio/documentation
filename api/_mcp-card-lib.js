@@ -26,8 +26,8 @@ function serverCard() {
     version: '1.0.0',
     title: 'Temporal Docs MCP Server (no sign-in)',
     description:
-      'Search Temporal documentation, SDK references, release notes, and the blog, and report docs problems. ' +
-      'Needs no sign-in, for agents that cannot complete an OAuth flow.',
+      'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
+      'report docs problems. Needs no sign-in.',
     websiteUrl: ORIGIN,
     icons: [{ src: 'https://temporal.io/android-chrome-512x512.png', mimeType: 'image/png', sizes: ['512x512'] }],
     remotes: [{ type: 'streamable-http', url: MCP_URL }],
@@ -47,8 +47,9 @@ function aiCatalog() {
         type: CARD_TYPE,
         url: CARD_URL,
         description:
-          'Search the Temporal documentation and report docs problems over MCP, with no sign-in. ' +
-          'The Temporal Docs MCP Server at temporal.mcp.kapa.ai needs a Google or GitHub sign-in instead.',
+          'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
+          'report docs problems over MCP, with no sign-in. The Kapa-hosted server at temporal.mcp.kapa.ai also searches ' +
+          'community Slack answers but needs a Google or GitHub sign-in.',
       },
     ],
   };
@@ -64,9 +65,9 @@ function ardEntry() {
     type: CARD_TYPE,
     data: serverCard(),
     description:
-      'Search Temporal documentation, SDK references, release notes, and the blog, and report docs problems, ' +
-      'with no sign-in. For agents and harnesses that cannot complete an OAuth flow; the Temporal Docs MCP Server ' +
-      'above needs a Google or GitHub sign-in.',
+      'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
+      'report docs problems, with no sign-in. The Kapa-hosted server above also searches community Slack answers but ' +
+      'needs a Google or GitHub sign-in.',
     representativeQueries: [
       'How do I retry an Activity with exponential backoff in Go?',
       'What does a non-determinism error mean and how do I fix it?',

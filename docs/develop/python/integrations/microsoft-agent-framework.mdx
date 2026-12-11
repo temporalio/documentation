@@ -23,7 +23,7 @@ The agent's own function-invocation loop, tools, middleware, context providers a
 a crash or a Worker restart, Temporal replays the Workflow from Event History and the agent resumes after the last
 completed Activity instead of starting over.
 
-<ReleaseNoteHeader type="prerelease" />
+<ReleaseNoteHeader type="publicPreview" />
 
 Code snippets in this guide are taken from the
 [Agent Framework plugin samples](https://github.com/temporalio/samples-python/tree/main/microsoft_agent_framework_plugin) repo.
@@ -794,11 +794,12 @@ Activity consumes the provider's stream and the Workflow receives the updates on
 updates to a consumer outside the Workflow while the call runs, host a
 [Workflow Stream](/develop/python/workflows/workflow-streams) on the Workflow and pass `streaming_topic` to
 `TemporalChatClient`. With a topic set, every model call of that client runs as the streaming Activity, with or without
-`stream=True`, and publishes each `ChatResponseUpdate` to the topic in its `to_dict()` form. A run without
-`stream=True` gets its response assembled from the same updates. A batch goes out every 100 milliseconds
-(`streaming_batch_interval`) or at 256 updates, whichever comes first. Each batch is one Signal to the Workflow, so it
-adds an Event to Event History and counts toward the 10,000 Signals a Workflow Execution can receive. A client without a
-topic runs `agent.run(prompt)` as the plain model Activity and publishes nothing.
+`stream=True`, and publishes each `ChatResponseUpdate` to the topic in its `to_dict()` form. The Activity then publishes
+a correction for each update that the provider's stream finalizer changed. A run without `stream=True` gets its
+response assembled from the same updates. A batch goes out every 100 milliseconds (`streaming_batch_interval`) or at
+256 updates, whichever comes first. Each batch is one Signal to the Workflow, so it adds an Event to Event History and
+counts toward the 10,000 Signals a Workflow Execution can receive. A client without a topic runs `agent.run(prompt)` as
+the plain model Activity and publishes nothing.
 
 <!--SNIPSTART python-microsoft-agent-framework-streaming-workflow-->
 [microsoft_agent_framework_plugin/streaming/workflow.py](https://github.com/temporalio/samples-python/blob/main/microsoft_agent_framework_plugin/streaming/workflow.py)
@@ -836,7 +837,8 @@ class StreamingWorkflow:
 ```
 <!--SNIPEND-->
 
-Any client can subscribe to the topic by Workflow ID and decode each item with `ChatResponseUpdate.from_dict`:
+Any client can subscribe to the topic by Workflow ID and decode each update with `ChatResponseUpdate.from_dict`. The
+sample prints text only, so it skips the corrections:
 
 <!--SNIPSTART python-microsoft-agent-framework-streaming-client-->
 [microsoft_agent_framework_plugin/streaming/run_workflow.py](https://github.com/temporalio/samples-python/blob/main/microsoft_agent_framework_plugin/streaming/run_workflow.py)
@@ -867,7 +869,8 @@ async def main() -> None:
     )
 
     async def consume() -> None:
-        # Each item is a ChatResponseUpdate in its dict form.
+        # Each item is a ChatResponseUpdate in its dict form, or a correction
+        # that repeats an update the provider completed when its stream ended.
         stream = WorkflowStreamClient.create(client, workflow_id)
         async for item in stream.subscribe(
             [STREAMING_TOPIC],
@@ -875,6 +878,10 @@ async def main() -> None:
             result_type=dict,
             poll_cooldown=timedelta(milliseconds=50),
         ):
+            if item.data["type"] == "chat_response_update_correction":
+                # A correction adds details such as citations to an update
+                # whose text this starter already printed, so skip it.
+                continue
             update = ChatResponseUpdate.from_dict(item.data)
             if update.text:
                 print(update.text, end="", flush=True)
@@ -893,6 +900,18 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 <!--SNIPEND-->
+
+When the stream ends, some provider clients complete updates they already yielded. For example, the OpenAI Responses
+client adds the citation metadata for hosted MCP search and Azure AI Search in its stream finalizer. After the finalizer
+runs, the Activity republishes each update the finalizer changed as a correction. A correction has four keys: `type`
+(`"chat_response_update_correction"`), `index` (the update's zero-based position among the updates the call
+published), `count` (how many updates the call published), and `update` (the completed update in its `to_dict()` form).
+A call whose finalizer changes nothing publishes no correction.
+
+Check each item's `type` before you decode it. A call's corrections follow its last update, so a subscriber that keeps
+the updates in a list replaces `updates[len(updates) - count + index]`. Skip a correction whose position is negative:
+the subscriber started reading after that update. Give agents that run at the same time their own topics, because this
+arithmetic assumes that the calls publishing to a topic run one after another.
 
 The durable result is the same as without streaming. The Activity result is one payload, which has to stay under the
 2 MiB payload limit, so the Activity does not record one entry per token. It records one entry per run of
