@@ -227,15 +227,16 @@ export function parseFrontmatter(text) {
  * Handles both value="..." and value={`...`} and value={'...'} forms.
  */
 export function extractProp(tagStr, propName) {
-  // value="..."  or  value='...'
-  const dq = new RegExp(`${propName}=["']([^"']+)["']`);
+  // value="..."  or  value='...'. The closing quote must match the opening
+  // one, so an apostrophe inside a double-quoted value doesn't end it early.
+  const dq = new RegExp(`${propName}=(["'])((?:(?!\\1).)+)\\1`, "s");
   const mq = tagStr.match(dq);
-  if (mq) return mq[1];
+  if (mq) return mq[2];
 
-  // value={"..."} or value={'...'}
-  const bq = new RegExp(`${propName}=\\{["'\`]([^"'\`]+)["'\`]\\}`);
+  // value={"..."} or value={'...'} or value={`...`}
+  const bq = new RegExp(`${propName}=\\{(["'\`])((?:(?!\\1).)+)\\1\\}`, "s");
   const mb = tagStr.match(bq);
-  if (mb) return mb[1];
+  if (mb) return mb[2];
 
   return null;
 }

@@ -20,6 +20,21 @@ Temporal detects different kinds of Activity Execution failures — for both Wor
 - [Schedule-To-Close Timeout](#schedule-to-close-timeout)
 - [Activity Heartbeats](#activity-heartbeat)
 
+The following table compares what each Activity timeout limits and when its period starts and ends:
+
+| Timeout | What it limits | Period | Applies to |
+| --- | --- | --- | --- |
+| [Schedule-To-Start](#schedule-to-start-timeout) | How long an Activity Task waits in the Task Queue | From when the Activity Task is scheduled (ActivityTaskScheduled) until a Worker picks it up (ActivityTaskStarted) | Each attempt |
+| [Start-To-Close](#start-to-close-timeout) | A single Activity Task Execution | From when a Worker picks up the Activity Task (ActivityTaskStarted) until the attempt completes or fails (ActivityTaskCompleted or ActivityTaskFailed) | Each attempt |
+| [Schedule-To-Close](#schedule-to-close-timeout) | The whole Activity Execution, including retries | From when the first Activity Task is scheduled until the last Activity Task closes | The whole Activity Execution |
+| [Heartbeat](#heartbeat-timeout) | The time between Activity Heartbeats | From each Heartbeat to the next | Each attempt |
+
+For a Workflow Activity, the Events in the Period column appear in the Event History.
+When an Activity is retried, the Event History keeps only the last attempt's [ActivityTaskStarted](/references/events#activitytaskstarted) and closing Event, although the diagrams on this page show every attempt.
+
+When an attempt fails and the [Retry Policy](/encyclopedia/retry-policies) allows another, the Temporal Service waits for the Retry Policy's backoff interval before it schedules the next Activity Task.
+That wait counts toward the Schedule-To-Close Timeout, but not toward the Schedule-To-Start or Start-To-Close Timeout.
+
 ## Schedule-To-Start Timeout {/* #schedule-to-start-timeout */}
 
 **What is a Schedule-To-Start Timeout in Temporal?**
@@ -43,7 +58,8 @@ This definition of "Start" avoids issues that a clock difference between the Tem
 
 <CaptionedImage
     src="/diagrams/schedule-to-start-timeout.svg"
-    title="Schedule-To-Start Timeout period" />
+    title="Schedule-To-Start Timeout period"
+    alt="Timeline of one Activity Task Execution. The Schedule-To-Start Timeout period runs from ActivityTaskScheduled to ActivityTaskStarted." />
 
 "Schedule" in Schedule-To-Start and Schedule-To-Close have different frequency guarantees.
 
@@ -59,7 +75,8 @@ A [Retry Policy](/encyclopedia/retry-policies) attached to an Activity Execution
 
 <CaptionedImage
     src="/diagrams/schedule-to-start-timeout-with-retry.svg"
-    title="Start-To-Close Timeout period with retries" />
+    title="Schedule-To-Start Timeout period with retries"
+    alt="Timeline of an Activity Execution with two Activity Task Executions. The first attempt fails (ActivityTaskFailed), a Retry Backoff period passes, and the second attempt is scheduled. A separate Schedule-To-Start Timeout period runs from each ActivityTaskScheduled to the following ActivityTaskStarted." />
 
 This timeout has two primary use cases:
 
@@ -111,7 +128,8 @@ The main use case for the Start-To-Close timeout is to detect when a Worker cras
 
 <CaptionedImage
     src="/diagrams/start-to-close-timeout.svg"
-    title="Start-To-Close Timeout period" />
+    title="Start-To-Close Timeout period"
+    alt="Timeline of one Activity Task Execution. The Start-To-Close Timeout period runs from ActivityTaskStarted to ActivityTaskCompleted." />
 
 A [Retry Policy](/encyclopedia/retry-policies) attached to an Activity Execution retries an Activity Task Execution.
 Thus, the Start-To-Close Timeout is applied to each Activity Task Execution within an Activity Execution.
@@ -120,7 +138,8 @@ If the first Activity Task Execution returns an error the first time, then the f
 
 <CaptionedImage
     src="/diagrams/start-to-close-timeout-with-retry.svg"
-    title="Start-To-Close Timeout period with retries" />
+    title="Start-To-Close Timeout period with retries"
+    alt="Timeline of an Activity Execution with two Activity Task Executions. The first attempt fails (ActivityTaskFailed), a Retry Backoff period passes, and the second attempt completes. A separate Start-To-Close Timeout period runs from each ActivityTaskStarted to the end of that attempt." />
 
 If this timeout is reached, the following actions occur:
 
@@ -153,13 +172,15 @@ A Schedule-To-Close Timeout is the maximum amount of time allowed for the overal
 
 <CaptionedImage
     src="/diagrams/schedule-to-close-timeout.svg"
-    title="Schedule-To-Close Timeout period" />
+    title="Schedule-To-Close Timeout period"
+    alt="Timeline of one Activity Task Execution. The Schedule-To-Close Timeout period runs from ActivityTaskScheduled to ActivityTaskCompleted." />
 
 Example Schedule-To-Close Timeout period for an Activity Execution that has a chain Activity Task Executions:
 
 <CaptionedImage
     src="/diagrams/schedule-to-close-timeout-with-retry.svg"
-    title="Schedule-To-Close Timeout period with a retry" />
+    title="Schedule-To-Close Timeout period with a retry"
+    alt="Timeline of an Activity Execution with two Activity Task Executions. One Schedule-To-Close Timeout period covers the whole Activity Execution, from the first ActivityTaskScheduled, through the failed first attempt and the Retry Backoff period, to the second attempt's ActivityTaskCompleted." />
 
 **The default Schedule-To-Close Timeout is ∞ (infinity).**
 
@@ -280,7 +301,8 @@ A Heartbeat Timeout is the maximum time between [Activity Heartbeats](#activity-
 
 <CaptionedImage
     src="/diagrams/heartbeat-timeout.svg"
-    title="Heartbeat Timeout periods" />
+    title="Heartbeat Timeout periods"
+    alt="Timeline of one Activity Task Execution that sends three Heartbeats between ActivityTaskStarted and ActivityTaskCompleted. A Heartbeat Timeout period runs from each Heartbeat to the next." />
 
 If this timeout is reached, the Activity Task fails and a retry occurs if a [Retry Policy](/encyclopedia/retry-policies) dictates it.
 The Temporal Service doesn't stop the Activity code that's running on the Worker. The Activity is notified on its next

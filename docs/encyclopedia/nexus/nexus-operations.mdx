@@ -47,7 +47,16 @@ The Machinery ensures [at-least-once](#at-least-once-execution-semantics-and-ide
 <CaptionedImage
     src="/img/cloud/nexus/nexus-overview.png"
     title="Nexus Overview"
+    alt="Nexus between two teams, Team A's caller and Team B's handler, connected through the Nexus Registry and a Nexus Endpoint. The following list describes the steps."
 />
+
+As the Nexus Overview diagram shows, two teams connect through a Nexus Endpoint in these steps:
+
+1. Team B builds and runs [Nexus Services](/nexus/services).
+1. Team B creates a [Nexus Endpoint](/nexus/endpoints), which adds it to the [Nexus Registry](/nexus/registry).
+1. Team A finds the Endpoint and its Services in the Nexus Registry.
+1. Team A's caller Workflow executes Nexus Operations through the Temporal SDK.
+   The caller's Nexus Machinery looks up the Endpoint in the Nexus Registry and sends a Start Nexus Operation request to the Endpoint over Nexus RPC, an HTTP protocol.
 
 ### Synchronous Operation lifecycle
 
@@ -56,6 +65,7 @@ Synchronous Operations must complete within the [10-second handler deadline](/ev
 <CaptionedImage
     src="/img/cloud/nexus/nexus-sync-operation.png"
     title="Nexus Sync Operation Lifecycle"
+    alt="Synchronous Nexus Operation between two teams. Team A's caller Workflow calls Execute-Nexus-Operation and Get-Result. The caller's Nexus Machinery looks up the Endpoint in the Nexus Registry and sends Start Nexus Operation over Nexus RPC (HTTP) to the Nexus Endpoint. Team B's Nexus Service handler runs New-Sync-Operation, for example a Signal, Query, or Update, and the result returns inline as Operation Completed, Failed, or another outcome."
 />
 
 Lifecycle for a synchronous Operation (for example, to Signal, Query, or Update a Workflow, or to run other reliable code):
@@ -74,7 +84,8 @@ Lifecycle for a synchronous Operation (for example, to Signal, Query, or Update 
 
 <CaptionedImage
     src="/img/cloud/nexus/nexus-workers-short-sync-op-sequence.png"
-    title="Nexus"
+    title="Synchronous Operation steps between the caller and handler Workers"
+    alt="The 11 synchronous Operation steps listed above, between a caller Worker in Namespace A and a handler Worker in Namespace B. The caller's Nexus Machinery looks up the Endpoint in the Nexus Registry, sends Start Nexus Operation to the Nexus Endpoint, and receives the Operation's result inline."
 />
 
 :::tip
@@ -92,6 +103,7 @@ Differences from the synchronous lifecycle are in **bold**.
 <CaptionedImage
     src="/img/cloud/nexus/nexus-async-operation.png"
     title="Nexus Async Operation Lifecycle"
+    alt="Asynchronous Nexus Operation between two teams. Team A's caller Workflow calls Execute-Nexus-Operation, then Wait-Started or Get-Result. The caller's Nexus Machinery looks up the Endpoint in the Nexus Registry and sends Start Nexus Operation over Nexus RPC (HTTP) to the Nexus Endpoint. Team B's Nexus Service handler runs New-Workflow-Run-Operation to start a Workflow and responds inline with Operation Started. The result arrives later through a Nexus Completion Callback."
 />
 
 1. Caller Workflow executes a Nexus Operation.
@@ -110,7 +122,8 @@ Differences from the synchronous lifecycle are in **bold**.
 
 <CaptionedImage
     src="/img/cloud/nexus/nexus-workers-short-async-op-sequence.png"
-    title="Nexus"
+    title="Asynchronous Operation steps between the caller and handler Workers"
+    alt="The 13 asynchronous Operation steps listed above, between a caller Worker in Namespace A and a handler Worker in Namespace B. The caller's Nexus Machinery sends Start Nexus Operation to the Nexus Endpoint and receives Operation Started inline. When the handler Workflow completes, the handler's Nexus Machinery delivers a Nexus Completion Callback to the caller's Nexus Machinery."
 />
 
 ### Executing code from a synchronous handler {/* #executing-arbitrary-code-from-a-sync-handler */}
