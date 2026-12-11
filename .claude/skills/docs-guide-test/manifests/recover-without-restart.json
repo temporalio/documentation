@@ -19,6 +19,7 @@
     "typescript": "^5.6.3"
   },
   "driver_files": {
+    "src/guide-check.ts": "drivers/_shared/typescript/guide-check.ts",
     "src/check.ts": "drivers/recover-without-restart/check.ts"
   },
   "setup": [
