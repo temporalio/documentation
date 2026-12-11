@@ -124,8 +124,8 @@ Self-hosted Temporal uses Namespace-scoped dynamic config flags:
 | Dynamic config | Effect | Default |
 | -------------- | ------ | ------- |
 | `frontend.enablePrincipalHeader` | Required for Workflow and Standalone Activity attribution. Setting it to `false` stops new Principals for both. | `true` |
-| `frontend.enablePrincipalPropagation` | Writes the Principal onto Workflow Event History. It has no effect on Standalone Activities. | `false` |
-| `frontend.enableStandaloneActivityPrincipalPropagation` | Writes the Principal onto Standalone Activity Execution state. It has no effect on Workflow Event History. | `true` |
+| `frontend.enablePrincipalPropagation` | Writes the Principal onto Workflow Event History. Requires OSS Server v1.31.0 or later. It has no effect on Standalone Activities. | `false` |
+| `frontend.enableStandaloneActivityPrincipalPropagation` | Writes the Principal onto Standalone Activity Execution state. Requires OSS Server v1.34.0 or later. It has no effect on Workflow Event History. | `true` |
 
 To enable Workflow attribution for one Namespace:
 
