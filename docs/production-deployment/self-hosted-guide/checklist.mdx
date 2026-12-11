@@ -51,7 +51,9 @@ Adding more Shards if needed requires a rebuild and a migration to the new Tempo
 The requirements of your Temporal Service will vary widely based on your intended production workload.
 You will want to run your own proof of concept tests and watch for key metrics to understand the system health and scaling needs.
 
-**Load testing.** You can use [the Omes benchmarking tool](https://github.com/temporalio/omes/), see how we [stress test Temporal](https://temporal.io/blog/temporal-deep-dive-stress-testing/), or write your own.
+**Load testing.** Size the database by load testing your own Workflows, because no formula converts a workload into
+database size or IOPS.
+You can use [the Omes benchmarking tool](https://github.com/temporalio/omes/), see how we [stress test Temporal](https://temporal.io/blog/temporal-deep-dive-stress-testing/), or write your own.
 
 Temporal's source [lists](https://github.com/temporalio/temporal/blob/main/common/metrics/metric_defs.go) all metrics the server emits.
 There are also equivalent metrics that you can configure from the client side.
@@ -66,6 +68,41 @@ At a high level, you will want to track these 3 categories of metrics:
   These are useful in getting overall stats about Workflow Execution completions.
   Use `workflow_success`, `workflow_failed`, `workflow_timeout`, `workflow_terminate` and `workflow_cancel` counters for each type of Workflow Execution completion.
   These include the `namespace` tag.
+
+### What drives database load {/* #database-load */}
+
+Most database load comes from the History Service, and it follows the number of state changes your Workflows
+make, not the number of Workflow Executions you start or keep open.
+Each time a Workflow Execution moves forward, such as when a Workflow Task completes, an Activity completes, a Timer
+fires, or a Signal arrives, the History Service writes the new Events, the updated Workflow state, and any Tasks it
+creates in one database transaction.
+A Workflow Execution that waits on a long Timer adds no writes until the Timer fires.
+
+Besides Workflow state changes, these operations also load the database:
+
+- When no Worker is polling a Task Queue, the Matching Service writes each new Workflow Task or Activity Task to the
+  database and reads it back when a Worker is free.
+  When a Worker is already waiting and the Task Queue has no backlog, the Matching Service hands it the Task without
+  storing it.
+  Once a backlog builds up, new Tasks are stored behind it until it drains, so keeping enough Workers polling to avoid a
+  backlog reduces database load.
+- When a closed Workflow Execution's [Retention Period](/temporal-service/temporal-server#retention-period) ends, the
+  Temporal Service deletes its Event History and state.
+  Many Workflow Executions that close together produce a burst of deletes one Retention Period later.
+  On PostgreSQL, those deletes also add write-ahead log (WAL) volume.
+- Many Timers or Schedules that fire at the same moment cause a spike of writes.
+  Add [jitter](/schedule#other-spec-features) to Schedules that don't need to start at an exact time.
+- Each [Shard](/temporal-service/temporal-server#history-shard) renews its ownership and records its queue progress
+  whether or not any Workflow is running, so a Temporal Service with more Shards makes more database calls when idle.
+- When a Workflow Execution's state isn't in the History Service cache, the History Service reloads it from the
+  database with several reads.
+
+To see which operations load the database, graph [`persistence_requests`](/references/service-metrics#persistence_requests)
+by `operation`.
+To keep the Temporal Service from overloading the database, set the
+[persistence QPS limits](/references/dynamic-configuration#qps-limits-for-persistence-store).
+Each limit applies to one host of one service, so divide what the database can sustain across every host of every
+service that uses it, and lower the limits when you add hosts.
 
 ## Availability
 

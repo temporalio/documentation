@@ -40,6 +40,9 @@ The database stores the following types of data:
   A small deployment can keep Visibility in the same PostgreSQL or MySQL server as its other data. See
   [Run a small self-hosted Temporal Service](/self-hosted-guide/small-deployment).
 
+To see which of these writes drive database load on a self-hosted Temporal Service, see
+[What drives database load](/self-hosted-guide/production-checklist#database-load).
+
 An Elasticsearch database must be configured in a self-hosted Temporal Service to enable [advanced Visibility](/visibility#advanced-visibility) on Temporal Server versions 1.19.1 and earlier.
 
 With Temporal Server version 1.20 and later, advanced Visibility features are available on SQL databases like MySQL (version 8.0.17 and later), PostgreSQL (version 12 and later), SQLite (v3.31.0 and later), and Elasticsearch.
