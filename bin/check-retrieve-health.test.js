@@ -138,6 +138,23 @@ describe('parseSitemap and blogCandidates', () => {
       ['https://temporal.io/blog/new', 'https://temporal.io/blog/old', 'https://temporal.io/blog/undated']
     );
   });
+
+  // From 2026-11-27 the check picked the November newsletter, which the Kapa
+  // source excludes by URL, and failed every day.
+  it('drops posts the Kapa source excludes', () => {
+    const entries = parseSitemap(
+      sitemap([
+        ['https://temporal.io/blog/durable-digest-november-highlights', '2026-11-24'],
+        ['https://temporal.io/blog/november-2026-temporal-product-edition', '2026-11-23'],
+        ['https://temporal.io/blog/crystal-palace-part-4', '2026-11-22'],
+        ['https://temporal.io/blog/real-post', '2026-11-21'],
+      ])
+    );
+    assert.deepStrictEqual(
+      blogCandidates(entries).map((entry) => entry.loc),
+      ['https://temporal.io/blog/real-post']
+    );
+  });
 });
 
 describe('parseBlogPost', () => {
@@ -350,9 +367,60 @@ describe('evaluateFreshness', () => {
     assert.match(problems[0], /selectors no longer match/);
     assert.match(problems[0], /Needs review/);
     assert.match(problems[0], /temporal\.io\/blog web crawl/);
+    assert.match(problems[0], /BLOG_EXCLUDES/);
   });
 
   it('reports an endpoint failure the same way the other checks do', () => {
     assert.match(evaluateFreshness(blogCheck, target, { status: 502, body: 'x' })[0], /^HTTP 502/);
+  });
+});
+
+describe('MCP and discovery checks', () => {
+  const health = require('./check-retrieve-health');
+  const goodCatalog = {
+    status: 200,
+    type: 'application/ai-catalog+json; charset=utf-8',
+    body: { entries: [{ type: 'application/mcp-server-card+json', url: 'https://docs.temporal.io/api/mcp/server-card' }] },
+  };
+
+  it('accepts a catalog that lists a card by URL and rejects the wrong type or no card', () => {
+    assert.deepStrictEqual(health.catalogProblems(goodCatalog), []);
+    assert.strictEqual(health.catalogProblems({ ...goodCatalog, type: 'application/json' }).length, 1);
+    assert.strictEqual(health.catalogProblems({ ...goodCatalog, body: { entries: [] } }).length, 1);
+    assert.strictEqual(health.catalogProblems({ status: 404 }).length, 1);
+    assert.strictEqual(health.catalogProblems({ error: 'timeout' }).length, 1);
+  });
+
+  it('accepts a card whose remote is the MCP endpoint', () => {
+    const card = {
+      status: 200,
+      type: 'application/mcp-server-card+json',
+      body: { remotes: [{ type: 'streamable-http', url: 'https://docs.temporal.io/api/mcp' }] },
+    };
+    assert.deepStrictEqual(health.cardProblems(card), []);
+    assert.strictEqual(health.cardProblems({ ...card, body: { remotes: [{ type: 'sse', url: 'https://docs.temporal.io/api/mcp' }] } }).length, 1);
+    assert.strictEqual(health.cardProblems({ ...card, type: 'text/html' }).length, 1);
+  });
+
+  it('requires both tools in tools/list', () => {
+    const list = (...names) => ({ status: 200, body: { result: { tools: names.map((name) => ({ name })) } } });
+    assert.deepStrictEqual(health.toolsProblems(list('search_temporal_knowledge_sources', 'give_feedback')), []);
+    assert.strictEqual(health.toolsProblems(list('search_temporal_knowledge_sources')).length, 1);
+  });
+
+  it('requires at least three passages with a page URL from the search', () => {
+    const text = (count) => Array.from({ length: count }, (_, i) => `## https://docs.temporal.io/p${i}\n\nbody`).join('\n\n---\n\n');
+    const reply = (value, isError = false) => ({ status: 200, body: { result: { content: [{ type: 'text', text: value }], isError } } });
+    assert.deepStrictEqual(health.searchProblems(reply(text(3))), []);
+    assert.strictEqual(health.searchProblems(reply(text(2))).length, 1);
+    assert.strictEqual(health.searchProblems(reply('Search is unavailable.', true)).length, 1);
+  });
+
+  it('skips the MCP checks only on a pull request run while production returns 404', () => {
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 404 }), true);
+    assert.strictEqual(health.mcpNotDeployed(false, { status: 404 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 200 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { status: 502 }), false);
+    assert.strictEqual(health.mcpNotDeployed(true, { error: 'timeout' }), false);
   });
 });

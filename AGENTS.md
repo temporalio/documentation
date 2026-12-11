@@ -15,11 +15,13 @@ repository.
 | CI jobs and scheduled jobs   | [AUTOMATIONS.md](./readme/AUTOMATIONS.md)                                  |
 | AI research sources for content review | [AI-KNOWLEDGE-SOURCES.md](./readme/AI-KNOWLEDGE-SOURCES.md)       |
 | Readability check tool       | [READABILITY.md](./readme/READABILITY.md)                           |
-| Agent search endpoint (`/api/retrieve`) | [AGENT-RETRIEVE.md](./readme/AGENT-RETRIEVE.md)           |
+| Agent search endpoint (`/api/retrieve`) and no-auth MCP endpoint (`/api/mcp`) | [AGENT-RETRIEVE.md](./readme/AGENT-RETRIEVE.md)           |
 | Recommendations endpoint (`/api/recommend`) | [RECOMMEND.md](./readme/RECOMMEND.md)                 |
 | Feedback endpoint (`/api/feedback`) | [FEEDBACK.md](./readme/FEEDBACK.md)                           |
 | 404 suggested pages          | [NOT-FOUND-SUGGESTIONS.md](./readme/NOT-FOUND-SUGGESTIONS.md)        |
+| WebMCP tools for in-browser agents | [WEBMCP.md](./readme/WEBMCP.md)                              |
 | Amplitude events and click tracking | [ANALYTICS.md](./readme/ANALYTICS.md)                        |
+| Guide review pipeline skills | [GUIDE-PIPELINE.md](./readme/GUIDE-PIPELINE.md)              |
 
 ## Repository overview
 
@@ -126,12 +128,13 @@ If you can't start a subagent, reread the whole diff yourself against the lists 
 
 Prefer common, concrete verbs and nouns.
 
-| Prefer | Instead of                                                |
-| ------ | --------------------------------------------------------- |
-| use    | utilize, leverage                                         |
-| help   | facilitate                                                |
-| to     | in order to                                               |
-| many   | numerous, various (when you can be specific, be specific) |
+| Prefer  | Instead of                                                |
+| ------- | --------------------------------------------------------- |
+| use     | utilize, leverage                                         |
+| help    | facilitate                                                |
+| to      | in order to                                               |
+| many    | numerous, various (when you can be specific, be specific) |
+| Summary | TLDR, TL;DR (Vale rule `Temporal.TLDR`)                   |
 
 ### Tense and time
 
@@ -241,9 +244,14 @@ yarn check:redirects     # vercel.json redirect rules that can't work as written
 yarn check:py-samples    # hand-written Python samples against the published SDK package; advisory
 yarn check:ts-samples    # hand-written TypeScript samples against the published SDK packages; advisory
 yarn check:retrieve-links # /api/retrieve results whose docs links don't return 200; advisory, see AGENT-RETRIEVE.md
-yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitHub results; runs daily, see AGENT-RETRIEVE.md
+yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitHub results, and /api/mcp and its discovery documents resolve; runs daily, see AGENT-RETRIEVE.md
 yarn report:retrieve-log  # summarize the /api/retrieve request log; needs BLOB_READ_WRITE_TOKEN, see AGENT-RETRIEVE.md
+yarn report:webmcp-log    # count WebMCP tool calls on docs pages; needs BLOB_READ_WRITE_TOKEN, see WEBMCP.md
 yarn report:callouts      # admonition and ReleaseNoteHeader usage in docs/; --where lists every match, see UTILITIES.md
+yarn generate:diagrams    # render static/diagrams SVGs from bin/diagrams/definitions; --check reports stale ones, see UTILITIES.md
+yarn perf:run --label X   # Lighthouse via PageSpeed on the sample pages, saved to perf/runs; needs PSI_API_KEY, see UTILITIES.md
+yarn perf:compare         # changes between two saved perf runs beyond run-to-run noise
+yarn perf:field           # Chrome real-user data (CrUX) for the site and sample pages; --change DATE for before/after
 ```
 
 `yarn check:metrics:sdks` reports metrics an SDK defines but the page omits. When one is deliberately left undocumented,
@@ -292,15 +300,15 @@ vale docs/                            # Full Vale style set
 Before finishing any docs change, run the CI-scoped command (`vale --config .vale-ci.ini docs/`) against the files you
 touched and resolve every result it reports, unless it's a genuine false positive (for example, a heading that's a literal
 command/metric name, or a bare URL that must stay absolute for autolinking). `.vale-ci.ini` enables only the small set
-of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) that gate PRs in
+of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`, `Temporal.TLDR`) that gate PRs in
 `.github/workflows/vale-ci.yml` — treat that as the bar to hit.
 
 Do not use the full Vale style set (plain `vale docs/`, no `--config`) to judge whether a change is done. It runs many
 noisier suggestion-level rules that are not enforced in CI and are not a requirement for this repo.
 
-`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`) used
-as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full style set, which
-includes noisier suggestion-level rules not enforced in CI.
+`.vale-ci.ini` enables only the small set of high-confidence rules (`Temporal.Headings`, `Temporal.RelativeLinks`,
+`Temporal.TLDR`) used as a CI gate in `.github/workflows/vale-ci.yml`. `.vale.ini` (the default config) runs the full
+style set, which includes noisier suggestion-level rules not enforced in CI.
 
 ## Code Review Rules
 

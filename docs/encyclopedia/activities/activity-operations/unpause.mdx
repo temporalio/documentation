@@ -12,22 +12,22 @@ tags:
   - Job Queue
 ---
 
-Unpause resumes a Paused Activity Execution.
+Unpause resumes a paused Activity Execution.
 
-## When to Unpause
+## When to unpause
 
-- The downstream service or dependency that caused you to Pause has recovered.
+- The downstream service or dependency that caused you to pause has recovered.
 - A code deploy or configuration change is complete and the Activity is safe to retry.
-- You Paused an Activity for investigation and are ready to let it proceed.
+- You paused an Activity for investigation and are ready to let it proceed.
 
-## What happens when you Unpause an Activity
+## What happens when you unpause an Activity
 
 - **The Activity is rescheduled immediately.** Any remaining retry backoff is discarded. The next execution starts right
   away.
 - **Attempt count, Heartbeat details, and timeouts are preserved.** The Activity resumes from where it left off. Use
   [Reset](/activity-operations/reset) to restart from attempt 1.
 
-Unpause is idempotent. Unpausing an Activity that isn't Paused has no effect. Unpausing an Activity that has already
+Unpause is idempotent. Unpausing an Activity that isn't paused has no effect. Unpausing an Activity that has already
 completed returns an error.
 
 ## CLI usage
@@ -49,17 +49,17 @@ See the [CLI reference for `temporal activity unpause`](/cli/command-reference/a
 
 ## Important considerations
 
-- **Unpausing many Activities at once can overwhelm downstream services.** If you Paused multiple Activities because a
-  service was down, Unpausing them all at the same time sends all retries simultaneously. Consider Unpausing in batches
+- **Unpausing many Activities at once can overwhelm downstream services.** If you paused multiple Activities because a
+  service was down, unpausing them all at the same time sends all retries simultaneously. Consider unpausing in batches
   to avoid overwhelming a recovering service.
-- **Unpausing doesn't override Workflow Pause.** If the parent Workflow is also Paused, Unpausing the Activity alone
-  isn't enough. Both must be Unpaused before the Activity resumes. See
-  [Interaction with Workflow Pause](/activity-operations/pause#interaction-with-workflow-pause).
+- **Unpausing doesn't override Workflow Pause.** If the parent Workflow is also paused, unpausing the Activity alone
+  isn't enough. Both must be unpaused before the Activity resumes. See
+  [Interaction with Workflow pause](/activity-operations/pause#interaction-with-workflow-pause).
 - **Unpausing doesn't reset the attempt count.** The Activity retries from its current attempt number. Use
   [Reset](/activity-operations/reset) to restart from attempt 1.
-- **A Paused Activity can time out before you Unpause it.** The
-  [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout) isn't stopped or
-  extended while Paused. Use [`update-options`](/activity-operations/update-options) to extend the timeout before Unpausing if needed.
+- **An Activity inside a Workflow can time out if you unpause it after its deadline.** Check its
+  [Schedule-To-Close deadline](/activity-operations/pause#what-happens-when-you-pause-an-activity).
+  If the Activity needs more time, use [`update-options`](/activity-operations/update-options) before you unpause it.
 - **Unpause doesn't interrupt or duplicate an in-flight execution.** If an Activity without Heartbeat is still running
-  when you Unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
+  when you unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
   in-flight execution fails, the next retry proceeds normally.

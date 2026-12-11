@@ -2,8 +2,8 @@
 id: custom-roles
 title: Manage custom roles
 description:
-  Custom roles enable users to define granular permissions in Temporal Cloud. This will give you precise control over
-  who can do what within your account.
+  Define Account-level or Project-level Custom Roles that grant actions on chosen resources, then assign them to users,
+  groups, and Service Accounts.
 toc_max_heading_level: 4
 tags:
   - Temporal Cloud
@@ -17,395 +17,463 @@ import { ReleaseNoteHeader } from '@site/src/components';
 
 <ReleaseNoteHeader type="prerelease" />
 
-With Custom Roles, you can define granular permissions in Temporal Cloud, giving your team precise control over who can
-perform specific actions within your account.
+Custom Roles are user-defined permission sets for [Account](/cloud/manage-access#temporal-cloud-accounts),
+[Project](/cloud/projects), [Namespace](/namespaces), [Nexus Endpoint](/nexus/endpoints),
+[Connectivity Rule](/cloud/connectivity#connectivity-rules), Custom Role, and
+[Service Account](/cloud/manage-access/service-accounts) resources. Assign them to users, groups, and Service Accounts
+to grant specific actions on specific resources, instead of a broader
+[predefined role](/cloud/manage-access/roles-and-permissions#account-level-roles) that grants more than the principal
+needs. For example, you can let a team administer specific resources without Account-wide admin rights, limit what a
+compromised Service Account credential can do, or let a team create Namespaces in one Project without an Account-wide
+grant.
 
-## What are Custom Roles?
+## Account-level and Project-level Custom Roles {/* #levels */}
 
-Custom Roles are user-defined collections of permissions that grant access to specific Temporal Cloud resources
-([Account](/cloud/manage-access#temporal-cloud-accounts), [Namespace](/namespaces), [Nexus Endpoint](/nexus/endpoints),
-or [Connectivity Rule](/cloud/connectivity#connectivity-rules)). They allow you to define custom permission sets that
-are more granular than the predefined roles, and assign them to any principal (user, group, service account).
+A Custom Role is either Account-level or Project-level. You choose the level when you create the role, and you can't
+change it afterward. To move a role to another Project, delete it and create a new one.
 
-## Why use Custom Roles?
+Project-level Custom Roles require Cloud Ops API v0.27.0 or later, and both [Projects](/cloud/projects) and Custom
+Roles must be enabled on the Account. [Contact Support](/evaluate/cloud/support#support-ticket) to enable them.
 
-Use Custom Roles when you need more granular access control than the
-[predefined roles](/cloud/manage-access/users#account-level-roles) provide. Common use cases include:
+|                                | Account-level Custom Role                                                                                 | Project-level Custom Role                                                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Belongs to                     | The Account. Omit `project_id`.                                                                           | One Project, set with `project_id`.                                                                                                             |
+| Resources it can name          | The Account, any Project, and any resource in the Account                                                 | Its own Project and the resources in it                                                                                                         |
+| Create, update, and delete     | Account Owner                                                                                             | Project Admin on that Project. Account Owner and Global Admin inherit Project Admin on every Project.                                           |
+| Get and list                   | Account Owner and Global Admin                                                                            | Project Admin on that Project                                                                                                                   |
+| Assign                         | Account Owner, through the principal's Account access                                                     | Project Admin on that Project, through the principal's Project access. This doesn't require `cloud.customrole.assign`.                          |
+| Cloud UI location              | **Identities** > **Custom Roles**                                                                         | Select the Project, then **Identities** > **Custom Roles**                                                                                      |
 
-- **Least-privilege access**: Grant users only the permissions they need to perform their job functions.
-- **Delegated administration**: Allow teams to manage specific Temporal Cloud resources without granting full account
-  administration privileges.
-- **Service account security**: Create narrowly scoped permissions for automation and integrations, reducing risk if
-  credentials are compromised.
+Account Owners can grant the create, update, and assign actions to other principals. See
+[Delegate Custom Role administration](#delegate) before you do. For the Account, Project, per-principal, and per-role
+limits, see [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits).
 
-## Defining Custom Roles
+Not every principal can hold both levels:
 
-When defining a Custom Role, you select the permission actions to include and the resources each action applies to.
-Every principal must still have a predefined account role (such as Developer or Read-Only). The Custom Role is applied
-alongside the predefined role, and the effective access is the union of both. Custom Roles cannot narrow or remove
-permissions granted by the predefined role.
+| Principal                        | Account-level Custom Roles | Project-level Custom Roles                                                 |
+| -------------------------------- | -------------------------- | -------------------------------------------------------------------------- |
+| User                             | Yes                        | Yes                                                                        |
+| User Group                       | Yes                        | Yes                                                                        |
+| Account-scoped Service Account   | Yes                        | Yes                                                                        |
+| Project-scoped Service Account   | No                         | Only for its own Project, in addition to its single predefined Project role |
+| Namespace-scoped Service Account | No                         | No                                                                         |
+
+Account Owners and Global Admins can't hold Project-level roles. See [Project roles](/cloud/projects#project-roles).
+
+## Effective access
+
+Custom Roles add permissions. They can't narrow or remove permissions granted by a predefined Account, Project, or
+Namespace role.
+
+Every principal still needs a predefined role. See
+[Roles and permissions](/cloud/manage-access/roles-and-permissions).
+
+A principal's effective access is the union of:
+
+- Their predefined Account role, Project role, and Namespace permissions
+- Each Account-level Custom Role assigned to them
+- Each Project-level Custom Role assigned to them on that Project
+- Everything above that's granted to a [User Group](/cloud/manage-access/user-groups) they belong to
+
+A principal can hold Project-level Custom Roles without a predefined Project role. In that Project, they then receive
+only what those roles grant, plus anything inherited from their Account role or User Groups.
 
 For example, you might want users with the Account Developer role to view all Namespaces for troubleshooting, without
-allowing them to modify Namespace configuration. To do this, create a Custom Role named `NamespaceGlobalReadOnly` that
+letting them change Namespace configuration. To do this, create a Custom Role named `NamespaceGlobalReadOnly` that
 grants:
 
-- `cloud.namespace.list`, scoped to the Cloud Account
+- `cloud.namespace.list`, scoped to the Account
 - `cloud.namespace.get`, scoped to all Namespace resources
 
-## Delegating Custom Roles
+## Permission structure {/* #available-permissions */}
 
-Custom role administration defaults to the Account Owner, but can be delegated. Account Owners are the primary
-principals that can create, list, update, delete, or assign a Custom Role.
+Most operations in the Cloud Ops API references
+([HTTP](https://cloud-api.docs.temporal.io/http/#description/introduction),
+[gRPC](https://cloud-api.docs.temporal.io/grpc/)) can be assigned to a Custom Role. For the action strings you can
+grant, see [the Custom Role permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
 
-Account Owners can delegate Custom Role administration to other roles such as Global Admin, but this comes with risk. If
-the Account Owner creates a Custom Role that includes the ability to create, update, or assign Custom Roles, and assigns
-that role to any other principal, such as Global Admin or Developer, users with that new role can create or modify roles
-with other operations and assign them to themselves or others.
+Each permission in a Custom Role pairs a list of actions with the resources they apply to.
+Set `resource_type` to the type of resource the action applies to:
 
-:::warning Use caution when delegating Custom Role operations
+- Account actions use `accounts`.
+- Project actions use `projects`.
+- Namespace actions use `namespaces`.
+- Nexus Endpoint actions use `nexus-endpoints`.
+- Connectivity Rule actions use `connectivity-rules`.
+- Custom Role actions use `custom-roles`.
+- Service Account actions use `service-accounts`.
 
-Delegating Custom Role administration to another user will give that user the ability to create or modify roles. This
-leads to privilege escalation risk where a user would have the ability to assign themselves or others to a role with any
-operations, even ones they're not approved for.
+Actions on `projects` apply to Project-level operations, such as creating or listing Namespaces in a Project. Granting
+an action on `projects` doesn't grant it on the Project's Namespaces. Actions on a Namespace, such as
+`cloud.namespace.get`, need the `namespaces` resource type.
 
-:::
+For each permission, set either `allow_all: true` or `resource_ids`, not both. Resource IDs must exist in your Account,
+and an unknown ID returns an error. What each option covers depends on the role's level:
 
-The following operations present privilege escalation risk when delegated:
+| Resource                                                      | Account-level role                                           | Project-level role                                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Account                                                       | Allowed                                                      | Not allowed                                                                      |
+| Projects                                                      | Specific Project IDs, or `allow_all: true` for every Project | The role's own Project ID, or `allow_all: true` for the role's own Project       |
+| Namespaces, Nexus Endpoints, Connectivity Rules, Custom Roles | Specific IDs, or `allow_all: true` for all in the Account    | Specific IDs of resources in the Project, or `allow_all: true` for all in the Project |
+| Service Accounts                                              | `allow_all: true` only                                       | `allow_all: true` only, covering Service Accounts in the Project                 |
 
-- `cloud.customrole.create`
-- `cloud.customrole.update`
-- `cloud.customrole.assign`
+A role's name is required. It can be up to 64 characters of letters, numbers, hyphens, and underscores. Names don't
+have to be unique. The description is optional and can be up to 256 characters.
 
-Receiving `cloud.customrole.assign` alone does not grant the ability to update a principal's access on its own.
-Assigning a Custom Role to a user, group, or service account also requires the relevant principal-update permission such
-as [update a user's access](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/users/POST/cloud/users/{userId}).
-Developer and Read-only predefined roles do not include those permissions.
-Global Admin can perform full Custom Role delegation after receiving `cloud.customrole.assign` because it has the
-required principal-update permissions by default.
+## Create a Custom Role
 
-## Available permissions
-
-Most of the operations listed in the Cloud Ops API references
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#description/introduction),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/)) can be assigned to a Custom Role. For the operations that are
-supported by Custom Roles, see
-[the Custom Role Permissions table](/cloud/manage-access/permissions-reference#custom-role-permissions-reference).
-
-## Create Custom Roles
+To create an Account-level role, you need `cloud.customrole.create` on the Account. To create a Project-level role, you
+need it on that Project. Project Admin includes it for that Project.
 
 <Tabs groupId="create-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
-To create a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
+To create an Account-level role, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
+To create a Project-level role, select the Project first, then select **Identities** and **Custom Roles**. Each list
+shows the roles at that level, 50 to a page.
 
-On the Custom Roles tab, you'll see a list of the roles that have already been defined for your account, 50 to a page.
-Click the three dots menu to view details about an existing Custom Role, or to edit or delete that role.
+Click **Create Custom Role**. For a Project-level role, the level is prefilled with the current Project. Give the role
+a name, and optionally a description.
 
-Click the Create Custom Role button to create a new role. On the Create Custom Role page, give the Custom Role a name,
-and optionally a description.
+In the Permissions section, choose the resources and the permissions on each. Permissions are listed by type.
 
-In the Permissions section, you'll assign the appropriate resources and its permissions. The following resources are
-available for Custom Roles:
+- Account: Permissions scoped to the current Account.
+- Project: On an Account-level role, permissions scoped to the Projects you select.
+- Namespace: Permissions scoped to the selected Namespace. You can only assign permissions on
+  Namespaces you have access to.
+- Nexus Endpoint: Permissions scoped to the selected Nexus Endpoint. You need at least one Nexus
+  Endpoint before you can assign Nexus Endpoint permissions.
+- Connectivity Rules: Permissions scoped to the selected Connectivity Rules.
 
-- Account: Permissions scoped to the current account, listed by type.
-- Namespace: Permissions scoped to the selected Namespace, listed by type. You can only assign permissions to Namespaces
-  to which you have access.
-- Nexus Endpoint: Permissions scoped to the selected Nexus Endpoint, listed by type. You must have at least one Nexus
-  Endpoint enabled before you can assign Nexus Endpoint permissions to a Custom Role.
-- Connectivity Rules: Permissions scoped to the selected Connectivity Rules, listed by type.
+For each resource other than the Account, select the resource first, and then turn its permissions on or off. The permissions to create, update, or delete Custom Roles are at the bottom of the Account
+tab.
 
-Account-level permissions apply to the current account. For each of the other resources, you'll need to first select the
-resource that you want to grant permissions for. Once you select a resource, the list of available permissions will
-appear, and you can turn them on or off as desired.
-
-At the bottom of the Account tab are permissions that relate to Custom Roles. Here, you can define whether members of
-the Custom Role you're creating will be able to create, update, or delete Custom Roles.
-
-When you're done assigning permissions to resources, click Create Custom Role at the bottom of the page.
+When you're done, click **Create Custom Role**.
 
   </TabItem>
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the
-[`CreateCustomRoleRequest` API call](https://buf.build/temporalio/cloud-api/docs/main:temporal.api.cloud.cloudservice.v1#temporal.api.cloud.cloudservice.v1.CreateCustomRoleRequest)
-to create a Custom Role. The structure of the `CreateCustomRoleRequest` is defined by a JSON spec, as follows:
+[`CreateCustomRole` API call](https://buf.build/temporalio/cloud-api/docs/main:temporal.api.cloud.cloudservice.v1#temporal.api.cloud.cloudservice.v1.CreateCustomRoleRequest)
+(`POST /cloud/custom-roles`). The call returns the new role's ID.
 
-```
+The following request creates an Account-level role that can read every Namespace and list users:
+
+```json
 {
-  "name": "my-role-name"
-  "description": "Optional description",
-  "permissions": [
-    {
-      "resources": {
-        "resource_type": "namespace",
-        "allow_all": true
+  "spec": {
+    "name": "ns-reader-user-lister",
+    "description": "Can read Namespaces and list users",
+    "permissions": [
+      {
+        "actions": ["cloud.namespace.get"],
+        "resources": { "resource_type": "namespaces", "allow_all": true }
       },
-      "actions": ["cloud.namespace.get"]
-    }
-  ]
+      {
+        "actions": ["cloud.user.list"],
+        "resources": { "resource_type": "accounts", "allow_all": true }
+      }
+    ]
+  }
 }
 ```
 
-This example creates a Custom Role with the defined `spec`. The example shown here creates a role named `my-role-name`
-and grants the ability to get all Namespaces. The request returns a `RoleID`.
+To grant an action on specific resources, list their IDs instead of setting `allow_all`:
 
-The following constraints apply to the request:
-
-- **Name constraints:**
-  - A name is required, with a maximum of 64 characters
-  - The following characters are allowed: letters (a-z, A-Z), numbers (0-9), hyphens (-), underscores (\_)
-  - Names are not unique per account, meaning two different roles can share the same name
-- **Description constraints:**
-  - A description is optional, with a maximum of 256 characters
-- **Permissions constraints:**
-  - At least one permission is required
-  - A Custom Role can contain up to 20 permissions. See [Custom Roles limits](/evaluate/cloud/limits#custom-role-limits).
-
-**Permission Structure**
-
-Each permission has two parts: actions and resources.
-
-- **Resource Types & Scoping Behavior**
-
-| **Resource Type**  | **Scoping Behavior**                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
-| Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
-
-Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
-
-Either `allow_all: true` or `resource_ids` must be set, not both.
-
-For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules")
-
-The following example allows read access to specific Namespaces. The action is `cloud.namespace.get`, the resource type
-is `namespaces`, and the list of resource IDs is specified.
-
-```jsx
+```json
 {
-    "actions": ["cloud.namespace.get"],
-    "resources": {
-      "resource_type": "namespaces",
-      "resource_ids": ["my-namespace.account-id"]
-    }
+  "actions": ["cloud.namespace.get"],
+  "resources": {
+    "resource_type": "namespaces",
+    "resource_ids": ["my-namespace.account-id"]
   }
+}
 ```
 
-The following example assigns multiple permissions to one Role. The permissions are assigned in an array, with the
-action `cloud.namespace.get` granted for all Namespaces, and `cloud.user.list` granted for all accounts.
+To create a Project-level role, set `project_id` in `spec`:
 
-```jsx
- {
-    "spec": {
-      "name": "ns-reader-user-lister",
-      "description": "Can read namespaces and list users",
-      "permissions": [
-        {
-          "actions": ["cloud.namespace.get"],
-          "resources": { "resource_type": "namespaces", "allow_all": true }
-        },
-        {
-          "actions": ["cloud.user.list"],
-          "resources": { "resource_type": "accounts", "allow_all": true }
-        }
-      ]
-    }
+```json
+{
+  "spec": {
+    "name": "project-namespace-reader",
+    "description": "Read Namespaces in this Project",
+    "project_id": "proj-123",
+    "permissions": [
+      {
+        "actions": ["cloud.namespace.list"],
+        "resources": { "resource_type": "projects", "allow_all": true }
+      },
+      {
+        "actions": ["cloud.namespace.get"],
+        "resources": { "resource_type": "namespaces", "allow_all": true }
+      }
+    ]
   }
+}
 ```
 
-For more information about the `Custom Role` and `CustomRoleSpec` definitions, see the
-[HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles) and/or
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/) API reference doc.
+On this role, `allow_all: true` on `projects` means the role's own Project, and `allow_all: true` on `namespaces`
+means every Namespace in `proj-123`.
+
+To list a Project's roles, call `GET /cloud/custom-roles?project_id=proj-123`. Without `project_id`, the call returns
+Account-level roles only.
+
+For the full `CustomRole` and `CustomRoleSpec` definitions, see the
+[HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles) and
+[gRPC](https://cloud-api.docs.temporal.io/grpc/) API references.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
 
-For more detailed examples on how to manage Custom Roles via Terraform, see the
-[Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role)
-for usage guidance.
+Use the `temporalcloud_custom_role` resource. Omit `project_id` for an Account-level role, or set it to create a
+Project-level role:
 
-  </TabItem>
-  <TabItem value="cloud-cli" label="Cloud CLI">
-The a Custom Role is defined by a JSON spec, as follows:
+```hcl
+resource "temporalcloud_custom_role" "namespace_reader" {
+  name        = "project-namespace-reader"
+  description = "Read Namespaces in this Project"
+  project_id  = temporalcloud_project.payments.id
 
-```
-{
-  "name": "my-role-name"
-  "description": "Optional description",
-  "permissions": [
+  permissions = [
     {
-      "resources": {
-        "resource_type": "namespace",
-        "allow_all": true
-      },
-      "actions": ["cloud.namespace.get"]
+      actions = ["cloud.namespace.list"]
+      resources = {
+        resource_type = "projects"
+        resource_ids  = []
+        allow_all     = true
+      }
+    },
+    {
+      actions = ["cloud.namespace.get"]
+      resources = {
+        resource_type = "namespaces"
+        resource_ids  = []
+        allow_all     = true
+      }
     }
   ]
 }
 ```
 
-This example creates a Custom Role with the defined `spec`. The example shown here creates a role named `my-role-name`
-and grants the ability to get all Namespaces.
+For more examples, see the
+[Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role).
 
-Save the spec to a file (such as `role.json`) so it can be passed via `@file`.
+  </TabItem>
+  <TabItem value="cloud-cli" label="Cloud CLI">
 
-The following constraints apply to the request:
+Save the role's spec to a file, such as `role.json`. The file contains the spec itself, without a `spec` wrapper:
 
-- **Name constraints:**
-  - A name is required, with a maximum of 64 characters
-  - The following characters are allowed: letters (a-z, A-Z), numbers (0-9), hyphens (-), underscores (\_)
-  - Names are not unique per account, meaning two different roles can share the same name
-- **Description constraints:**
-  - A description is optional, with a maximum of 256 characters
-- **Permissions constraints:**
-  - At least one permission is required
-  - You can assign up to 25 permissions per role (account default, may vary)
-
-**Permission Structure**
-
-Each permission has two parts: actions and resources.
-
-- **Resource Types & Scoping Behavior**
-
-| **Resource Type**  | **Scoping Behavior**                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | Account-level; no specific resource ID needed                                             |
-| Namespaces         | Scoped to specific Namespace IDs, or `allow_all: true` for all Namespaces                 |
-| Nexus endpoints    | Scoped to specific Nexus endpoint IDs, or `allow_all: true` for all Nexus endpoints       |
-| connectivity rules | Scoped to specific connectivity rule IDs, or `allow_all: true` for all connectivity rules |
-
-Resource IDs must exist in your account. Specifying an unknown resource ID will return an error.
-
-Either `allow_all: true` or `resource_ids` must be set, not both.
-
-For a list of available actions, see
-[the list of Custom Role permissions](/cloud/manage-access/permissions-reference#custom-role-permissions-reference). -
-Account-scoped actions (resource_type: "accounts") - Namespace-scoped actions (resource_type: "namespaces") - Nexus
-endpoint-scoped actions (resource_type: "nexus_endpoints") - Connectivity rule-scoped actions (resource_type:
-"connectivity_rules")
-
-To create a custom role:
-
+```json
+{
+  "name": "my-role-name",
+  "description": "Optional description",
+  "permissions": [
+    {
+      "actions": ["cloud.namespace.get"],
+      "resources": { "resource_type": "namespaces", "allow_all": true }
+    }
+  ]
+}
 ```
+
+Then pass the file with `@`:
+
+```bash
 temporal cloud custom-role create --spec @role.json
 ```
+
+The Cloud CLI creates and lists Account-level Custom Roles only. To create or list Project-level roles, use the Cloud
+UI, the Cloud Ops API, or Terraform.
 
   </TabItem>
 </Tabs>
 
-## Assigning Custom Roles to users
+## Assign a Custom Role
 
-Once you have created a Custom Role, it is available on the Identities page to assign to a user or group, the same as
-the pre-defined Temporal permissions. See
-[How to update an account-level role in Temporal Cloud](/cloud/manage-access/users#update-roles) for more information.
+Assign an Account-level Custom Role through the principal's Account access, the same way you
+[update an account-level role](/cloud/manage-access/users#update-roles). Assign a Project-level Custom Role through the
+principal's access to that Project, the same way you [manage Project access](/cloud/projects#manage-project-access). For
+who can assign each level, see [Account-level and Project-level Custom Roles](#levels).
 
-## Modifying a Custom Role
+When you set a principal's Project access, include every Project-level Custom Role ID they should keep, because the
+update replaces their predefined Project role and all their Project-level Custom Roles in that Project. Their access in
+other Projects and their Account-level Custom Roles don't change. To grant only Custom Roles, omit the predefined
+Project role.
+
+<Tabs groupId="assign-custom-roles">
+  <TabItem value="cloud-ui" label="Cloud UI">
+
+Open the Project's identities, as described in [Manage Project access](/cloud/projects#manage-project-access). Select
+the principal, and choose their Project role and Project-level Custom Roles.
+
+  </TabItem>
+  <TabItem value="cloud-api" label="Cloud Operations API">
+
+Set `custom_roles` on `ProjectAccess`.
+
+| Principal       | Endpoint                                                                         |
+| --------------- | -------------------------------------------------------------------------------- |
+| User            | `POST /cloud/projects/{project_id}/users/{user_id}/access`                       |
+| User Group      | `POST /cloud/projects/{project_id}/user-groups/{group_id}/access`                |
+| Service Account | `POST /cloud/projects/{project_id}/service-accounts/{service_account_id}/access` |
+
+```json
+{
+  "access": { "role": "PROJECT_ROLE_READ", "custom_roles": ["role-abc"] },
+  "resource_version": "7"
+}
+```
+
+  </TabItem>
+  <TabItem value="terraform" label="Terraform">
+
+Set `custom_roles` inside `project_accesses` on `temporalcloud_user`, `temporalcloud_group_access`, or
+`temporalcloud_service_account`. `account_access_custom_roles` assigns Account-level Custom Role IDs.
+
+```hcl
+resource "temporalcloud_user" "dev" {
+  email          = "dev@example.com"
+  account_access = "developer"
+
+  project_accesses = [
+    {
+      project_id   = temporalcloud_project.payments.id
+      role         = "read"
+      custom_roles = [temporalcloud_custom_role.namespace_reader.id]
+    }
+  ]
+}
+```
+
+  </TabItem>
+  <TabItem value="cloud-cli" label="Cloud CLI">
+
+Use `set-custom-roles` to set a principal's Account-level Custom Roles. Repeat `--custom-role` for each role. The
+command replaces the principal's Account-level Custom Roles.
+
+```bash
+temporal cloud user set-custom-roles \
+  --user-email alice@example.com \
+  --custom-role role-abc
+```
+
+The Cloud CLI can't assign Project-level Custom Roles. Use the Cloud UI, the Cloud Ops API, or Terraform.
+
+:::warning `set-project-access` removes Project-level Custom Roles
+
+Don't use `set-project-access` on a principal who holds Project-level Custom Roles. It sends only the predefined
+Project role, so it removes every Project-level Custom Role the principal holds in that Project.
+
+:::
+
+The same commands are on `temporal cloud user-group` and `temporal cloud service-account`.
+
+  </TabItem>
+</Tabs>
+
+## Update or delete a Custom Role {/* #update-or-delete */}
+
+An update replaces the role's full permissions list, so include every permission you want to keep. An update that
+changes nothing returns an error. In a Cloud Ops API update, send the role's existing `project_id`. If you leave it
+out, the request is rejected as an attempt to clear it.
+
+Deleting a Custom Role removes it from every principal it was assigned to, and can't be undone.
 
 <Tabs groupId="modify-custom-roles">
   <TabItem value="cloud-ui" label="Cloud UI">
 
-To modify a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
+Open the Custom Roles list for the role's level, as described in [Create a Custom Role](#create-a-custom-role). Click
+the three dots menu next to the role, and select **Edit** or **Delete**.
 
-On the Custom Roles tab, you'll see a list of the roles that have already been defined for your account, 50 to a page.
-Click the three dots menu of the Custom Role you want to modify and select Edit.
-
-The Edit Custom Role page has the same options as the Create Custom Role page. You can change the Custom Role's name or
-description, or you can modify any of the current permissions assigned to that Role.
-
-When finished, click Update Custom Role.
+The Edit Custom Role page has the same options as the Create Custom Role page. When you're done, click
+**Update Custom Role**.
 
   </TabItem>
   <TabItem value="cloud-api" label="Cloud Operations API">
 
 Use the UpdateCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#updatecustomrole))to modify the Custom Role.
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/POST/cloud/custom-roles/{roleId}),
+[gRPC](https://cloud-api.docs.temporal.io/grpc/#updatecustomrole)) to change a role, and the DeleteCustomRole API
+([HTTP](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
+[gRPC](https://cloud-api.docs.temporal.io/grpc/#deletecustomrole)) to delete one.
 
   </TabItem>
   <TabItem value="terraform" label="Terraform">
 
-To update a Custom Role, modify the `temporalcloud_custom_role` resource in your Terraform configuration and run
-`terraform apply`. Updating a Custom Role replaces the full permissions list. Include all permissions you want to
-retain. Any permission omitted from the update will be removed.
+To update a role, change its `temporalcloud_custom_role` resource and run `terraform apply`. To delete a role, remove
+the resource block and run `terraform apply`.
 
-For more details see the
+For more details, see the
 [Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role).
 
   </TabItem>
   <TabItem value="cloud-cli" label="Cloud CLI">
 
-To update a role spec by ID, use `update`:
+To update a role, pass its ID and the new spec:
 
-```
+```bash
 temporal cloud custom-role update --role-id my-role-id --spec @role.json
 ```
 
-You can override the resource version explicitly with `--resource-version`; otherwise the latest version is fetched and
-used.
+The Cloud CLI updates Account-level Custom Roles only. To set the resource version yourself, pass
+`--resource-version`. Otherwise, the CLI fetches and uses the latest version.
 
-  </TabItem>
-</Tabs>
+To delete a role at either level:
 
-## Delete a Custom Role
-
-<Tabs groupId="delete-custom-roles">
-  <TabItem value="cloud-ui" label="Cloud UI">
-
-To delete a Custom Role from the Web UI, select **Identities** in the left sidebar, and then select the **Custom Roles** tab.
-
-On the Custom Roles tab, you'll see a list of the roles that have already been defined for your account, 50 to a page.
-Click the three dots menu of the Custom Role you want to delete and select Delete. A pop-up notification will let you
-know that the Custom Role has been deleted.
-
-  </TabItem>
-  <TabItem value="cloud-api" label="Cloud Operations API">
-
-Use the DeleteCustomRole API
-([HTTP](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/custom-roles/DELETE/cloud/custom-roles/{roleId}),
-[GRPC](https://saas-api.tmprl.cloud/docs/grpcapi/#deletecustomrole))to delete the Custom Role.
-
-  </TabItem>
-  <TabItem value="terraform" label="Terraform">
-
-To delete a Custom Role, remove the `temporalcloud_custom_role` resource block from your Terraform configuration and run
-`terraform apply`. You can also target a specific resource:
-
-Deleting a Custom Role permanently removes it and automatically revokes it from all principals it was assigned to. This
-action cannot be undone.
-
-For more details see the
-[Terraform provider documentation](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/custom_role).
-
-  </TabItem>
-  <TabItem value="cloud-cli" label="Cloud CLI">
-
-To delete a Custom Role, use `delete`:
-
-```
+```bash
 temporal cloud custom-role delete --role-id my-role-id
 ```
 
   </TabItem>
 </Tabs>
 
-## Custom Roles limits
+## Delegate Custom Role administration {/* #delegate */}
 
-For more information about the limits of Custom Roles, such as the maximum number of custom roles per Account, see
-[Custom Roles limits](/evaluate/cloud/limits#custom-role-limits).
+### Delegate Account-level Custom Roles
 
-## Control which Namespaces appear in the list
+To let another principal, such as a Global Admin, administer Account-level Custom Roles, assign them a Custom Role
+that includes those actions.
+
+:::warning Use caution when delegating Custom Role operations
+
+A principal who can create, update, or assign Custom Roles can create a role with any operation and assign it to
+themselves or others, including operations they aren't approved for.
+
+:::
+
+The following operations carry this privilege escalation risk:
+
+- `cloud.customrole.create`
+- `cloud.customrole.update`
+- `cloud.customrole.assign`
+
+`cloud.customrole.assign` alone doesn't let a principal change another principal's access. Assigning a Custom Role to a
+user, group, or Service Account also requires the matching principal-update permission, such as
+[update a user's access](https://cloud-api.docs.temporal.io/http/#tag/users/POST/cloud/users/{userId}). The
+Developer and Read-only roles don't include those permissions. Global Admin does, so a Global Admin who receives
+`cloud.customrole.assign` can fully delegate Custom Roles.
+
+### Delegate Project-level Custom Roles
+
+To let someone who isn't a Project Admin create Project-level roles, give them a Custom Role that grants
+`cloud.customrole.create` on that Project.
+
+:::warning Use caution when delegating Project-level Custom Role creation
+
+Someone who can create Project-level roles and assign them can grant any permission available in that Project to any
+principal in it. Give `cloud.customrole.create` and the Project Admin role only to people you trust in that Project.
+
+:::
+
+## Control which resources appear in lists {/* #lists */}
+
+### Namespaces {/* #control-which-namespaces-appear-in-the-list */}
 
 `cloud.namespace.list` authorizes the
-[GetNamespaces](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/GET/cloud/namespaces) call. The response
+[GetNamespaces](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces) call. The response
 includes a Namespace only when the caller also has `cloud.namespace.get` on it. To show Namespaces where the caller has
 no Namespace-level permission, grant both, as in the `NamespaceGlobalReadOnly` example in
-[Defining Custom Roles](#defining-custom-roles). The same pair controls the Namespace list in the Cloud UI and in
+[Effective access](#effective-access). The same pair controls the Namespace list in the Cloud UI and in
 `temporal cloud namespace list`.
 
 Granting only `cloud.namespace.list` doesn't change what an Account Developer sees. The list still contains only the
@@ -413,5 +481,14 @@ Namespaces where they have the Read, Write, or Namespace Admin permission.
 
 To read which users have access to each Namespace, grant `cloud.namespace.getUserNamespaceAssignments` and
 `cloud.namespace.get` on those Namespaces. The assignments permission alone doesn't add Namespaces to the list. For
-groups and service accounts, use `cloud.namespace.getUserGroupNamespaceAssignments` and
+groups and Service Accounts, use `cloud.namespace.getUserGroupNamespaceAssignments` and
 `cloud.namespace.getServiceAccountNamespaceAssignments`.
+
+### Service Accounts {/* #control-which-service-accounts-appear-in-the-list */}
+
+To list Service Accounts, grant both `cloud.serviceaccount.list` and `cloud.serviceaccount.get`. Grant
+`cloud.serviceaccount.list` on the Account, Project, or Namespace whose Service Accounts you want to list. Grant
+`cloud.serviceaccount.get` on the Service Accounts to list. With `cloud.serviceaccount.list` alone, the list comes back empty.
+
+Granting `cloud.serviceaccount.list` on a Project doesn't let the principal list the Service Accounts in that
+Project's Namespaces. To list those, grant it on each Namespace as well.

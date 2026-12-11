@@ -5,8 +5,7 @@ Kapa's Retrieval API with a server-side key and returns the matching passages fr
 
 It's an **experiment**. The question is whether agents find and use a search URL that's advertised only where agents
 read (`llms.txt`, hidden page text, and the per-page `.md` files), and which of those surfaces they find it through.
-Agents that can complete an MCP OAuth flow can use the [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai)
-instead. This endpoint is for the ones that can't.
+Agents that speak MCP can use the [MCP endpoint](#mcp-endpoint-apimcp) instead, which runs the same search.
 
 ## Request and response
 
@@ -52,6 +51,10 @@ Errors are JSON `{ error }`. A 400 or 405 also includes a `usage` string. A resu
 | File | What it does |
 | --- | --- |
 | `api/retrieve.js` | The Vercel Function: validation, the Kapa call, logging |
+| `api/_retrieve-core.js` | The search shared by `/api/retrieve` and `/api/mcp`: Kapa call, allowlist, redirects, logging |
+| `api/mcp.js`, `api/_mcp-lib.js` | The MCP endpoint and its JSON-RPC handling. See [MCP endpoint](#mcp-endpoint-apimcp) |
+| `api/mcp/server-card.js`, `api/ai-catalog.js`, `api/_mcp-card-lib.js`, `api/_mcp-card-serve.js` | The MCP Server Card and AI Catalog. See [Discovery](#discovery) |
+| `api/_feedback-core.js` | The feedback store step shared by `/api/feedback` and the MCP `give_feedback` tool |
 | `api/_retrieve-lib.js` | Parameter parsing and URL rewriting, with no I/O. Tested in `api/_retrieve-lib.test.js` |
 | `bin/check-retrieve-links.js` | `yarn check:retrieve-links [baseUrl]`: asks 20 sample questions and checks that every docs `source_url` returns 200 |
 | `bin/check-retrieve-health.js` | `yarn check:retrieve-health [baseUrl]`: the daily health check. See [Health check](#health-check) |
@@ -69,6 +72,7 @@ These are Vercel project environment variables, set for Production and Preview:
 | `KAPA_API_KEY` | The `docs-agent-retrieve-experiment` key. It's separate from the widget and MCP keys, so it can be rotated alone |
 | `KAPA_PROJECT_ID` | The production Kapa project |
 | `KAPA_INTEGRATION_ID` | The `docs-agent-retrieve-experiment` HTTP API integration, which keeps this traffic separate in Kapa analytics |
+| `KAPA_INTEGRATION_ID_MCP` | Optional. A second Kapa HTTP API integration, such as `docs-agent-mcp`, that `/api/mcp` searches through, so Kapa analytics show MCP traffic apart from `/api/retrieve`. When it's unset, `/api/mcp` shares `KAPA_INTEGRATION_ID`. It can be the only integration variable `/api/mcp` needs, but `/api/retrieve` still needs `KAPA_INTEGRATION_ID` |
 | `RETRIEVE_URL_ALLOWLIST` | **Required.** Comma-separated `host` or `host/path-prefix` entries. Results whose URL isn't covered are dropped before the response is built, except custom Q&A answers, which have no URL. A prefix matches whole path segments, so `github.com/temporalio/sdk-go/releases` covers `/releases/tag/v1.30.0` but not the private `github.com/temporalio/edu-*` course repos. When it's unset the endpoint returns 500 instead of searching, so a missing variable can't expose results from private sources |
 | `RETRIEVE_LOG_SALT` | **Required.** A random string used to hash caller IPs in the log and the user ID sent to Kapa. When it's unset the endpoint returns 500, so no request is logged without a hash. Changing it gives every caller a new ID, which resets the user counts in Kapa |
 | `BLOB_READ_WRITE_TOKEN` | Added by Vercel when the private Blob store is connected to the project |
@@ -104,12 +108,74 @@ Read Kapa's user count as distinct callers, not people. Hosted agents that fetch
 IPs, so many people count as a few users. People behind one corporate network merge the same way, and a caller whose
 IP changes counts more than once. A cache hit never reaches Kapa, so it isn't counted either.
 
+## MCP endpoint (`/api/mcp`)
+
+`https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. It's the
+Temporal Docs MCP Server that [Develop with AI](../docs/with-ai.mdx#temporal-docs-mcp-server) and `llms.txt` tell
+readers to add, and the Kapa widget's MCP button points to it. The Kapa-hosted server at `https://temporal.mcp.kapa.ai`
+also searches community Slack answers and needs a Google or GitHub OAuth sign-in. Neither Develop with AI nor
+`llms.txt` lists it.
+`https://docs.temporal.io/mcp` is a permanent redirect to `/api/mcp` in `vercel.json`. A 308 keeps the method, so
+clients that follow redirects work from either URL.
+
+It's a façade over the same search code, not a pass-through to Kapa's MCP server. A pass-through would skip
+`RETRIEVE_URL_ALLOWLIST`, the request log, and the hashed user IDs.
+
+| Detail | Value |
+| --- | --- |
+| Transport | Stateless Streamable HTTP. `POST` one JSON-RPC message or a batch and get `application/json` back. `GET` and `DELETE` return 405, with a body that says what the endpoint is. There are no sessions and no SSE stream |
+| Search tool | `search_temporal_knowledge_sources`, the same name as on the Kapa server. Arguments: `query` (required, 500 characters), `job_to_be_done` (optional, logged only). The result is Markdown text, one block per passage, with the page URL to cite and the raw `.md` URL |
+| Feedback tool | `give_feedback`: `title` and `message` (20 characters or more) required; `expected`, `context`, `category`, `severity`, `page_url`, and `product_version` optional. It stores the report through the same code as `POST /api/feedback` (`api/_feedback-core.js`), scanner-probe filter included, with `src` set to `mcp`, so it shows up in the [digest](./FEEDBACK.md#digest). It needs the `FEEDBACK_LOG_SALT` and `FEEDBACK_BLOB_READ_WRITE_TOKEN` variables. The Kapa tool's `product_mcp_tool` category and `tool_name` field aren't accepted |
+| Log | Same Blob records as `/api/retrieve`, with `src` set to `mcp` (so the log report's surface table shows MCP apart) and, in Kapa, the `KAPA_INTEGRATION_ID_MCP` integration when it's set. The `agent` is taken from the first token of the `User-Agent`. A user agent that starts with `healthcheck` is logged as `src=healthcheck` |
+| Cache | A 60-second per-instance cache of successful searches. `POST` can't use the CDN cache, so without it every repeated question spends a Kapa query |
+
+`initialize`, `ping`, and `tools/list` never call Kapa. `give_feedback` writes a Blob on every call and isn't cached.
+Add a Vercel Firewall rate-limit rule for `/api/mcp` so unauthenticated callers can't exhaust the Kapa quota or fill the
+feedback store. The rule is set in the Vercel dashboard, not in this repository.
+
+Try it:
+
+```bash
+curl -s https://docs.temporal.io/api/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_temporal_knowledge_sources","arguments":{"query":"retry policy"}}}'
+```
+
+### Discovery
+
+Two documents let an MCP client or agent find the endpoint without being told the URL. Both are generated from
+`api/_mcp-card-lib.js`, so they can't disagree, and both send the CORS headers, `Cache-Control: public, max-age=3600`,
+and an `ETag` (with 304 on `If-None-Match`) that the
+[MCP server card discovery doc](https://github.com/modelcontextprotocol/ext-server-card/blob/main/docs/discovery.md)
+asks of a hosted card.
+
+| Document | URL | Media type | Served by |
+| --- | --- | --- | --- |
+| MCP Server Card | `/api/mcp/server-card` | `application/mcp-server-card+json` | `api/mcp/server-card.js` |
+| AI Catalog | `/.well-known/ai-catalog.json` | `application/ai-catalog+json` | `api/ai-catalog.js`, through a rewrite in `vercel.json` |
+
+The card names the endpoint as its one `streamable-http` remote, with no auth fields, and doesn't list tools. The
+catalog has one entry of type `application/mcp-server-card+json` whose `url` is the card. `middleware.js` excludes
+`/.well-known/`, so an agent that sends `Accept: text/markdown` still gets the JSON.
+
+These are the open points:
+
+- **temporal.io owns the main manifest.** `https://temporal.io/.well-known/ard.json` lists the Kapa-hosted server, and the
+  `rel="ard"` link on every docs page points at it. This repository can't change it. `ardEntry()` in
+  `api/_mcp-card-lib.js` builds the entry to add, with the card inline like the existing one. Until the temporal.io
+  owners confirm which manifest is authoritative for docs.temporal.io, the docs-side catalog is a second source.
+- **Unverified field details.** The card JSON Schema URL that temporal.io's manifest references returned 404 when this was
+  written, so how a server with no auth is expressed is unconfirmed. The card leaves the auth fields out. The catalog
+  uses `specVersion` `0.9`, the release candidate of the AI Catalog spec, which the final spec replaces with `1.0`.
+- **No link on docs pages.** The endpoint isn't linked from any page. Add it to `llms.txt`, the hidden page text, or the
+  `.md` directive, or add a `rel="ai-catalog"` link, only after the same SEO and privacy sign-off the search endpoint's
+  surfaces needed.
+
 ## Health check
 
 The `Retrieve health check` workflow (`.github/workflows/check-retrieve-health.yml`) runs `bin/check-retrieve-health.js`
 against production daily at 14:00 UTC and on demand. A failed run posts to Slack through
-`notify-automation-failures.yml`. It asks two fixed questions and two freshness questions, so each run spends four
-Kapa queries:
+`notify-automation-failures.yml`. It asks two fixed questions and two freshness questions of `/api/retrieve`, then checks the MCP endpoint and its
+discovery documents, so each run spends five Kapa queries:
 
 | Question | Fails when |
 | --- | --- |
@@ -117,6 +183,12 @@ Kapa queries:
 | rust sdk workflow determinism | The response isn't 200, has fewer than 5 results, or has no file from a `github.com/temporalio` repository |
 | Title of the newest temporal.io blog post at least 3 days old | No result is that post |
 | Title of the newest docs page at least 3 days old | No result is that page |
+| AI Catalog, server card, `tools/list` | The catalog isn't `application/ai-catalog+json` with a card entry, the card's remote isn't the `streamable-http` endpoint, or `tools/list` lacks either tool. These spend no Kapa query |
+| MCP search for retrying an Activity in Go | `tools/call` returns an error or fewer than 3 passages with a page URL |
+
+The check runs against production, so a pull request run skips the MCP rows while production returns 404 for `/api/mcp`
+(`MCP_CHECKS_OPTIONAL`, set by the workflow for `pull_request` events). That lets the pull request that adds the
+endpoint pass. Scheduled and manual runs always enforce them.
 
 Changes on the Kapa side have broken the endpoint with no deploy here, which no pull request check sees. On
 2026-10-30 every request returned 502, and once that was fixed, results came only from web crawl sources. The check
@@ -138,7 +210,10 @@ healthy or not.
 How the page is picked:
 
 - **Blog.** The newest `temporal.io/blog/<slug>` post in `https://temporal.io/sitemap.xml`, by the JSON-LD
-  `datePublished` on the post. The question is its `<title>` without ` | Temporal`.
+  `datePublished` on the post. The question is its `<title>` without ` | Temporal`. It skips posts matching
+  `BLOG_EXCLUDES` in the script, which mirrors the recurring patterns in the Kapa source's `urls_exclude` list, such as
+  the Durable Digest newsletters. When a newly published post goes on that list, add it to `BLOG_EXCLUDES` too, or the
+  check picks a post Kapa never ingests and fails.
 - **Docs.** The docs sitemap has no `<lastmod>`, so the script reads git history for the newest page added under
   `docs/`. It skips index pages, unlisted and draft pages, pages missing from the live sitemap, and pages whose title
   another page shares, such as one per SDK. The question is the frontmatter `title`. The workflow checks out full

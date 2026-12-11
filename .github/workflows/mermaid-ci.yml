@@ -5,6 +5,8 @@ on:
     paths:
       - "docs/**"
       - "scripts/lint-mermaid.mjs"
+      - "plugins/pele/**"
+      - "src/constants/mermaidTheme.js"
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/mermaid-ci.yml"

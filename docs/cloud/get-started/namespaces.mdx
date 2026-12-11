@@ -206,8 +206,8 @@ To create a Namespace in Temporal Cloud, gather the following information:
 
 - [Namespace Name](/cloud/namespaces#temporal-cloud-namespace-name), region, and Cloud Provider. Azure regions are available after [access is enabled](/evaluate/cloud/regions#azure-service-regions) for your account.
 - Optional [Namespace description](#describe-a-namespace)
-- [Retention Period](/temporal-service/temporal-server#retention-period) for the
-  [Event History](/workflow-execution/event#event-history) of closed [Workflow Executions](/workflow-execution).
+- [Retention Period](/temporal-service/temporal-server#retention-period) for data of closed Executions, such as the
+  [Event History](/workflow-execution/event#event-history) of a [Workflow Execution](/workflow-execution).
 - [CA certificate](/cloud/certificates#certificate-requirements) for the Namespace, if you are using mTLS
   authentication.
 - [Codec Server endpoint](/production-deployment/data-encryption#set-your-codec-server-endpoints-with-web-ui-and-cli) to
@@ -240,10 +240,10 @@ Use the [Temporal CLI Cloud extension](/cli/cloud) for Azure Namespace managemen
    encrypted.
 1. In **Cloud Provider**, select the cloud provider in which to host this Namespace.
 1. In **Region**, select the region in which to host this Namespace.
-1. In **Retention Period**, specify a value from 1 to 90 days. When choosing this value, consider your needs for Event
-   History versus the cost of maintaining that Event History. Typically, a development Namespace has a short retention
-   period and a production Namespace has a longer retention period. The retention period of a namespace can be changed
-   in the Temporal Cloud UI under the namespace's Settings tab or by using the Temporal CLI.
+1. In **Retention Period**, specify a value from 1 to 90 days. When choosing this value, consider how long you need
+   Event History and other data for closed Executions versus the cost of keeping it. Typically, a development Namespace
+   has a short retention period and a production Namespace has a longer retention period. The retention period of a
+   namespace can be changed in the Temporal Cloud UI under the namespace's Settings tab or by using the Temporal CLI.
 1. Select your authentication method: [API keys](/cloud/api-keys) or [mTLS](/cloud/certificates).
 1. If using mTLS authentication, paste the CA certificate for this Namespace.
 1. Optional: In **Codec Server**, enter the HTTPS URL (including the port number) of your Codec Server endpoint. You may
@@ -262,7 +262,7 @@ See the [`temporal cloud namespace create`](/cli/command-reference/cloud/namespa
 <TabItem value="namespace-cloud-ops" label="Cloud Operations API">
 
 Use the
-[`CreateNamespace` API](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/POST/cloud/namespaces)
+[`CreateNamespace` API](https://cloud-api.docs.temporal.io/http/#tag/namespaces/POST/cloud/namespaces)
 to create a Namespace. Pass an optional `description` on `spec`.
 
 ```
@@ -439,12 +439,12 @@ Namespace.
 1. In the **Delete Namespace** dialog, type `DELETE` to confirm the deletion of that Namespace.
 1. Select **Delete**.
 
-After deleting a Temporal Cloud Namespace, the Temporal Service immediately removes the Namespace's Workflow Executions
-and Task Queues. Make sure all Workflows have been completed, canceled, or terminated before removing a Namespace. The
-Namespace removal is permanent.
+After deleting a Temporal Cloud Namespace, the Temporal Service immediately removes its Task Queues and any open
+Executions. Before removing a Namespace, make sure all Workflow Executions, Standalone Activity Executions, and
+Standalone Nexus Operation Executions have closed. The Namespace removal is permanent.
 
-Closed Workflow Histories remain in Temporal storage until the user-defined retention period expires. This period
-reflects the policy in effect when the Workflow Execution was closed.
+Data for closed Executions, such as a Workflow Execution's Event History, remains in Temporal storage until the
+user-defined retention period expires. The period that applies is the one in effect when each Execution closed.
 
 For further questions or concerns, contact [Support](/evaluate/cloud/support#support-ticket).
 
@@ -584,9 +584,9 @@ For an existing Namespace, open its overview and select Add description or the d
 <TabItem value="description-cloud-ops" label="Cloud Operations API">
 
 Create: include `spec.description` when calling
-[`CreateNamespace`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/POST/cloud/namespaces).
+[`CreateNamespace`](https://cloud-api.docs.temporal.io/http/#tag/namespaces/POST/cloud/namespaces).
 
-Update: UpdateNamespace replaces the complete Namespace specification. Call [GetNamespace](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/GET/cloud/namespaces/%7Bnamespace%7D), preserve the returned spec and `resourceVersion`, change spec.description, and submit the complete specification to [UpdateNamespace](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/namespaces/POST/cloud/namespaces/%7Bnamespace%7D). Omitting description from the updated specification clears the existing description.
+Update: UpdateNamespace replaces the complete Namespace specification. Call [GetNamespace](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces/%7Bnamespace%7D), preserve the returned spec and `resourceVersion`, change spec.description, and submit the complete specification to [UpdateNamespace](https://cloud-api.docs.temporal.io/http/#tag/namespaces/POST/cloud/namespaces/%7Bnamespace%7D). Omitting description from the updated specification clears the existing description.
 Read: `GET /cloud/namespaces/{namespace}` returns `spec.description`.
 
 Namespace descriptions require Cloud Operations API version v0.21.0 or later. See [Cloud Operations API](/ops).
