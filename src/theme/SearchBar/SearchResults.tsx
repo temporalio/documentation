@@ -3,41 +3,59 @@ import { useSearchBox, useStats } from 'react-instantsearch';
 import { GroupedHits } from './GroupedHits';
 import AskAIButton from './AskAIButton';
 import { trackNoResults } from './trackSearchEvent';
+import { DOCS_BEFORE_FILTERED_REFERENCES, SdkReferenceResults, useReferenceSearch } from './SdkReferenceResults';
 
 interface SearchResultsProps {
   onClose: () => void;
-  selectedIndex: number;
+  selectedHitId: string | null;
+  selectedLanguages: string[];
   onResultsChange: (count: number) => void;
 }
 
-export function SearchResults({ onClose, selectedIndex, onResultsChange }: SearchResultsProps) {
+export function SearchResults({ onClose, selectedHitId, selectedLanguages, onResultsChange }: SearchResultsProps) {
   // Read counts from useStats rather than useHits: useHits registers its own
   // insights-aware widget, and with `insights: true` on the tree that means
   // an extra automatic "Hits Viewed" event on top of GroupedHits' own. This
   // component only needs the count, not the hits themselves.
   const { query } = useSearchBox();
   const { nbHits } = useStats();
+  const references = useReferenceSearch(query, selectedLanguages);
+  const totalHits = nbHits + references.count;
 
   // Notify parent when results change
   useEffect(() => {
-    onResultsChange(nbHits);
-  }, [nbHits, onResultsChange]);
+    onResultsChange(query ? totalHits : 0);
+  }, [query, totalHits, onResultsChange]);
 
   useEffect(() => {
-    if (query && nbHits === 0) {
+    if (query && references.settled && totalHits === 0) {
       trackNoResults(query);
     }
-  }, [query, nbHits]);
+  }, [query, references.settled, totalHits]);
 
   const handleSeeAllResults = () => {
     onClose();
     window.location.href = `/search?q=${encodeURIComponent(query)}`;
   };
 
+  const referenceSections = references.groups.map((group) => ({
+    promoted: group.promoted,
+    section: (
+      <SdkReferenceResults key={group.id} group={group} query={query} modal={{ selectedHitId, onClose }} />
+    ),
+  }));
   return (
     <div className="custom-search-results" role="listbox" aria-label="Search results">
-      {query && <GroupedHits selectedIndex={selectedIndex} onNavigate={onClose} />}
-      {nbHits === 0 && query && (
+      {query && (
+        <GroupedHits
+          selectedHitId={selectedHitId}
+          onNavigate={onClose}
+          leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
+          promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
+          relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
+        />
+      )}
+      {query && references.settled && totalHits === 0 && (
         <div className="custom-search-no-results">
           No results found for "{query}"
         </div>
@@ -50,7 +68,7 @@ export function SearchResults({ onClose, selectedIndex, onResultsChange }: Searc
             onClick={handleSeeAllResults}
             type="button"
           >
-            See all {nbHits.toLocaleString()} results
+            See all {nbHits.toLocaleString()} {references.count > 0 ? 'docs results' : 'results'}
           </button>
         </div>
       )}

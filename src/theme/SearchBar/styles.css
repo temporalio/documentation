@@ -930,3 +930,135 @@
   font-size: 14px;
   padding: 20px;
 }
+
+/* SDK API reference results */
+.sdk-reference-modal {
+  padding-bottom: 12px;
+}
+
+.sdk-reference-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  text-transform: none;
+}
+
+.sdk-reference-heading h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.sdk-reference-host {
+  color: var(--ifm-font-color-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+/* Align the result icon with the title when a synopsis wraps. */
+.sdk-reference-modal .custom-search-hit-icon-wrapper {
+  align-self: flex-start;
+  margin-top: 14px;
+}
+
+.sdk-reference-modal .custom-search-hit-content {
+  overflow-wrap: anywhere;
+}
+
+.sdk-reference-external-icon {
+  display: inline-block;
+  margin-inline-start: 0.3rem;
+  color: var(--ifm-font-color-secondary);
+}
+
+.sdk-reference-more {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ifm-link-color);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.sdk-reference-modal .sdk-reference-more {
+  /* Match the icon gutter and gap on the result row. */
+  margin-inline: 54px 20px;
+}
+
+.sdk-reference-jump-link {
+  display: inline-block;
+  margin: 0 16px 16px 0;
+}
+
+.search-page-docs {
+  min-width: 0;
+}
+
+.sdk-reference-panel {
+  align-self: start;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ifm-toc-border-color);
+  border-radius: 6px;
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 16px);
+  margin-bottom: 16px;
+}
+
+.sdk-reference-panel .sdk-reference-heading {
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.sdk-reference-result {
+  display: block;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ifm-toc-border-color);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.sdk-reference-result:hover {
+  text-decoration: none;
+}
+
+.sdk-reference-result:hover .ais-Highlight {
+  text-decoration: underline;
+}
+
+.sdk-reference-result mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+@media (min-width: 1100px) {
+  .search-page-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    gap: 0 32px;
+  }
+
+  .search-page-columns > :is(.search-page-docs, .search-page-no-results) {
+    grid-column: 1;
+    grid-row: span var(--sdk-reference-panel-count);
+  }
+
+  .search-page-columns > .sdk-reference-panel:not(.sdk-reference-promoted) {
+    grid-column: 2;
+  }
+
+  .search-page-columns > .sdk-reference-promoted {
+    grid-column: 1 / -1;
+  }
+
+  .sdk-reference-jump-link {
+    display: none;
+  }
+}

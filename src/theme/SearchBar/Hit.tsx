@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Highlight, Snippet } from 'react-instantsearch';
 import { useHistory } from '@docusaurus/router';
-import { PageIcon, AnchorIcon, TreeBranch } from './Icons';
+import { PageIcon, AnchorIcon, ExternalSiteIcon, TreeBranch } from './Icons';
 import { trackSearchClick } from './trackSearchEvent';
 import { getSectionLabel } from './sectionLabel';
 
@@ -14,6 +14,8 @@ interface HitProps {
   parentTitle?: string;
   languageLabel?: string;
   showSinglePath?: boolean;
+  titleAttribute?: string;
+  externalSite?: boolean;
   sendEvent: (eventType: string, hit: any, eventName: string) => void;
 }
 
@@ -63,14 +65,18 @@ export function Hit({
   parentTitle,
   languageLabel,
   showSinglePath,
+  titleAttribute,
+  externalSite,
   sendEvent,
 }: HitProps) {
   const history = useHistory();
   const hitRef = useRef<HTMLAnchorElement>(null);
 
   const hierarchyAttribute = getHierarchyAttribute(hit);
-  const hierarchyPath = getHierarchyPath(hit, hierarchyAttribute, parentTitle, showSinglePath);
-  const resultTitle = hit.hierarchy?.[hierarchyAttribute.replace('hierarchy.', '')] || '';
+  const hierarchyPath = titleAttribute ? [] : getHierarchyPath(hit, hierarchyAttribute, parentTitle, showSinglePath);
+  const resultTitle = titleAttribute
+    ? hit[titleAttribute]
+    : hit.hierarchy?.[hierarchyAttribute.replace('hierarchy.', '')] || '';
   const sectionLabel = getSectionLabel(resultTitle, hit, languageLabel);
 
   const handleClick = (e: React.MouseEvent) => {
@@ -115,9 +121,11 @@ export function Hit({
       href={hit.url || hit.objectID}
       onClick={handleClick}
       className={hitClassName}
+      data-search-hit-id={hit.objectID}
       tabIndex={-1}
       role="option"
       aria-selected={isSelected}
+      aria-description={externalSite ? 'External site' : undefined}
     >
       {isAnchor ? (
         <div className="custom-search-hit-icon-wrapper">
@@ -131,7 +139,8 @@ export function Hit({
       )}
       <div className="custom-search-hit-content">
         <div className="custom-search-hit-title">
-          <Highlight attribute={hierarchyAttribute} hit={hit} />
+          <Highlight attribute={titleAttribute ?? hierarchyAttribute} hit={hit} />
+          {externalSite && <ExternalSiteIcon />}
           {sectionLabel && <span className="custom-search-hit-language"> - {sectionLabel}</span>}
         </div>
         {hierarchyPath.length > 0 && <div className="custom-search-hit-path">{hierarchyPath.join(' > ')}</div>}

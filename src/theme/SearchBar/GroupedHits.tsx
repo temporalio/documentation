@@ -1,15 +1,21 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { useHits } from 'react-instantsearch';
 import { Hit } from './Hit';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
 
 interface GroupedHitsProps {
-  selectedIndex: number;
+  selectedHitId: string | null;
   onNavigate: () => void;
 }
 
-export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
+export function GroupedHits({
+  leadCount,
+  promotedReferences,
+  relatedReferences,
+  ...props
+}: GroupedHitsProps & { leadCount?: number; promotedReferences: ReactNode[]; relatedReferences: ReactNode[] }) {
   const { items, sendEvent } = useHits();
+  const lead = leadCount === undefined ? items : items.slice(0, leadCount);
   const titleCounts = items.reduce((counts: Map<string, number>, hit: any) => {
     const title = hit.hierarchy?.[hit.type] || hit.hierarchy?.lvl1;
     if (title) {
@@ -18,6 +24,29 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
     return counts;
   }, new Map<string, number>());
 
+  return [
+    ...promotedReferences,
+    <DocHitGroups key="docs" items={lead} sendEvent={sendEvent} titleCounts={titleCounts} {...props} />,
+    ...relatedReferences,
+    lead.length < items.length && (
+      <DocHitGroups
+        key="remaining-docs"
+        items={items.slice(lead.length)}
+        sendEvent={sendEvent}
+        titleCounts={titleCounts}
+        {...props}
+      />
+    ),
+  ];
+}
+
+function DocHitGroups({
+  items,
+  sendEvent,
+  titleCounts,
+  selectedHitId,
+  onNavigate,
+}: GroupedHitsProps & Pick<ReturnType<typeof useHits>, 'items' | 'sendEvent'> & { titleCounts: Map<string, number> }) {
   // Group hits by their top-level category (hierarchy.lvl0)
   const groupedByCategory = items.reduce((acc: any, hit: any) => {
     const category = hit.hierarchy?.lvl0 || 'Other';
@@ -33,8 +62,6 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
   if (categories.length === 0) {
     return null;
   }
-
-  let hitIndex = 0;
 
   return (
     <>
@@ -95,7 +122,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={page.objectID}
                               hit={page}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={page.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={false}
                               languageLabel={language ? languageLabel(language) : undefined}
@@ -109,7 +136,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={firstAnchorAsPage.objectID}
                               hit={firstAnchorAsPage}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={firstAnchorAsPage.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={false}
                               languageLabel={language ? languageLabel(language) : undefined}
@@ -126,7 +153,7 @@ export function GroupedHits({ selectedIndex, onNavigate }: GroupedHitsProps) {
                             <Hit
                               key={anchor.objectID}
                               hit={anchor}
-                              isSelected={hitIndex++ === selectedIndex}
+                              isSelected={anchor.objectID === selectedHitId}
                               onNavigate={onNavigate}
                               isAnchor={true}
                               isLastAnchor={anchorIndex === remainingAnchors.length - 1}
