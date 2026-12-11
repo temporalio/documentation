@@ -390,7 +390,9 @@ The response contains an async operation. Wait for that operation to finish befo
 
 ## Manage Project access
 
-Users, groups, and Account-scoped Service Accounts can be granted Project-level roles. Each [Project role](#project-roles) applies to the Project and, depending on the role, may grant inherited access to resources within it.
+Users, groups, Account-scoped Service Accounts, and Project-scoped Service Accounts (for their own Project) can be granted Project-level roles. Each [Project role](#project-roles) applies to the Project and, depending on the role, may grant inherited access to resources within it. Project access can also include Project-level [Custom Roles](/cloud/manage-access/custom-roles#levels).
+
+A Cloud Ops API call that sets a principal's Project access replaces their Project role and all their Project-level Custom Roles in that Project. To keep their Project-level Custom Roles, include the role IDs in `custom_roles`. See [Assign a Custom Role](/cloud/manage-access/custom-roles#assign-a-custom-role).
 
 <Tabs groupId="manage-project-access">
   <TabItem value="cloud-ui" label="Cloud UI">
@@ -398,7 +400,7 @@ Users, groups, and Account-scoped Service Accounts can be granted Project-level 
 To manage Project access in the Temporal Cloud UI:
 
 1. Open the Project.
-2. Click the **Project Identities** tab in the left navigation. The Project Identities page has three tabs, for Users, Service Accounts, and Groups.
+2. Click **Identities** in the left navigation. The Identities page has tabs for Users, Service Accounts, and Groups, and a **Custom Roles** tab when Project-level [Custom Roles](/cloud/manage-access/custom-roles) are enabled.
 3. Click the **Manage Identities** button to add (or remove) users, groups or service accounts, and assign desired Project Roles from the drop-down list. You can also modify or remove an existing principal's role in the same view.
 
   </TabItem>
@@ -431,7 +433,7 @@ Similar to [Namespace-scoped Service Accounts](/cloud/manage-access/service-acco
 <Tabs groupId="manage-project-service-account">
   <TabItem value="cloud-ui" label="Cloud UI">
 
-To create a Project-scoped service account in this Project, click **Project Identities** in the left navigation. Then click the  **Service Accounts** tab to create a Project-scoped service account.
+To create a Project-scoped service account in this Project, click **Identities** in the left navigation. Then click the **Service Accounts** tab to create a Project-scoped service account.
 
   </TabItem>
   <TabItem value="cloud-api" label="Cloud Operations API">
@@ -486,7 +488,7 @@ Project Developer is a compatibility role that is automatically inherited by use
 
 A principal automatically inherits a Project-level access from their Account-level role. For example, a Global Admin automatically inherits the Project Admin access for every Project in the Account.
 
-Project-level permissions are additive. Granting a Project-level role does not reduce permissions inherited from Account-level or Namespace-level roles. A principal's effective permissions are the union of all applicable Account-, Project-, and Namespace-level role assignments.
+Project-level permissions are additive. Granting a Project-level role does not reduce permissions inherited from Account-level or Namespace-level roles. A principal's effective permissions are the union of all applicable Account-, Project-, and Namespace-level role assignments, and any [Custom Roles](/cloud/manage-access/custom-roles#effective-access) assigned to them.
 
 ### Role precedence {/* #role-precedence */}
 

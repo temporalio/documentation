@@ -23,7 +23,10 @@ A Temporal Service is the group of services, known as the [Temporal Server](/tem
 
 See the Self-hosted Temporal Service [production deployment guide](/self-hosted-guide) for implementation guidance.
 
+{/* Generated from bin/diagrams/definitions/temporal-cluster.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <Components.CaptionedImage
 src="/diagrams/temporal-cluster.svg"
+srcDark="/diagrams/temporal-cluster-dark.svg"
 title="A Temporal Service (Server + persistence)"
+alt="A Temporal Service containing the Temporal Server and a Database. The Temporal Server contains the Frontend, History, Matching, and Worker Services, each of which scales horizontally. Stacked copies of the Temporal Service represent Multi-Cluster Replication."
 />
