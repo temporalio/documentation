@@ -118,8 +118,11 @@ function helpers(t, canvas) {
   const border = (color) => `${STROKE}px solid ${color}`;
 
   return {
-    /** The Temporal Service panel. `stack` shows replicated copies behind it. */
-    panel({ x, y, w, h, title, stack = false, titleAlign = 'center' }) {
+    /**
+     * The Temporal Service panel. `stack` shows replicated copies behind it.
+     * With titleAt: 'middle' the title is centered in an otherwise empty panel.
+     */
+    panel({ x, y, w, h, title, stack = false, titleAlign = 'center', titleAt = 'top' }) {
       const parts = [];
       if (stack) {
         for (const n of [2, 1]) {
@@ -129,17 +132,22 @@ function helpers(t, canvas) {
       }
       parts.push(abs(x, y, w, h, { backgroundColor: t.panel, border: border(t.panelStroke) }));
       const titleStyle = titleAlign === 'left' ? { justifyContent: 'flex-start', paddingLeft: 30 } : {};
+      const titleY = titleAt === 'middle' ? y + (h - 44) / 2 : y + 24;
       parts.push(
-        centered(x, y + 24, w, 44, label([title], { font: 'Aeonik', size: 30, weight: 300, color: t.text }), titleStyle),
+        centered(x, titleY, w, 44, label([title], { font: 'Aeonik', size: 30, weight: 300, color: t.text }), titleStyle),
       );
       return parts;
     },
 
-    /** A dashed region with an uppercase monospace label, like "YOUR APPLICATION" in the reference. */
-    region({ x, y, w, h, title, titleAlign = 'center' }) {
+    /**
+     * A dashed region with an uppercase monospace label, like "YOUR APPLICATION"
+     * in the reference. `filled` gives it the panel color, to set it apart from
+     * a region drawn around it.
+     */
+    region({ x, y, w, h, title, titleAlign = 'center', filled = false }) {
       const titleStyle = titleAlign === 'left' ? { justifyContent: 'flex-start', paddingLeft: 20 } : {};
       return [
-        abs(x, y, w, h, { border: `${STROKE}px dashed ${t.accent}` }),
+        abs(x, y, w, h, { border: `${STROKE}px dashed ${t.accent}`, ...(filled ? { backgroundColor: t.panel } : {}) }),
         centered(x, y + 12, w, 24, label([title.toUpperCase()], { mono: true, size: 15, color: t.accent }), titleStyle),
       ];
     },
@@ -147,9 +155,10 @@ function helpers(t, canvas) {
     /**
      * A service box. `stack` draws copies behind it to show it scales
      * horizontally. `focus` fills it in the accent color to mark the service a
-     * diagram is about.
+     * diagram is about. With labelAt: 'top' it works as a container: place
+     * boxes inside it below the label.
      */
-    box({ x, y, w, h, lines, stack = false, focus = false }) {
+    box({ x, y, w, h, lines, stack = false, focus = false, labelAt = 'center' }) {
       const fill = focus ? t.focus : t.box;
       const stroke = focus ? t.focusStroke : t.boxStroke;
       const parts = [];
@@ -159,12 +168,13 @@ function helpers(t, canvas) {
           parts.push(abs(x - o, y - o, w, h, { backgroundColor: fill, border: border(stroke) }));
         }
       }
-      parts.push(
-        centered(x, y, w, h, label(lines, { color: focus ? t.focusText : t.text }), {
-          backgroundColor: fill,
-          border: border(stroke),
-        }),
-      );
+      const text = label(lines, { color: focus ? t.focusText : t.text });
+      const style = { backgroundColor: fill, border: border(stroke) };
+      if (labelAt === 'top') {
+        parts.push(abs(x, y, w, h, style), centered(x, y + 14, w, 28, text));
+      } else {
+        parts.push(centered(x, y, w, h, text, style));
+      }
       return parts;
     },
 
