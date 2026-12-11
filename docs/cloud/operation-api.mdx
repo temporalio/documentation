@@ -16,6 +16,10 @@ The Temporal Cloud Operations API, or the Cloud Ops API, is an open source, publ
 You can use the HTTP API or the gRPC API depending on how you need to integrate with your platform.
 For every operation and message, see the [HTTP API reference](https://cloud-api.docs.temporal.io/http/) and the
 [gRPC API reference](https://cloud-api.docs.temporal.io/grpc/).
+Both references need JavaScript to display. Without JavaScript, use the
+[OpenAPI 3 specification](https://cloud-api.docs.temporal.io/spec.json), the
+[HTTP reference as Markdown](https://cloud-api.docs.temporal.io/http/index.md), or the reference site's
+[llms.txt](https://cloud-api.docs.temporal.io/llms.txt).
 
 - HTTP: `https://saas-api.tmprl.cloud`
 - gRPC: `saas-api.tmprl.cloud:443`
@@ -47,6 +51,85 @@ Some common reasons you might use the API are to:
 :::note
 This *does not* allow interaction with individual Workflows or Activities via HTTP.
 :::
+
+The examples below use `curl` and read an API key from the `TEMPORAL_CLOUD_API_KEY` environment variable.
+
+#### Send a request {/* #send-a-request */}
+
+Send the API key as a bearer token. To see which identity and role a key belongs to, call `GET /cloud/current-identity`:
+
+```bash
+curl -sS https://saas-api.tmprl.cloud/cloud/current-identity \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY"
+```
+
+To pin an [API version](#api-version-header), add the `temporal-cloud-api-version` header, such as
+`-H "temporal-cloud-api-version: <version>"`.
+
+HTTP request and response bodies use the JSON field names from the
+[OpenAPI specification](https://cloud-api.docs.temporal.io/spec.json), such as `asyncOperationId`. The gRPC API uses
+the protobuf names, such as `async_operation_id`.
+
+#### Retry a create, update, or delete request {/* #retry-requests */}
+
+Create, update, and delete requests accept an optional `asyncOperationId`. Set it to an identifier you choose, such as a
+UUID or a name for the change, and send the same value when you retry the request. Temporal Cloud then returns the original operation instead of
+starting a new one. For `CreateApiKey`, a retry returns the same key ID and secret.
+
+If you omit `asyncOperationId`, Temporal Cloud generates a random one, and a retried request starts a separate
+operation.
+
+```bash
+curl -sS -X POST https://saas-api.tmprl.cloud/cloud/users \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "spec": {
+          "email": "user@example.com",
+          "access": { "accountAccess": { "role": "ROLE_DEVELOPER" } }
+        },
+        "asyncOperationId": "invite-user-example-com-001"
+      }'
+```
+
+#### Track an asynchronous operation {/* #track-operations */}
+
+Create, update, and delete requests return an `asyncOperation` object before the change is complete. To find out when
+it finishes, poll `GET /cloud/operations/{asyncOperationId}`:
+
+```bash
+curl -sS https://saas-api.tmprl.cloud/cloud/operations/invite-user-example-com-001 \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY"
+```
+
+Wait for the `checkDuration` in the response between polls. Stop when `state` is one of these final states:
+
+- `STATE_FULFILLED`: the change is complete.
+- `STATE_FAILED`: the operation failed. `failureReason` says why.
+- `STATE_REJECTED`: Temporal Cloud refused the operation. `failureReason` says why.
+- `STATE_CANCELLED`: the operation was cancelled.
+
+`STATE_PENDING` and `STATE_IN_PROGRESS` mean the operation hasn't finished.
+
+Some operation types count toward the account's
+[limit on concurrent asynchronous operations](#rate-limits).
+
+#### Handle errors {/* #errors */}
+
+A request without a valid API key returns HTTP 401 with a plain-text body, such as `Jwt is missing`. Other errors return
+a JSON body with a gRPC status `code`, a `message`, and `details`. The HTTP status follows the standard mapping from
+gRPC codes:
+
+| gRPC code | HTTP status | What to do |
+| --- | --- | --- |
+| `INVALID_ARGUMENT` (3) | 400 | Fix the request. The `message` names the field. Don't retry it unchanged. |
+| `FAILED_PRECONDITION` (9) | 400 | Read the resource again, and retry only if its state now allows the request. |
+| `UNAUTHENTICATED` (16) | 401 | Check that the API key is correct, enabled, and not expired. |
+| `PERMISSION_DENIED` (7) | 403 | Call `GET /cloud/current-identity` and give that identity a role the operation needs. |
+| `NOT_FOUND` (5) | 404 | Check the resource ID. A Namespace ID includes the account ID, such as `my-namespace.a1b2c`. |
+| `ALREADY_EXISTS` (6) | 409 | Read the existing resource instead of creating it. |
+| `RESOURCE_EXHAUSTED` (8) | 429 | Retry with exponential backoff. The request hit a [rate limit](#rate-limits). |
+| `UNAVAILABLE` (14), `INTERNAL` (13), `DEADLINE_EXCEEDED` (4) | 503, 500, 504 | Retry with exponential backoff and the same `asyncOperationId`. |
 
 ### Using gRPC
 

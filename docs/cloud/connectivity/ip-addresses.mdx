@@ -113,16 +113,16 @@ If you cannot use the Temporal CLI or Terraform, you can access the Cloud Ops AP
 
 All requests require an authorization header:
 
-- `Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY`
+- `Authorization: Bearer $TEMPORAL_CLOUD_API_KEY`
 
 Base URL: `https://saas-api.tmprl.cloud`
 
 Set up environment variables:
 
 ```bash
-export TEMPORAL_CLOUD_OPS_API_KEY='<paste-api-key>'
+export TEMPORAL_CLOUD_API_KEY='<paste-api-key>'
 export NS='<namespace>.<account>'   # The Cloud-side Namespace identifier, e.g. "myns.a1b2c3"
-H_AUTH="Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY"
+H_AUTH="Authorization: Bearer $TEMPORAL_CLOUD_API_KEY"
 ```
 
 `NS` is the Cloud-side Namespace identifier, not the SDK gRPC hostname (`myns.a1b2c3.tmprl.cloud`). Strip the trailing `.tmprl.cloud`.
@@ -155,7 +155,7 @@ curl -sS "https://saas-api.tmprl.cloud/cloud/operations/$OP_ID" \
   -H "$H_AUTH" | jq '.asyncOperation.state'
 ```
 
-Re-run until `state` is `FULFILLED` (the rule is now `ACTIVE`). Any `*_FAILED` state means you should stop and inspect the operation.
+Re-run until the operation reaches a final state, as described in [Track an asynchronous operation](/ops#track-operations). `STATE_FULFILLED` means the rule is now `ACTIVE`.
 
 Alternatively, list every Connectivity Rule on the account and read the new rule's state directly:
 
@@ -214,7 +214,7 @@ If you prefer to call the Cloud Ops API directly over gRPC (for example, with `g
 - Endpoint: `saas-api.tmprl.cloud:443` (TLS required)
 - Fully qualified service: `temporal.api.cloud.cloudservice.v1.CloudService`
 - Required metadata on every call:
-  - `authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY`
+  - `authorization: Bearer $TEMPORAL_CLOUD_API_KEY`
 
 The metadata key is `authorization`, lowercase, per the gRPC convention. Authentication uses Cloud API keys. `saas-api.tmprl.cloud` does not accept mTLS client certificates.
 
@@ -223,9 +223,9 @@ The examples below use `grpcurl`. They assume you have a local checkout of [`tem
 Set up environment variables:
 
 ```bash
-export TEMPORAL_CLOUD_OPS_API_KEY='<paste-api-key>'
+export TEMPORAL_CLOUD_API_KEY='<paste-api-key>'
 export NS='<namespace>.<account>'   # The Cloud-side Namespace identifier, e.g. "myns.a1b2c3"
-GRPC_HEADERS=(-H "authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY")
+GRPC_HEADERS=(-H "authorization: Bearer $TEMPORAL_CLOUD_API_KEY")
 PROTO_FLAGS=(-import-path ./api-cloud -import-path ./proto -proto temporal/api/cloud/cloudservice/v1/service.proto)
 ```
 
@@ -262,7 +262,7 @@ grpcurl "${PROTO_FLAGS[@]}" "${GRPC_HEADERS[@]}" \
   temporal.api.cloud.cloudservice.v1.CloudService/GetAsyncOperation | jq '.asyncOperation.state'
 ```
 
-Re-run until `state` is `FULFILLED` (the rule is now `ACTIVE`). Any `*_FAILED` state means you should stop and inspect the operation.
+Re-run until the operation reaches a final state, as described in [Track an asynchronous operation](/ops#track-operations). `STATE_FULFILLED` means the rule is now `ACTIVE`.
 
 Alternatively, list every Connectivity Rule on the account and read the new rule's state directly:
 
