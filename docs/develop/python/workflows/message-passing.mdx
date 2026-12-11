@@ -724,6 +724,7 @@ When sending a Signal, Update, or Query to a Workflow, your Client might encount
 
 - **The workflow does not exist**:
   You'll receive an [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) exception on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.service.RPCStatusCode.html) `NOT_FOUND`.
+  Sending a Signal or an Update to a closed Workflow Execution raises the same error, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 
 See [Exceptions in message handlers](/handling-messages#exceptions) for a non–Python-specific discussion of this topic.
 
