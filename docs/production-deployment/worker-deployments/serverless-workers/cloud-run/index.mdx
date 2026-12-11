@@ -778,7 +778,7 @@ terraform init
 terraform apply
 ```
 
-Terraform prints an `invoker_email` output. Use it as the `--gcp-cloud-run-service-account` value when you create the
+Terraform prints an `invoker_email` output. Use it as the `--service-account` value when you create the
 Worker Deployment Version in [Step 4](#create-worker-deployment-version).
 
 ## 4. Create Worker Deployment Version {/* #create-worker-deployment-version */}
@@ -809,6 +809,9 @@ long-running Activities, use Activity Heartbeats so an interrupted Activity resu
 </TabItem>
 <TabItem value="cli" label="Temporal CLI">
 
+Use [Temporal CLI](/cli) v1.10.2 or later for the commands in this tab. The
+`worker deployment version` commands are Experimental.
+
 First, create the Worker Deployment if it does not already exist:
 
 ```bash
@@ -820,39 +823,37 @@ temporal worker deployment create \
 Then create the version with the Cloud Run compute configuration:
 
 ```bash
-temporal worker deployment create-version \
+temporal worker deployment version compute-config gcp-cloud-run create \
   --namespace <YOUR_NAMESPACE> \
   --deployment-name my-app \
   --build-id build-1 \
-  --gcp-cloud-run-project <YOUR_GCP_PROJECT> \
-  --gcp-cloud-run-region <REGION> \
-  --gcp-cloud-run-worker-pool my-temporal-worker-pool-build-1 \
-  --gcp-cloud-run-service-account <INVOKER_SERVICE_ACCOUNT> \
-  --gcp-cloud-run-min-instances 0 \
-  --gcp-cloud-run-max-instances 30 \
-  --gcp-cloud-run-initial-instances 0 \
-  --gcp-cloud-run-utilization-target 0.8 \
-  --gcp-cloud-run-scale-down-stabilization-duration 90s
+  --project <YOUR_GCP_PROJECT> \
+  --worker-pool-region <REGION> \
+  --worker-pool my-temporal-worker-pool-build-1 \
+  --service-account <INVOKER_SERVICE_ACCOUNT> \
+  --min-instances 0 \
+  --max-instances 30 \
+  --initial-instances 0 \
+  --utilization-target 0.8 \
+  --scale-down-stabilization-ms 90000
 ```
 
 | Flag                             | Description                                                                                                     |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `--deployment-name`              | Worker Deployment name. Must match `deployment_name` in your Worker code.                                       |
 | `--build-id`                     | Worker Deployment Version build ID. Must match `build_id` in your Worker code.                                  |
-| `--gcp-cloud-run-project`        | GCP project ID that contains the Worker Pool.                                                                   |
-| `--gcp-cloud-run-region`         | Region of the Worker Pool.                                                                                      |
-| `--gcp-cloud-run-worker-pool`    | Name of the Worker Pool created in [Step 2](#create-worker-pool).                                               |
-| `--gcp-cloud-run-service-account`| The invoker service account Temporal impersonates to read and scale the pool. This is the `invoker_email` output (or the invoker service account you created manually) from [Step 3](#configure-iam). |
-| `--gcp-cloud-run-min-instances`  | Fewest instances the WCI keeps in the pool. Defaults to 0.                                                      |
-| `--gcp-cloud-run-max-instances`  | Most instances the WCI scales the pool to. Defaults to 30.                                                      |
-| `--gcp-cloud-run-initial-instances` | Instance count the pool starts at. Must fall between the minimum and maximum. Defaults to 0.                 |
-| `--gcp-cloud-run-utilization-target` | Average Worker utilization the WCI aims for, as a fraction in the range (0, 1]. Lower values hold more spare capacity. Defaults to 0.8. |
-| `--gcp-cloud-run-scale-down-stabilization-duration` | How long the WCI waits after the most recent sync match failure before it scales the pool in. Raise it so the pool does not shrink while long-running Activities are still executing. `0s` disables the wait. Defaults to 90s. See [Scale-in](/serverless-workers/cloud-run#scale-in). |
+| `--project`                      | GCP project ID that contains the Worker Pool.                                                                   |
+| `--worker-pool-region`           | Region of the Worker Pool.                                                                                      |
+| `--worker-pool`                  | Name of the Worker Pool created in [Step 2](#create-worker-pool).                                               |
+| `--service-account`              | The invoker service account Temporal impersonates to read and scale the pool. This is the `invoker_email` output (or the invoker service account you created manually) from [Step 3](#configure-iam). |
+| `--min-instances`                | Fewest instances the WCI keeps in the pool. Defaults to 0.                                                      |
+| `--max-instances`                | Most instances the WCI scales the pool to. Defaults to 30.                                                      |
+| `--initial-instances`               | Instance count the pool starts at. Must fall between the minimum and maximum. Defaults to 0.                 |
+| `--utilization-target`               | Average Worker utilization the WCI aims for, as a fraction in the range (0, 1]. Lower values hold more spare capacity. Defaults to 0.8. |
+| `--scale-down-stabilization-ms`                     | How long the WCI waits after the most recent sync match failure before it scales the pool in. Raise it so the pool does not shrink while long-running Activities are still executing. `0` disables the wait. Defaults to 90000 ms (90 seconds). See [Scale-in](/serverless-workers/cloud-run#scale-in). |
 
-The five scaling flags are optional, and the values above are the defaults. They form one all-or-none group: pass all
-five or none of them. The same rule applies to `temporal worker deployment update-version`, where passing none leaves
-the version's current scaling settings unchanged. The scale-down stabilization flag requires Temporal CLI v1.8.3 or
-later.
+The five scaling flags are optional, and the values above are the defaults. You can pass them individually. See the
+[Cloud Run command reference](/cli/command-reference/worker#gcp-cloud-run) for all available flags.
 
 </TabItem>
 </Tabs>

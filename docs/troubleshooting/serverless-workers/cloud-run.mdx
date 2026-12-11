@@ -110,10 +110,10 @@ Verify with `temporal worker deployment describe`.
 The WCI scales the pool in response to activity on the Task Queues bound to the Worker Deployment Version. If no Task
 Queue is bound, there is nothing for it to watch.
 
-Check which Task Queues are bound and whether there is a backlog:
+Check which Task Queues are bound and whether there is a backlog (CLI v1.10.0 or later):
 
 ```bash
-temporal worker deployment describe-version \
+temporal worker deployment version describe \
   --namespace <NAMESPACE> \
   --deployment-name <DEPLOYMENT_NAME> \
   --build-id <BUILD_ID> \
