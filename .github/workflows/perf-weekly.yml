@@ -1,0 +1,201 @@
+name: 'Weekly Performance Check'
+
+# Runs the perf sample (bin/perf-pages.json) against production every week and
+# opens a pull request that adds the results to perf/runs and perf/field, so the
+# repository keeps a regular record to compare changes and regressions against.
+# See readme/UTILITIES.md#perf.
+#
+# Scheduled and manual runs test the full sample (10 pages, mobile and desktop,
+# 5 runs each: 100 PageSpeed calls, about 20 minutes) and compare the result
+# with the previous weekly run. A pull request that changes the perf tooling
+# runs a one-page smoke test instead and opens nothing.
+#
+# Needs the PSI_API_KEY repository secret: a Google Cloud API key with the
+# PageSpeed Insights API and the Chrome UX Report API enabled.
+
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/perf-weekly.yml'
+      - 'bin/perf.js'
+      - 'bin/perf-pages.json'
+
+concurrency:
+  group: perf-weekly-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf:
+    name: 'Run the perf sample and record the results'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        # Explicit bash runs with -o pipefail, so a failing command piped into tee
+        # fails the step.
+        shell: bash
+    env:
+      PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+      # Unmerged weekly results accumulate on this branch until the pull request
+      # merges, so a week isn't lost when the previous one is still open.
+      RESULTS_BRANCH: perf-weekly/results
+
+    steps:
+      - name: Check the API key
+        run: |
+          if [ -z "$PSI_API_KEY" ]; then
+            echo "::error::The PSI_API_KEY repository secret isn't set, or isn't available to this run. Add a Google Cloud API key with the PageSpeed Insights and Chrome UX Report APIs enabled. See readme/UTILITIES.md#perf."
+            exit 1
+          fi
+
+      - name: Generate token
+        if: github.event_name != 'pull_request'
+        id: generate_token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.TEMPORAL_CICD_APP_ID }}
+          private-key: ${{ secrets.TEMPORAL_CICD_PRIVATE_KEY }}
+
+      - name: Checkout docs repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+          token: ${{ steps.generate_token.outputs.token || github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+
+      # bin/perf.js uses only Node built-ins, so no dependency install is needed.
+
+      - name: Smoke test the perf tooling
+        if: github.event_name == 'pull_request'
+        run: |
+          node bin/perf.js run --label pr-smoke --pages /workflows --form-factors mobile --runs 1 | tee "$RUNNER_TEMP/run.md"
+          node bin/perf.js field --pages /workflows --form-factors mobile | tee "$RUNNER_TEMP/field.md"
+          {
+            echo '## Perf tooling smoke test'
+            echo
+            echo "One PageSpeed run of \`/workflows\` on mobile, and the Chrome real-user data for the site and that page. Nothing is committed."
+            echo
+            cat "$RUNNER_TEMP/run.md"
+            echo
+            cat "$RUNNER_TEMP/field.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Run on the main checkout, so this week's run uses the current bin/perf.js
+      # even when an older results branch is still open.
+      - name: Run the perf sample
+        if: github.event_name != 'pull_request'
+        run: |
+          node bin/perf.js run --label weekly | tee "$RUNNER_TEMP/run.md"
+          new_run=$(grep '^Saved ' "$RUNNER_TEMP/run.md" | tail -1 | cut -d' ' -f2)
+          if [ -z "$new_run" ] || [ ! -f "$new_run" ]; then
+            echo "::error::bin/perf.js didn't report a saved run file."
+            exit 1
+          fi
+          echo "NEW_RUN=$new_run" >> "$GITHUB_ENV"
+
+      - name: Read Chrome real-user data
+        if: github.event_name != 'pull_request'
+        run: |
+          node bin/perf.js field | tee "$RUNNER_TEMP/field.md"
+          new_field=$(grep '^Saved ' "$RUNNER_TEMP/field.md" | tail -1 | cut -d' ' -f2)
+          if [ -z "$new_field" ] || [ ! -f "$new_field" ]; then
+            echo "::error::bin/perf.js didn't report a saved field file."
+            exit 1
+          fi
+          echo "NEW_FIELD=$new_field" >> "$GITHUB_ENV"
+
+      # Unmerged earlier weeks stay on the results branch, so continue it when
+      # it exists. The new files move across; a same-day rerun replaces them.
+      - name: Move the results onto the results branch
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/new"
+          mv "$NEW_RUN" "$NEW_FIELD" "$RUNNER_TEMP/new/"
+          if git ls-remote --exit-code --heads origin "$RESULTS_BRANCH" > /dev/null; then
+            git fetch origin "$RESULTS_BRANCH"
+            git checkout -B "$RESULTS_BRANCH" "origin/$RESULTS_BRANCH"
+          else
+            git fetch origin main
+            git checkout -B "$RESULTS_BRANCH" origin/main
+          fi
+          mkdir -p "$(dirname "$NEW_RUN")" "$(dirname "$NEW_FIELD")"
+          mv "$RUNNER_TEMP/new/$(basename "$NEW_RUN")" "$NEW_RUN"
+          mv "$RUNNER_TEMP/new/$(basename "$NEW_FIELD")" "$NEW_FIELD"
+
+      - name: Compare with the previous weekly run
+        if: github.event_name != 'pull_request'
+        # The previous run is the newest weekly run, or the 2026-11-25 baseline
+        # before there is one. File names start with the date, so they sort by date.
+        run: |
+          shopt -s nullglob
+          prev=''
+          for f in $(printf '%s\n' perf/runs/*-weekly.json perf/runs/*-baseline.json | sort); do
+            if [ "$f" != "$NEW_RUN" ]; then prev="$f"; fi
+          done
+          if [ -z "$prev" ]; then
+            echo 'No earlier full run to compare with.' > "$RUNNER_TEMP/compare.md"
+            echo "WORSE=0" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          node bin/perf.js compare "$prev" "$NEW_RUN" > "$RUNNER_TEMP/compare.md"
+          node bin/perf.js compare "$prev" "$NEW_RUN" --json > "$RUNNER_TEMP/compare.json"
+          worse=$(node -e "console.log(require(process.argv[1]).counts.worse)" "$RUNNER_TEMP/compare.json")
+          echo "WORSE=$worse" >> "$GITHUB_ENV"
+          echo "PREV_RUN=$prev" >> "$GITHUB_ENV"
+
+      - name: Write the pull request text
+        if: github.event_name != 'pull_request'
+        run: |
+          date=$(basename "$NEW_RUN" | cut -c1-10)
+          title="Weekly performance run $date"
+          if [ "$WORSE" != "0" ]; then title="$title ($WORSE metrics worse)"; fi
+          echo "$title" > "$RUNNER_TEMP/title.txt"
+          {
+            echo "Adds this week's run of the perf sample against production, \`$NEW_RUN\`, and a snapshot of Chrome real-user data to \`perf/field\`. Written by the Weekly Performance Check workflow. See \`readme/UTILITIES.md#perf\`."
+            echo
+            if [ "$WORSE" != "0" ]; then
+              echo "**$WORSE metrics got worse** compared with \`${PREV_RUN}\`, beyond run-to-run noise. Check the comparison below. A third-party tag can cause a change without any change to this repository."
+              echo
+            fi
+            echo 'If an earlier weekly pull request was still open, its results are on this branch too. Merge to keep the record.'
+            echo
+            cat "$RUNNER_TEMP/compare.md"
+            echo
+            cat "$RUNNER_TEMP/run.md"
+            echo
+            cat "$RUNNER_TEMP/field.md"
+          } | head -c 60000 > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit and push the results
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "temporal-cicd[bot]"
+          git config user.email "temporal-cicd[bot]@users.noreply.github.com"
+          git add perf/runs perf/field
+          git commit -m "$(cat "$RUNNER_TEMP/title.txt")"
+          git push origin "$RESULTS_BRANCH"
+
+      - name: Create or update the pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: |
+          title=$(cat "$RUNNER_TEMP/title.txt")
+          existing_pr=$(gh pr list --head "$RESULTS_BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated PR #$existing_pr: $title"
+          else
+            gh pr create --title "$title" --body-file "$RUNNER_TEMP/body.md" --head "$RESULTS_BRANCH" --base main
+          fi
