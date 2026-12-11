@@ -77,9 +77,12 @@ Temporal offers official support for, and is tested against, dependencies with t
 The Frontend Service is a stateless gateway service that exposes a strongly typed [Proto API](https://github.com/temporalio/api/blob/main/temporal/api/workflowservice/v1/service.proto).
 The Frontend Service is responsible for rate limiting, authorizing, validating, and routing all inbound calls.
 
+{/* Generated from bin/diagrams/definitions/temporal-frontend-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-frontend-service.svg"
+    srcDark="/diagrams/temporal-frontend-service-dark.svg"
     title="Frontend Service"
+    alt="The Temporal CLI, the Web UI, Worker Processes, and SDK Client instances call the Frontend Service. The Frontend Service connects to the Matching, Worker, and History Services, the Database, and Elasticsearch, which is optional."
 />
 
 Types of inbound calls include the following:
@@ -109,9 +112,12 @@ The History Service is responsible for persisting Workflow Execution state to th
 When the Workflow Execution is able to progress, the History Service adds a Task with the Workflow's updated history to the Task Queue.
 From there, a Worker can poll for work, receive this updated history, and resume execution.
 
+{/* Generated from bin/diagrams/definitions/temporal-history-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-history-service.svg"
+    srcDark="/diagrams/temporal-history-service-dark.svg"
     title="Block diagram of how the History Service relates to the other services of the Temporal Server and to the Temporal Service"
+    alt="The History Service, which scales horizontally, connects to the Frontend Service, the Matching Service, and Elasticsearch. It also connects to three stores in the Database: Workflow Execution Event History, Workflow Execution Mutable State, and Tasks Store."
 />
 
 The total number of History Service processes can be between 1 and the total number of [History Shards](#history-shard).
@@ -120,7 +126,7 @@ Temporal recommends starting at a ratio of 1 History Service process for every 5
 
 Although the total number of History Shards remains static for the life of the Temporal Service, the number of History Service processes can change.
 
-The History Service talks to the Matching Service and the database.
+The History Service talks to the Frontend Service, the Matching Service, the database, and Elasticsearch (if in use).
 
 - It uses grpcPort 7234 to host the service handler.
 - It uses port 6934 for membership-related communication.
@@ -161,9 +167,12 @@ Each History Shard maintains the Workflow Execution Event History, Workflow Exec
 
 The Matching Service is responsible for hosting user-facing [Task Queues](/task-queue) for Task dispatching.
 
+{/* Generated from bin/diagrams/definitions/temporal-matching-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-matching-service.svg"
+    srcDark="/diagrams/temporal-matching-service-dark.svg"
     title="Matching Service"
+    alt="The Matching Service, which scales horizontally, connects to the Frontend Service, the History Service, and the Tasks Store in the Database."
 />
 
 It is responsible for matching Workers to Tasks and routing new Tasks to the appropriate queue.
@@ -180,18 +189,13 @@ Ports are configurable in the Temporal Service configuration.
 
 The Worker Service runs background processing for the replication queue, system Workflows, and (in versions older than 1.5.0) the Kafka visibility processor.
 
-<div className="tdiw">
-  <div className="tditw">
-    <p className="tdit">Worker Service</p>
-  </div>
-  <div className="tdiiw" height="740">
-    <img
-      className="img_ev3q"
-      src="/diagrams/temporal-worker-service.svg"
-      alt="Worker Service"
-    />
-  </div>
-</div>
+{/* Generated from bin/diagrams/definitions/temporal-worker-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
+<CaptionedImage
+    src="/diagrams/temporal-worker-service.svg"
+    srcDark="/diagrams/temporal-worker-service-dark.svg"
+    title="Worker Service"
+    alt="Inside the Temporal Server, the Worker Service, which scales horizontally, connects to the Frontend Service."
+/>
 
 It talks to the Frontend Service.
 
