@@ -16,7 +16,8 @@ a snippet that no longer assembles — before a reader hits it.
 
 It runs **self-contained guides**: guides whose code needs only a Temporal server and the SDK, with no live
 third-party APIs. The pilot is `entity-pattern-loyalty-points` (Python); `celery-to-standalone-activity` is another
-green one. Python and TypeScript guides are supported; `recover-without-restart` is the TypeScript pilot. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
+green one. Python and TypeScript guides are supported; `recover-without-restart` is the TypeScript pilot, and `fixture-typescript-order-approval` is a TypeScript self-test
+that keeps the harness from fitting only that one guide. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
 without credentials or a mock layer, and guides that require Temporal Cloud or a specific cloud environment are out of
 scope. A manifest marks those explicitly rather than letting them fail noisily — see
 [references/authoring-manifests.md](references/authoring-manifests.md). Every candidate guide under `docs/guides/` has a
