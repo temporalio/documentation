@@ -1,14 +1,15 @@
 ---
 id: glossary
 title: Glossary
-description: The following terms have specific definitions within the context of the Temporal Platform.
+description: Temporal Platform terms such as Workflow, Activity, Worker, and Namespace, plus distributed systems concepts such as retries, sagas, and fault tolerance.
 sidebar_position: 13
 toc_max_heading_level: 4
 tags:
   - Reference
 ---
 
-The following terms are used in [Temporal Platform](/temporal) documentation.
+This glossary defines the terms used in [Temporal Platform](/temporal) documentation and the distributed systems
+concepts that Temporal implements. Most terms link to the page that covers them in depth.
 
 #### [Action](/cloud/pricing#action)
 
@@ -20,15 +21,16 @@ Application.
 
 #### [Actions per second (APS)](/evaluate/cloud/limits#actions-per-second)
 
-APS, or Actions per second, is specific to Temporal Cloud. Each Temporal Cloud Namespace enforces a rate limit, which is
-measured in Actions per second (APS). This is the number of Actions, such as starting or signaling a Workflow, that can
-be performed per second within a specific Namespace.
+Actions per second (APS) is the rate limit that each Temporal Cloud Namespace enforces. It counts the Actions, such as
+starting or signaling a Workflow, performed per second in that Namespace.
 
 <!-- _Tags: [term](/tags/term), [pricing](/tags/pricing), [temporal-cloud](/tags/temporal-cloud), [explanation](/tags/explanation)_ -->
 
 #### [Activity](/activities)
 
-In day-to-day conversation, the term "Activity" denotes an Activity Type, Activity Definition, or Activity Execution.
+An Activity is a function that performs a single, well-defined action, such as calling an API or writing to a database.
+It runs as a step in a Workflow or as a [Standalone Activity](#standalone-activity). In conversation, "Activity" can
+mean an Activity Type, Activity Definition, or Activity Execution.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -54,7 +56,7 @@ Each ping informs the Temporal Service that the Activity Execution is making pro
 
 #### [Activity ID](/activity-execution#activity-id)
 
-A unique identifier for an Activity Execution.
+An Activity ID is a unique identifier for an Activity Execution.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -66,8 +68,7 @@ An Activity Task contains the context needed to make an Activity Task Execution.
 
 #### [Activity Task Execution](/tasks#activity-task-execution)
 
-An Activity Task Execution occurs when a Worker uses the context provided from the Activity Task and executes the
-Activity Definition.
+An Activity Task Execution is a Worker's run of an Activity Definition, using the context provided by an Activity Task.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -86,8 +87,9 @@ Temporal Service persistence to a custom blob store after the Closed Workflow Ex
 
 #### [Asynchronous Activity Completion](/activity-execution#asynchronous-activity-completion)
 
-Asynchronous Activity Completion occurs when an external system provides the final result of a computation, started by
-an Activity, to the Temporal System.
+Asynchronous Activity Completion is a feature that lets an Activity Function return without completing the Activity
+Execution. A Temporal Client in any process can then Heartbeat the Activity Execution and complete it with a
+result.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -99,16 +101,17 @@ Audit Logging is a feature that provides forensic access information for account
 
 #### [Authorizer Plugin](/self-hosted-guide/security#authorizer-plugin)
 
-The `Authorizer` plugin contains a single `Authorize` method, which is invoked for each incoming API call. `Authorize`
-receives information about the API call, along with the role and permission claims of the caller.
+The Authorizer Plugin is a pluggable component of a self-hosted Temporal Service that decides whether to allow each
+incoming API call. Its single `Authorize` method receives information about the API call, along with the role and
+permission claims of the caller.
 
 <!-- _Tags: [term](/tags/term)_ -->
 
 #### [Availability Zone](/cloud/high-availability)
 
-An availability zone is a part of the Temporal system where tasks or operations are handled and executed. This design
-helps manage workloads and ensure tasks are completed. Temporal Cloud Namespaces are automatically distributed across
-three availability zones, which is the basis of the availability commitment in the Temporal Cloud [SLA](https://temporal.io/sla).
+An Availability Zone is an isolated data center within a cloud provider's region, with independent power, networking,
+and cooling. Temporal Cloud replicates each standard Namespace across three Availability Zones, which is the basis of
+the availability commitment in the Temporal Cloud [SLA](https://temporal.io/sla).
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -118,9 +121,19 @@ A Child Workflow Execution is a Workflow Execution that is spawned from within a
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [child-workflow](/tags/child-workflow)_ -->
 
+#### [Checkpointing](/encyclopedia/event-history)
+
+Checkpointing is saving a process's progress so that work can resume from that point after a failure. Temporal records
+each step of a Workflow Execution in its Event History. After a failure, a Worker replays that history to restore the
+Workflow's state and continues from where it stopped, so Workflow code needs no checkpoints of its own. Inside a
+long-running Activity, save progress in [Heartbeat](#activity-heartbeat) details so a retry can resume from the last
+checkpoint.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Claim Mapper](/self-hosted-guide/security#claim-mapper)
 
-The Claim Mapper component is a pluggable component that extracts Claims from JSON Web Tokens (JWTs).
+The Claim Mapper is a pluggable component that extracts Claims from JSON Web Tokens (JWTs).
 
 <!-- _Tags: [term](/tags/term)_ -->
 
@@ -134,6 +147,13 @@ endpoints.
 #### [Command](/workflow-execution#command)
 
 A Command is a requested action issued by a Worker to the Temporal Service after a Workflow Task Execution completes.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
+#### [Compensating action](/design-patterns/saga-pattern)
+
+A compensating action is a step that undoes the effect of a completed step when a later step in a multi-step process
+fails. In the [Saga pattern](#saga-pattern), compensations run in reverse order of the steps they undo.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -168,16 +188,16 @@ A Data Converter is a Temporal SDK component that serializes and encodes data en
 
 #### [Default Data Converter](/default-custom-data-converters#default-data-converter)
 
-The default Data Converter is used by the Temporal SDK to convert objects into bytes using a series of Payload
-Converters.
+The default Data Converter is the Data Converter a Temporal SDK uses unless you configure a custom one. It converts
+objects into bytes using a series of Payload Converters.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Delay Workflow Execution](/workflow-execution/timers-delays)
 
-Start Delay determines the amount of time to wait before initiating a Workflow Execution. If the Workflow receives a
-Signal-With-Start or Update-With-Start during the delay, it dispatches a Workflow Task and the remaining delay is
-bypassed.
+Delay Workflow Execution is a feature that waits for a set duration, the Start Delay, before starting a Workflow
+Execution. If the Workflow receives a Signal-With-Start or Update-With-Start during the delay, it dispatches a Workflow
+Task and skips the rest of the delay.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [delay-workflow](/tags/delay-workflow)_ -->
 
@@ -188,37 +208,55 @@ in your Temporal Service to facilitate migrating your Visibility data from one d
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [filtered-lists](/tags/filtered-lists), [visibility](/tags/visibility)_ -->
 
+#### [Durable AI agent](/ai)
+
+A durable AI agent is an AI agent whose loop of LLM calls, tool calls, and human approvals survives failures and long
+waits. In Temporal, a Workflow runs the agent loop and each LLM call and tool call runs as an Activity, so the agent
+resumes where it left off after a crash, a network timeout, or a multi-day wait for approval.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Durable Execution](/durable-execution)
 
-Durable Execution preserves the state and progress of a Workflow Execution across transient failures.
-Permanent failures require intervention; the Workflow can keep its progress while waiting for a fix.
+Durable Execution is the guarantee that an operation's state and progress survive failures, so execution resumes where
+it left off and continues until the operation completes. It lets you write code as though failures don't exist. In
+Temporal, the operation is a Workflow Execution. Permanent failures require intervention; the Workflow Execution keeps
+its progress while it waits for a fix.
 
 <!-- _Tags: [temporal](/tags/temporal), [durable-execution](/tags/durable-execution), [term](/tags/term)_ -->
 
 #### [Dynamic Handler](/dynamic-handler)
 
-Dynamic Handlers are Workflows, Activities, Signals, or Queries that are unnamed and invoked when no other named handler
-matches the call from the Server at runtime.
+A Dynamic Handler is an unnamed Workflow, Activity, Signal, or Query handler that runs when no named handler matches the
+call from the Server at runtime.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Event](/workflow-execution/event#event)
 
-Events are created by a Temporal Service in response to external occurrences and Commands generated by a Workflow
-Execution.
+An Event is a record in a Workflow Execution's Event History. The Temporal Service creates Events in response to
+Commands from the Workflow Execution and to external occurrences, such as a Signal.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
+#### [Event-driven workflow](/encyclopedia/workflow-message-passing)
+
+An event-driven workflow is a workflow that starts or advances in response to events, such as a message, a webhook, or a
+user action. In Temporal, Signals and Updates deliver events to a running Workflow Execution, and
+[Signal-With-Start](#signal-with-start) starts the Workflow Execution if it isn't running yet.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Event History](/workflow-execution/event#event-history)
 
-An append-only log of Events that represents the full state a Workflow Execution.
+An Event History is an append-only log of Events that represents the full state of a Workflow Execution.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Failback](/cloud/high-availability)
 
-After Temporal Cloud has resolved an outage or incident involving a failover, a failback process shifts Workflow
-Execution processing back to the original region that was active before the incident.
+A failback shifts Workflow Execution processing back to the region that was active before a failover, after Temporal
+Cloud resolves the outage or incident that caused it.
 
 #### [Failover](/cloud/high-availability)
 
@@ -228,9 +266,17 @@ loss during failover.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
+#### [Fault tolerance](/durable-execution)
+
+Fault tolerance is a system's ability to keep working correctly when a component fails. Temporal provides fault
+tolerance through [Durable Execution](#durable-execution): when a Worker or process fails, another Worker resumes the
+Workflow Execution from its last recorded state, and failed Activities are retried.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Failure](/references/failures)
 
-Temporal Failures are representations of various types of errors that occur in the system.
+A Failure is Temporal's representation of an error that occurs in the system.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -255,16 +301,16 @@ responsible for rate limiting, authorizing, validating, and routing all inbound 
 
 #### [General Availability](/evaluate/product-release-stages#general-availability)
 
-Learn more about the General Availability release stage
+General Availability is the release stage for features that are fully developed, tested, and available to everyone,
+with no further changes anticipated.
 
 <!-- _Tags: [product-release-stages](/tags/product-release-stages), [term](/tags/term)_ -->
 
 #### [Global Namespace](/global-namespace)
 
-A Global Namespace is a Namespace that duplicates data from an active [Temporal Service](#temporal-cluster) to a standby
-Service using the replication to keep both Namespaces in sync. Global Namespaces are designed to respond to service
-issues like network congestion. When service to the primary Cluster is compromised, a [failover](#failover) transfers
-control from the active to the standby cluster.
+A Global Namespace is a Namespace that duplicates data from an active [Temporal Service](#temporal-service) to a standby
+Service, using replication to keep both Namespaces in sync. When service to the active Temporal Service is compromised,
+for example by network congestion, a [failover](#failover) transfers control from the active to the standby Service.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -276,9 +322,9 @@ A Heartbeat Timeout is the maximum time between Activity Heartbeats.
 
 #### [High Availability](/cloud/high-availability/)
 
-High availability ensures that a system remains operational with minimal downtime. It achieves this with redundancy and
-failover mechanisms that handle failures, so end-users remain unaware of incidents. Temporal Cloud guarantees this high
-availability with its Service Level Agreements ([SLA](https://temporal.io/sla))
+High availability is a system's ability to stay operational with minimal downtime. It uses redundancy and failover to
+handle failures, so end users aren't affected by incidents. Temporal Cloud's availability commitments are in its Service
+Level Agreement ([SLA](https://temporal.io/sla)).
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [timeouts](/tags/timeouts)_ -->
 
@@ -300,17 +346,23 @@ the Workflow Execution through History Shards.
 
 #### [History Shard](/temporal-service/temporal-server#history-shard)
 
-A History Shard is an important unit within a Temporal Service by which the scale of concurrent Workflow Execution
-throughput can be measured.
+A History Shard is the unit by which a Temporal Service scales concurrent Workflow Execution throughput. Each History
+Shard maps to a single persistence partition.
 
 <!-- _Tags: [term](/tags/term)_ -->
 
+#### [Human-in-the-loop](/design-patterns/approval)
+
+Human-in-the-loop is a pattern in which a Workflow waits for a person to review or approve work before it continues. A
+Temporal Workflow can wait for that decision as long as needed without losing state, and receives it as a Signal or an
+Update.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Idempotency](/activity-definition#idempotency)
 
-An "idempotent" approach avoids process duplication that could withdraw money twice or ship extra orders by mistake.
-Idempotency keeps operations from producing additional effects, protecting your processes from accidental or repeated
-actions, for more reliable execution. Design your activities to succeed once and only once. Run-once actions maintain
-data integrity and prevent costly errors.
+Idempotency means an operation produces the same result whether it runs once or many times. Temporal retries failed
+Activities, so design Activities to be idempotent: a retry must not charge a customer or ship an order twice.
 
 <!-- _Tags: [term](/tags/term)_ -->
 
@@ -369,9 +421,9 @@ A Namespace is a unit of isolation within the Temporal Platform.
 
 #### [NexGen](/nexus/nexgen)
 
-NexGen generates typed models, runtime validators, and Nexus Service definitions in Go, Java, Python, TypeScript,
-and .NET from one schema file. The handler and the caller each generate code from that file, so both sides use the same
-types even when they're written in different languages.
+NexGen is a code generator that produces typed models, runtime validators, and Nexus Service definitions in Go, Java,
+Python, TypeScript, and .NET from one schema file. The handler and the caller each generate code from that file, so both
+sides use the same types even when they're written in different languages.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -392,44 +444,42 @@ can target the same Namespace.
 
 #### Nexus Machinery
 
-Temporal has built-in Nexus Machinery to guarantee at-least-once execution of Nexus Operations with state-machine-based
-invocation and completion callbacks. The Nexus Machinery uses [Nexus RPC](/glossary#nexus-rpc), a protocol designed with
-Durable Execution in mind, to communicate across Namespace boundaries. Caller Workflows and Nexus handlers don't have to
-use Nexus RPC directly, since the Temporal SDK provides a streamlined developer experience to build, run, and use Nexus
-Services.
+The Nexus Machinery is the part of Temporal that guarantees at-least-once execution of Nexus Operations, with
+state-machine-based invocation and completion callbacks. It uses [Nexus RPC](/glossary#nexus-rpc), a protocol designed
+with Durable Execution in mind, to communicate across Namespace boundaries. Caller Workflows and Nexus handlers don't
+have to use Nexus RPC directly, since the Temporal SDK provides the APIs to build, run, and use Nexus Services.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### Nexus Operation
 
-An arbitrary-duration operation that may be synchronous or asynchronous, short-lived, or long-lived, and used to connect
-durable executions within and across Namespaces, clusters, regions, and clouds. Unlike a traditional RPC, an
-asynchronous Nexus Operation has an operation token that can be used to re-attach to a long-lived Nexus Operation, for
-example, one backed by a Temporal Workflow. Nexus Operations support a uniform interface to get the status of an
-operation or its result, receive a completion callback, or cancel the operation – all of which are fully integrated into
-the Temporal Platform.
+A Nexus Operation is an arbitrary-duration operation, synchronous or asynchronous, that connects durable executions
+within and across Namespaces, clusters, regions, and clouds. Unlike a traditional RPC, an asynchronous Nexus Operation
+has an operation token that can be used to re-attach to a long-lived Nexus Operation, for example, one backed by a
+Temporal Workflow. Nexus Operations support a uniform interface to get the status of an operation or its result,
+receive a completion callback, or cancel the operation, all of which are integrated into the Temporal Platform.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### Nexus Operation Events
 
-Nexus Operations Events are history events that surface in the Caller Workflow to indicate the state of an Operation
-including `Nexus Operation Scheduled`, `Nexus Operation Started`, `Nexus Operation Completed`.
+Nexus Operation Events are Events in the caller Workflow's Event History that show the state of an Operation, such as
+`Nexus Operation Scheduled`, `Nexus Operation Started`, and `Nexus Operation Completed`.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### Nexus Operation handler
 
-The Nexus handler code in a Temporal Worker typically created using Temporal SDK builder functions that make it easy to
-abstract Temporal primitives and expose a clean service contract for others to use.
+A Nexus Operation handler is the code in a Temporal Worker that runs a Nexus Operation. It's typically created with
+Temporal SDK builder functions that hide Temporal primitives behind a service contract for others to use.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### Nexus Registry
 
 The Nexus Registry manages Nexus Endpoints and provides lookup services for resolving Nexus requests at runtime. In the
-open source version of Temporal, the Registry is scoped to a Cluster, while in Temporal Cloud, it is scoped to an
-Account. Endpoint names must be unique within the Registry. When the Temporal Service dispatches a Nexus request, it
+open source version of Temporal, the Registry is scoped to a Temporal Service, while in Temporal Cloud, it is scoped to
+an Account. Endpoint names must be unique within the Registry. When the Temporal Service dispatches a Nexus request, it
 resolves the request's Endpoint to a Namespace and Task Queue through the Registry.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
@@ -452,29 +502,29 @@ is polling a Nexus Endpoint's target Namespace and Task Queue.
 
 #### Nexus Service contract
 
-A common code package, schema, or documentation that a Caller can use to obtain Service and Operation names as
-associated input/output types a Service will accept for a given Operation.
+A Nexus Service contract is a shared code package, schema, or documentation that gives a caller the Service and
+Operation names and the input and output types that each Operation accepts.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Nexus Standalone Activity](/nexus/standalone-activity)
 
-An Activity-backed Nexus Operation runs a Standalone Activity and completes when that Activity returns. Use it when the
-work behind an Operation is one durable step rather than a process: calling an external API, running a computation,
-writing to another system.
+A Nexus Standalone Activity is a Nexus Operation backed by a single Standalone Activity, which completes when that
+Activity returns. Use it when the work behind an Operation is one durable step rather than a process: calling an
+external API, running a computation, writing to another system.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Parent Close Policy](/parent-close-policy)
 
-If a Workflow Execution is a Child Workflow Execution, a Parent Close Policy determines what happens to the Workflow
-Execution if its Parent Workflow Execution changes to a Closed status (Completed, Failed, Timed out).
+A Parent Close Policy determines what happens to a Child Workflow Execution when its Parent Workflow Execution changes
+to a Closed status (Completed, Failed, Timed out).
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [child-workflow-executions](/tags/child-workflow-executions)_ -->
 
 #### [Payload](/dataconversion#payload)
 
-A Payload represents binary data such as input and output from Activities and Workflows.
+A Payload is the binary form of data, such as the input and output of Activities and Workflows.
 
 <!-- _Tags: [term](/tags/term), [payloads](/tags/payloads), [explanation](/tags/explanation)_ -->
 
@@ -492,13 +542,15 @@ A Payload Converter serializes data, converting objects or values to bytes and b
 
 #### [Pre-release](/evaluate/product-release-stages#pre-release)
 
-Learn more about the Pre-release stage
+Pre-release is the earliest release stage for a feature. Pre-release features may not be fully mature, can change or be
+removed before General Availability, and are invite-only in Temporal Cloud.
 
 <!-- _Tags: [product-release-stages](/tags/product-release-stages), [term](/tags/term)_ -->
 
 #### [Public Preview](/evaluate/product-release-stages#public-preview)
 
-Learn more about the Public Preview release stage
+Public Preview is the release stage between Pre-release and General Availability. Public Preview features are available
+to everyone and recommended for production use, but may change before they become Generally Available.
 
 <!-- _Tags: [product-release-stages](/tags/product-release-stages), [term](/tags/term)_ -->
 
@@ -510,21 +562,22 @@ A Query is a synchronous operation that is used to report the state of a Workflo
 
 #### [Remote data encoding](/remote-data-encoding)
 
-Remote data encoding is using your custom Data Converter to decode (and encode) your Payloads remotely through
+Remote data encoding is the use of your custom Data Converter to decode (and encode) your Payloads remotely through
 endpoints.
 
 <!-- _Tags: [term](/tags/term), [queries](/tags/queries), [explanation](/tags/explanation)_ -->
 
 #### [Replication lag](/cloud/metrics/openmetrics/metrics-reference#temporal_cloud_v1_replication_lag_p99)
 
-The transmission delay of Workflow updates and history events from the active region to the standby region.
+Replication lag is the delay in transmitting Workflow updates and history events from the active region to the standby
+region.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Requests per second (RPS)](/references/dynamic-configuration#service-level-rps-limits)
 
-RPS, or Requests per second, is used in the Temporal Service (both in self-hosted Temporal and Temporal Cloud). This is
-a measure that controls the rate of requests at the service level, such as the Frontend, History, or Matching Service.
+Requests per second (RPS) is a rate limit on requests to a Temporal Server service, such as the Frontend, History, or
+Matching Service. It applies to both self-hosted Temporal and Temporal Cloud.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal](/tags/temporal)_ -->
 
@@ -543,16 +596,31 @@ in the persistence store.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
+#### [Retry](/encyclopedia/retry-policies)
+
+A retry is another attempt at a failed operation. Temporal retries failed Activities automatically. A Workflow
+Execution doesn't retry unless you give it a [Retry Policy](#retry-policy).
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Retry Policy](/encyclopedia/retry-policies)
 
 A Retry Policy is a collection of attributes that instructs the Temporal Server how to retry a failure of a Workflow
-Execution or an Activity Task Execution.
+Execution or an Activity Task Execution. It sets the initial interval, how the interval grows between attempts
+(backoff), the maximum interval, the maximum number of attempts, and the errors not to retry.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Run ID](/workflow-execution/workflowid-runid#run-id)
 
 A Run ID is a globally unique, platform-level identifier for a Workflow Execution.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
+#### [Saga pattern](/design-patterns/saga-pattern)
+
+The Saga pattern manages a distributed transaction across multiple services as a sequence of local transactions, each
+with a [compensating action](#compensating-action) that undoes its effect if a later step fails.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -565,7 +633,7 @@ Namespace. It provides a reliable failover mechanism while maintaining deploymen
 
 #### [Schedule](/schedule)
 
-A Schedule enables the scheduling of Workflow Executions.
+A Schedule contains instructions for starting a Workflow Execution at specific times.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -590,6 +658,14 @@ A Search Attribute is an indexed name used in List Filters to filter a list of W
 Attribute in their metadata.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [filtered-lists](/tags/filtered-lists), [visibility](/tags/visibility)_ -->
+
+#### [Serverless Worker](/serverless-workers)
+
+A Serverless Worker is a Temporal Worker that runs on serverless compute, such as AWS Lambda or GCP Cloud Run, instead
+of a long-lived process. You configure a compute provider, and Temporal starts Workers when Tasks are waiting for Worker
+capacity, so there's no always-on Worker infrastructure to provision or scale.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Side Effect](/workflow-execution/event#side-effect)
 
@@ -632,8 +708,8 @@ A State Transition is a unit of progress by a Workflow Execution.
 
 #### [Sticky Execution](/sticky-execution)
 
-A Sticky Execution is a when a Worker Entity caches the Workflow Execution Event History and creates a dedicated Task
-Queue to listen on.
+Sticky Execution is a performance optimization that directs Workflow Tasks to the Worker that last processed Tasks for a
+Workflow Execution, so that Worker can use the Workflow state it has cached.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -658,7 +734,7 @@ A Task Queue is a first-in, first-out queue that a Worker Process polls for Task
 
 #### [Task Routing](/task-routing)
 
-Task Routing is when a Task Queue is paired with one or more Worker Processes, primarily for Activity Task Executions.
+Task Routing is pairing a Task Queue with one or more Worker Processes, primarily for Activity Task Executions.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -670,7 +746,7 @@ A Task Token is a unique identifier for an Activity Task Execution.
 
 #### [Temporal](/temporal)
 
-Temporal is a scalable and reliable runtime for Reentrant Processes called Temporal Workflow Executions.
+Temporal is a scalable and reliable runtime for durable function executions called Temporal Workflow Executions.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -682,13 +758,14 @@ A Temporal Application is a set of Workflow Executions.
 
 #### [Temporal CLI](/cli) {/* #cli */}
 
-The Temporal CLI is the most recent version of Temporal's command-line tool.
+The Temporal CLI is Temporal's command-line tool. Use it to run a local development server and to interact with a
+Temporal Service or Temporal Cloud.
 
 <!-- _Tags: [term](/tags/term), [cli](/tags/cli)_ -->
 
 #### [Temporal Client](/encyclopedia/temporal-client)
 
-A Temporal Client, provided by a Temporal SDK, provides a set of APIs to communicate with a Temporal Service.
+A Temporal Client is the part of a Temporal SDK that provides APIs to communicate with a Temporal Service.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -775,33 +852,38 @@ The Temporal Server is a grouping of four horizontally scalable services.
 
 #### [Temporal Web UI](/web-ui)
 
-The Temporal Web UI provides users with Workflow Execution state and metadata for debugging purposes.
+The Temporal Web UI is a browser interface that shows Workflow Execution state and metadata for debugging. It ships with
+every Temporal CLI release and is available with Temporal Cloud.
 
 <!-- _Tags: [term](/tags/term), [web-ui](/tags/web-ui)_ -->
 
 #### [Timer](/workflow-execution/timers-delays)
 
-Temporal SDKs offer Timer APIs so that the Workflow Definition is deterministic in its handling of time values.
+A Timer is a durable wait in a Workflow. Timers are persisted, so a Workflow waiting on a Timer resumes once the Worker
+and Temporal Service are available, even if they were down when the Timer expired. Timer APIs keep the Workflow
+Definition deterministic in its handling of time.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Update](/sending-messages#sending-updates)
 
-An Update is a request to and a response from Workflow Execution.
+An Update is a synchronous request to a Workflow Execution that runs an Update handler, which can change the Workflow's
+state, and returns a result to the caller.
 
 <!-- _Tags: [term](/tags/term), [updates](/tags/updates), [explanation](/tags/explanation)_ -->
 
 #### [Visibility](/temporal-service/visibility)
 
-The term Visibility, within the Temporal Platform, refers to the subsystems and APIs that enable an operator to view
-Workflow Executions that currently exist within a Temporal Service.
+Visibility is the set of subsystems and APIs in the Temporal Platform that let an operator view the Workflow Executions
+that exist within a Temporal Service.
 
 <!-- _Tags: [term](/tags/term)_ -->
 
 #### [Worker](/workers#worker)
 
-In day-to-day conversations, the term Worker is used to denote both a Worker Program and a Worker Process. Temporal
-documentation aims to be explicit and differentiate between them.
+A Worker runs your Workflow and Activity code: it polls a Task Queue, executes Tasks, and reports the results to the
+Temporal Service. In conversation, "Worker" can mean a Worker Program, a Worker Process, or a Worker Entity; Temporal
+documentation distinguishes them.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -834,19 +916,33 @@ The Worker Service runs background processing for the replication queue, system 
 
 #### [Worker Session](/task-routing#worker-session)
 
-A Worker Session is a feature provided by some SDKs that provides a straightforward way to ensure that Activity Tasks
-are executed with the same Worker without requiring you to manually specify Task Queue names.
+A Worker Session is a feature of some SDKs that runs a set of Activity Tasks on the same Worker without requiring you to
+specify Task Queue names.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
+#### [Worker Versioning](/worker-versioning)
+
+Worker Versioning is a Temporal feature for deploying new Workflow code without breaking Workflow Executions that are
+already running. It groups Workers into Worker Deployments and Worker Deployment Versions. You can give each Workflow
+Type a Versioning Behavior: a Pinned Workflow Execution completes on the version it started on, and an Auto-Upgrade
+Workflow Execution moves to the new version when you make it current.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Workflow](/workflows)
 
-In day-to-day conversations, the term "Workflow" frequently denotes either a Workflow Type, a Workflow Definition, or a
-Workflow Execution.
+A Workflow is a durable function: its Workflow Definition orchestrates Activities, Timers, and messages, and each
+Workflow Execution keeps its state across failures until it completes. In conversation, "Workflow" can mean a Workflow
+Type, a Workflow Definition, or a Workflow Execution.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
 #### [Workflow cache](/workflow-execution#workflow-cache)
 
-An in-memory cache on a Worker that holds the state of Workflow Executions it has processed so later Workflow Tasks can avoid a full Event History replay. Used with [Sticky Execution](/sticky-execution). See also [Workflow Cache Tuning](/develop/worker-performance/workflow-cache).
+The Workflow cache is an in-memory cache on a Worker that holds the state of Workflow Executions it has processed, so
+later Workflow Tasks can avoid a full Event History replay. It's used with [Sticky Execution](/sticky-execution). See
+also [Workflow Cache Tuning](/develop/worker-performance/workflow-cache).
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -880,7 +976,7 @@ including retries and any usage of Continue As New.
 
 #### [Workflow History Export](/cloud/export)
 
-Workflow History export allows users to export Closed Workflow Histories to a user's Cloud Storage Sink.
+Workflow History Export is a Temporal Cloud feature that exports Closed Workflow Histories to your Cloud Storage Sink.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
 
@@ -905,9 +1001,17 @@ that Workflow ID has been used with a previous, and now Closed, Workflow Executi
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
+#### [Workflow orchestration](/durable-execution)
+
+Workflow orchestration coordinates the steps of a multi-step process, such as service calls, retries, and waits, so the
+process runs to completion. In Temporal, a Workflow Definition coordinates the steps, and Durable Execution keeps the
+Workflow Execution's state and progress across failures.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
 #### [Workflow Run Timeout](/encyclopedia/detecting-workflow-failures#workflow-run-timeout)
 
-This is the maximum amount of time that a single Workflow Run is restricted to.
+A Workflow Run Timeout is the maximum duration of a single Workflow Run. It doesn't include retries or Continue-As-New.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [timeouts](/tags/timeouts)_ -->
 
@@ -919,8 +1023,8 @@ A Workflow Task is a Task that contains the context needed to make progress with
 
 #### [Workflow Task Execution](/tasks#workflow-task-execution)
 
-A Workflow Task Execution occurs when a Worker picks up a Workflow Task and uses it to make progress on the execution of
-a Workflow Definition.
+A Workflow Task Execution is a Worker's processing of a Workflow Task to make progress on the execution of a Workflow
+Definition.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 

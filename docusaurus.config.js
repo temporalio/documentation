@@ -307,7 +307,11 @@ module.exports = async function createConfigAsync() {
             admonitions: {
               keywords: ['note', 'tip', 'info', 'caution', 'danger'],
             },
-            remarkPlugins: [require('./plugins/og-image/remarkPlugin')],
+            remarkPlugins: [
+              require('./plugins/og-image/remarkPlugin'),
+              // Glossary terms → DefinedTermSet JSON-LD. See plugins/glossary-schema.
+              [require('./plugins/glossary-schema/remarkPlugin'), { files: ['docs/glossary.md'] }],
+            ],
             // Renders ```mermaid blocks to SVG at build time. It runs before
             // Docusaurus's own remark plugins so it sees the code blocks
             // first. See readme/MERMAID.md.
