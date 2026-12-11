@@ -550,10 +550,12 @@ To use your API key with a Temporal SDK, see the instructions in each SDK sectio
 
 ### Temporal Cloud CLI
 
-To use an API key with the `temporal cloud` extension or `tcld`, choose one of these methods:
+To use an API key with the `temporal cloud` extension or `tcld`, pass it with the `--api-key` flag or set an environment
+variable in your shell. The two tools read different variables:
 
-- Use the `--api-key` flag.
-- Set the `TEMPORAL_API_KEY` environment variable in your shell.
+- The `temporal cloud` extension reads `TEMPORAL_API_KEY`.
+- `tcld` reads `TEMPORAL_CLOUD_API_KEY`, not `TEMPORAL_API_KEY`. If only `TEMPORAL_API_KEY` is set, `tcld` prints a
+  sign-in link and waits for a browser sign-in.
 
 :::tip ENVIRONMENT VARIABLES
 

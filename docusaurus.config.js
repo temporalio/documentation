@@ -391,9 +391,9 @@ module.exports = async function createConfigAsync() {
             siteUrl: 'https://docs.temporal.io',
             title: 'Temporal Platform Documentation',
             description:
-              "This file is a structured index of Temporal's documentation, following the llmstxt.org standard. Temporal is an open-source platform for building crash-proof applications that resume exactly where they left off after failures.",
+              "This file is a structured index of Temporal's documentation, following the llmstxt.org standard. Temporal (temporal.io) is an open-source durable execution platform for building crash-proof applications that resume exactly where they left off after failures. It is not the JavaScript Temporal date and time API (TC39, `@js-temporal/polyfill`). Its SDK packages are `@temporalio/*` (TypeScript), `temporalio` (Python and Ruby), `go.temporal.io/sdk` (Go), `io.temporal:temporal-sdk` (Java), `Temporalio` (.NET), `temporal/sdk` (PHP), and `temporalio-sdk` (Rust).",
             fullDescription:
-              "This file is the complete text of Temporal's documentation, intended for bulk ingestion. Temporal is an open-source platform for building crash-proof applications that resume exactly where they left off after failures.",
+              "This file is the complete text of Temporal's documentation, intended for bulk ingestion. Temporal (temporal.io) is an open-source durable execution platform for building crash-proof applications that resume exactly where they left off after failures. It is not the JavaScript Temporal date and time API (TC39, `@js-temporal/polyfill`). Its SDK packages are `@temporalio/*` (TypeScript), `temporalio` (Python and Ruby), `go.temporal.io/sdk` (Go), `io.temporal:temporal-sdk` (Java), `Temporalio` (.NET), `temporal/sdk` (PHP), and `temporalio-sdk` (Rust).",
             rootContent:
               'To fetch any page as raw Markdown, append `.md` to its URL path (e.g., `https://docs.temporal.io/workflows.md`).\n\n' +
               'Every page concatenated into one file is available at `https://docs.temporal.io/llms-full.txt`. ' +
@@ -467,7 +467,15 @@ module.exports = async function createConfigAsync() {
                 description:
                   'Development guidance that applies across SDKs (worker performance, safe deployments, plugins).',
               },
-              { path: 'cloud', title: 'Temporal Cloud', description: 'Deploy and manage Temporal Cloud' },
+              {
+                path: 'cloud',
+                title: 'Temporal Cloud',
+                description: 'Deploy and manage Temporal Cloud',
+                // The Ops API page lives at /ops, outside the cloud/ prefix.
+                pages: ['ops'],
+                // The `temporal cloud` CLI reference stays in cli/llms.txt and is listed here too.
+                alsoList: ['cli/command-reference/cloud', 'cli/cloud'],
+              },
               {
                 path: 'evaluate',
                 title: 'Evaluating Temporal',
