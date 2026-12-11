@@ -57,6 +57,8 @@ Set up Private Service Connect with Temporal Cloud with these steps:
 
 GCP Private Service Connect services are regional.
 Individual Namespaces do not use separate services.
+You can create multiple PSC endpoints using the same regional Service Name (service attachment URI), including endpoints in different VPC networks or GCP projects.
+Repeat these setup steps for each endpoint, including creating a separate Connectivity Rule with that endpoint's Connection ID and GCP project and configuring private DNS for its network.
 
 :::
 
