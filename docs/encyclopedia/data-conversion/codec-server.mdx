@@ -212,6 +212,31 @@ permissions for the requested Namespace. This applies regardless of which authen
 The Temporal Cloud token doesn't include Namespace permissions. To reuse the access you've granted in Temporal Cloud,
 look up the user's Namespace access with the [Cloud Ops API](/ops).
 
+If your Codec Server runs the lookup with a Service Account that isn't an Account Admin, the lookup can fail. By default,
+only Account Owners and Account Admins can read other users' roles and Group memberships through the Cloud Ops API.
+
+:::caution Allow non-admin identities to read users' access
+
+Temporal Cloud has an account-level setting that lets identities without Account Admin privileges read other users'
+role assignments and Group memberships. Use it only when a non-admin identity needs that information, for example a
+Service Account that your Codec Server or an identity governance tool uses to check a user's access.
+
+To turn it on, [contact Temporal Support](/evaluate/cloud/support#support-ticket). The setting isn't self-service.
+
+Before you ask for it, consider these trade-offs:
+
+- **It applies to the whole account, not to one Service Account.** After it's on, any identity with Account Read access,
+  or with a custom role that includes user read permissions, can see every user's roles and Group memberships.
+- **It exposes your access structure.** Anyone who can read role and Group assignments can see who holds elevated
+  access, which helps someone plan an attack with a compromised account.
+- **It returns role assignments, not authorization decisions.** Your service must work out a user's effective access
+  from those assignments. That's easy to get wrong, and a mistake can allow access that Temporal Cloud wouldn't.
+
+Grant the identity that reads this information only the permissions it needs, protect its credentials, and review who
+holds read access to your account.
+
+:::
+
 ### Key management
 
 You may also need [key management infrastructure](/key-management) to share encryption keys between your Workers and the

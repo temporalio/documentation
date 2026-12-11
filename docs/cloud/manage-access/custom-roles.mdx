@@ -492,3 +492,21 @@ To list Service Accounts, grant both `cloud.serviceaccount.list` and `cloud.serv
 
 Granting `cloud.serviceaccount.list` on a Project doesn't let the principal list the Service Accounts in that
 Project's Namespaces. To list those, grant it on each Namespace as well.
+
+### Users {/* #control-which-users-appear-in-the-list */}
+
+`cloud.user.get` and `cloud.user.list` authorize the
+[GetUser](https://cloud-api.docs.temporal.io/http/#tag/users/GET/cloud/users/%7BuserId%7D) and
+[GetUsers](https://cloud-api.docs.temporal.io/http/#tag/users/GET/cloud/users) calls. By default, only Account Owners
+and Account Admins can see other users' role assignments and Group memberships. A Custom Role that grants these
+permissions doesn't change that.
+
+:::caution Allow non-admin identities to read users' access
+
+If a non-admin principal, such as a Service Account for an identity governance tool, needs to read users' role
+assignments and Group memberships, [contact Temporal Support](/evaluate/cloud/support#support-ticket) to enable an
+account-level setting. The setting isn't self-service, and it applies to the whole Account, not to one Custom Role. After
+it's on, any principal with these permissions can read every user's access. Review the
+[trade-offs](/codec-server#namespace-level-authorization) before you ask.
+
+:::
