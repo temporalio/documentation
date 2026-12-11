@@ -116,7 +116,8 @@ When multiple services that are part of the same use case communicate externally
 
 Choose this pattern when:
 
-- services need separate credentials or access policies
+- services need credentials that can't reach each other's Workflows or Task Queues, because Temporal Cloud
+  [permissions can't be scoped below a Namespace](/cloud/manage-access/roles-and-permissions#namespace-level-permissions)
 - one service can exhaust APS or operational limits independently of the others
 - teams want separate ownership of deployment, alerting, or on-call boundaries
 
