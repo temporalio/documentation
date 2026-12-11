@@ -18,7 +18,7 @@ const KAPA_SCRIPT_ATTRIBUTES = {
   'data-project-name': 'Temporal',
   'data-project-color': '#000000',
   'data-mcp-enabled': 'true',
-  'data-mcp-server-url': 'https://temporal.mcp.kapa.ai',
+  'data-mcp-server-url': 'https://docs.temporal.io/api/mcp',
   'data-webmcp-enabled': 'true',
   'data-project-logo': 'https://avatars.githubusercontent.com/u/56493103?s=280&v=4',
   'data-modal-title': "Temporal's AI developer assistant",
