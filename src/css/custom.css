@@ -7,10 +7,6 @@
 
 /* You can override the default Infima variables here. */
 
-.replica-same-country {
-  color: var(--ifm-color-emphasis-700);
-}
-
 /* Hide the cookie-consent web component until it's registered/upgraded, so the
    undefined element never flashes before the client-side define runs. */
 temporal-consent-banner:not(:defined) {
