@@ -274,6 +274,7 @@ Search Attributes available in your Visibility store can be used with Workflow E
 To actually have results from the use of a [List Filter](/list-filter), Search Attributes must be added to a Workflow Execution as metadata.
 
 - To create custom Search Attributes in your Visibility store, see [Create custom Search Attributes](/self-hosted-guide/visibility/custom-search-attributes#create-custom-search-attributes).
+  On Temporal Cloud, see [Add custom Search Attributes to a Namespace in Temporal Cloud](/cloud/namespaces#custom-search-attributes).
 - To remove a custom Search Attribute from the Visibility store, see [Remove custom Search Attributes](/self-hosted-guide/visibility/custom-search-attributes#remove-custom-search-attributes).
   Removing custom Search Attributes is not supported on Temporal Cloud.
 - To rename a custom Search Attribute on Temporal Cloud, see [`temporal cloud namespace search-attribute rename`](/cli/command-reference/cloud/namespace#search-attribute-rename).
@@ -295,7 +296,8 @@ With Workflows you can do the following:
 
 :::
 
-- To get a list of Search Attributes using the Temporal CLI, issue `temporal operator search-attribute list`. See [Search Attributes](/search-attribute).
+- To get a list of Search Attributes using the Temporal CLI on a self-hosted Temporal Service, issue `temporal operator search-attribute list`.
+  On Temporal Cloud, issue [`temporal cloud namespace search-attribute list --namespace <namespace>.<account>`](/cli/command-reference/cloud/namespace#search-attribute-list).
 
 After you add and set your Search Attributes, use your default or custom Search Attributes in a List Filter.
 

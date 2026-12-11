@@ -1,7 +1,7 @@
 ---
 id: operation-list
-title: Temporal Cloud operations reference
-sidebar_label: Cloud Operations
+title: Temporal Cloud operations per second (OPS) reference
+sidebar_label: Cloud OPS limits
 description: Operations Temporal Cloud counts toward a Namespace's operations per second (OPS) limit, with each one's priority and what happens when it's throttled.
 toc_max_heading_level: 4
 tags:
@@ -12,6 +12,7 @@ import { OperationsTable } from '@site/src/components';
 
 :::info
 
+This page covers rate limits. To manage Temporal Cloud resources programmatically, see the [Cloud Ops API](/ops).
 For the OPS limit itself and how it scales, see [Operations per second](/evaluate/cloud/limits#operations-per-second).
 For the primary rate limit on a Namespace, see [Actions](/evaluate/cloud/actions) and [Capacity Modes](/cloud/capacity-modes).
 
