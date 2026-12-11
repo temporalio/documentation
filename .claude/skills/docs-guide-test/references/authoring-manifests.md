@@ -53,7 +53,8 @@ skip manifest when the guide needs a non-default extraction mode:
 | `checks.undefined_names` | no | Static check: names defined nowhere in the reconstructed project. Default on; set `false` to skip. |
 | `checks.nondeterminism` | no | Static check: wall-clock/randomness/I/O in Workflow code. Default on; set `false` to skip. |
 | `checks.typecheck` | no | TypeScript only: run `tsc --noEmit --noUnusedLocals` as the static check. Default on. Unused-declaration diagnostics are reported as `unused_imports`, everything else as `typecheck`. The four Python checks above don't apply to TypeScript. |
-| `checks.fail_on_findings` | no | Make static findings fail the run (default false — findings are advisory). |
+| `checks.install` | no | Compare the guide's install commands with the code's imports and this manifest's dependencies. Default on; set `false` to skip (see [Install check](#install-check)). |
+| `checks.fail_on_findings` | no | Make static and install-check findings fail the run (default false — findings are advisory). |
 | `checks.exclude` | no | Filenames the static checks skip (e.g. a deliberately-minimal snippet). |
 | `_notes` | no | Free text: where the expected numbers come from, caveats, why anything is excluded. |
 
@@ -121,6 +122,28 @@ exempt specific files with `checks.exclude`:
 Omit `checks` entirely and both run advisory. A real finding is a note for the guide's author, the same as a failed
 assertion — don't silence it with `exclude` to make a page look clean; `exclude` is for a file where the check genuinely
 doesn't apply.
+
+## Install check
+
+The harness installs dependencies from the manifest (`pip`, or `npm` and `npm_dev`), not from the guide. If the two
+drift apart, the test can pass while a reader's build fails. The install check reads the install commands the guide
+shows the reader, in shell blocks and in inline code such as a prerequisite's `pip install temporalio`, and reports:
+
+| Finding | Meaning |
+| --- | --- |
+| `install_none` | The guide shows no install command at all. |
+| `install_missing` | The extracted code imports a package that no install command installs and no file in the guide defines. A reader's build fails here. |
+| `install_manifest_only` | The manifest installs a package the guide doesn't, so the test environment has something the reader's doesn't. |
+| `install_guide_only` | The guide installs a package the manifest doesn't, so the test runs without it. |
+| `install_version` | The guide and the manifest pin different versions. |
+
+It recognizes `npm install`, `npm i`, `yarn add`, and `pnpm add` for TypeScript, and `pip install`, `python -m pip
+install`, `uv add`, `uv pip install`, and `poetry add` for Python. Python import names are mapped to package names for
+the common cases where they differ, such as `yaml` and `pyyaml`. A skipped guide's manifest installs nothing, so for
+those the check reports only `install_none` and `install_missing`.
+
+Findings are advisory unless `checks.fail_on_findings` is set. Fix the guide when it's the guide that's wrong (a
+missing install command or package); fix the manifest when it has drifted from the guide.
 
 ## Setup steps
 

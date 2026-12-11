@@ -29,6 +29,7 @@ import time
 from pathlib import Path, PurePosixPath
 
 import claims  # scripts/claims.py, alongside this file
+import install_check  # scripts/install_check.py
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 MANIFESTS_DIR = SKILL_DIR / "manifests"
@@ -531,6 +532,19 @@ def run(
             guide_id, manifest, guide_path, language, keep, verbose, auto_install, mode_override, state
         )
 
+    # Install check: the guide's install commands against the code's imports and
+    # the manifest. Needs only the extracted sources, so it runs for skipped guides too.
+    checks_cfg = manifest.get("checks", {})
+    install_fatal = False
+    if checks_cfg.get("install", True) and state["sources"]:
+        install_findings = install_check.check(
+            guide_path.read_text(encoding="utf-8"), manifest, language, state["sources"]
+        )
+        install_check.report(install_findings)
+        install_fatal = bool(install_findings) and bool(checks_cfg.get("fail_on_findings", False))
+        if install_findings and not install_fatal:
+            print("  (advisory: these do not fail the run; set checks.fail_on_findings to change that)")
+
     # Claims check. Runs whatever happened above: claims the run couldn't reach
     # report not_run, and code and unverifiable claims don't need the run.
     false_claims = 0
@@ -549,11 +563,13 @@ def run(
     reasons = []
     if rc != 0:
         reasons.append("the run or its checks failed")
+    if install_fatal:
+        reasons.append("install check findings (checks.fail_on_findings is set)")
     if false_claims:
         reasons.append(f"{false_claims} claim(s) the code contradicts")
     if manifest.get("skip"):
         reasons.append("run skipped")
-    final = 1 if (rc != 0 or false_claims) else 0
+    final = 1 if (rc != 0 or false_claims or install_fatal) else 0
     print(f"\nRESULT: {'FAIL ❌' if final else 'PASS ✅'}" + (f" ({'; '.join(reasons)})" if reasons else ""))
     return final
 
