@@ -17,6 +17,9 @@ on:
   schedule:
     - cron: '0 13 * * 1'
   workflow_dispatch:
+  # TEST ONLY: runs the scheduled path from this branch.
+  push:
+    branches: [duncan/perf-weekly-test]
   pull_request:
     paths:
       - '.github/workflows/perf-weekly.yml'
@@ -41,10 +44,10 @@ jobs:
         # fails the step.
         shell: bash
     env:
-      PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+      PSI_API_KEY: ${{ secrets.PSI_API_KEY_TEST_MISSING }}
       # Unmerged weekly results accumulate on this branch until the pull request
       # merges, so a week isn't lost when the previous one is still open.
-      RESULTS_BRANCH: perf-weekly/results
+      RESULTS_BRANCH: perf-weekly/test-results
 
     steps:
       - name: Check the API key
@@ -95,7 +98,7 @@ jobs:
       - name: Run the perf sample
         if: github.event_name != 'pull_request'
         run: |
-          node bin/perf.js run --label weekly | tee "$RUNNER_TEMP/run.md"
+          node bin/perf.js run --label weekly --pages /workflows --runs 2 | tee "$RUNNER_TEMP/run.md"
           new_run=$(grep '^Saved ' "$RUNNER_TEMP/run.md" | tail -1 | cut -d' ' -f2)
           if [ -z "$new_run" ] || [ ! -f "$new_run" ]; then
             echo "::error::bin/perf.js didn't report a saved run file."
