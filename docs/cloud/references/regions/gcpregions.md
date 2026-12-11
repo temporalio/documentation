@@ -1,3 +1,5 @@
+<div className="markdown cloud-region-list">
+
 ### North America {/* #gcp-north-america */}
 
 #### Iowa (`us-central1`) {/* #north-america---iowa-us-central1 */}
@@ -91,3 +93,5 @@
   - None
 - **Multi-Cloud Replication**:
   - None
+
+</div>

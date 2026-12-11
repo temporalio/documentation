@@ -1,3 +1,5 @@
+<div className="markdown cloud-region-list">
+
 ### Asia Pacific {/* #aws-asia-pacific */}
 
 #### Tokyo (`ap-northeast-1`) {/* #asia-pacific---tokyo-ap-northeast-1 */}
@@ -207,3 +209,5 @@
   - None
 - **Multi-Cloud Replication**:
   - None
+
+</div>

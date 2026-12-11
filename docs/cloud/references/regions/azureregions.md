@@ -1,3 +1,5 @@
+<div className="markdown cloud-region-list">
+
 ### North America {/* #azure-north-america */}
 
 #### Central US (`centralus`) {/* #north-america---central-us-centralus */}
@@ -35,3 +37,5 @@
   - `aws-ap-south-2`
   - `aws-ap-southeast-1`
   - `gcp-asia-south1`
+
+</div>

@@ -7,6 +7,19 @@
 
 /* You can override the default Infima variables here. */
 
+/* Keep region headings at their former h3 size within the geography hierarchy. */
+.cloud-region-list > h4 {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+
+@media (max-width: 576px) {
+  .cloud-region-list > h4 {
+    font-size: 1.25rem;
+  }
+}
+
 /* Hide the cookie-consent web component until it's registered/upgraded, so the
    undefined element never flashes before the client-side define runs. */
 temporal-consent-banner:not(:defined) {
