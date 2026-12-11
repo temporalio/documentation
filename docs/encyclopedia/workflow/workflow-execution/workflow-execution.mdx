@@ -40,6 +40,11 @@ It is the main unit of execution of a [Temporal Application](/temporal#temporal-
 - [How to start a Workflow Execution using the Rust SDK](/develop/rust/client/temporal-client#start-workflow-execution)
 - [How to start a Workflow Execution using the TypeScript SDK](/develop/typescript/client/temporal-client#start-workflow-execution)
 
+When a Client starts a Workflow Execution, the Temporal Service records the Start and makes the first Workflow Task
+available according to the Workflow's scheduling options. A Worker polling the Task Queue can begin executing the
+Workflow before the Client receives the Start response. If you want to defer the first Workflow Task, use a
+[Start Delay](/workflow-execution/timers-delays#delay-workflow-execution).
+
 Each Temporal Workflow Execution has exclusive access to its local state.
 It executes concurrently to all other Workflow Executions, and communicates with other Workflow Executions through [Signals](/sending-messages#sending-signals) and the environment through [Activities](/activities).
 While a single Workflow Execution has limits on size and throughput, a Temporal Application can consist of millions to billions of Workflow Executions.
