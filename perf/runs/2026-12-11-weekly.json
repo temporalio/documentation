@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "label": "weekly",
-  "createdAt": "2026-12-11T23:21:26.929Z",
+  "createdAt": "2026-12-11T23:24:42.168Z",
   "base": "https://docs.temporal.io",
   "runsPerPage": 2,
   "lighthouseVersions": [
@@ -16,90 +16,90 @@
       "runs": 2,
       "failures": 0,
       "median": {
-        "score": 75,
+        "score": 74.5,
         "a11y": 100,
-        "fcp": 1201.5303730636156,
-        "lcp": 1802.570567890498,
-        "tbt": 1130.4999999999982,
+        "fcp": 1202.0409766127566,
+        "lcp": 1803.0616928966645,
+        "tbt": 1117.75,
         "cls": 0,
-        "si": 3510.418597836821,
-        "mainThread": 4470.09839999989,
-        "thirdPartyMainThread": 1689.1409999999998,
-        "bytes": 3759432.5,
-        "scriptBytes": 2598922.5,
-        "thirdPartyBytes": 1679089,
-        "requests": 167,
+        "si": 4077.9057983932776,
+        "mainThread": 4464.952799999888,
+        "thirdPartyMainThread": 1665.112,
+        "bytes": 4123329.5,
+        "scriptBytes": 2599100.5,
+        "thirdPartyBytes": 1678908,
+        "requests": 186.5,
         "bestPractices": 100,
         "seo": 100
       },
       "thirdParties": {
+        "Google Tag Manager": {
+          "mainThread": 615.4905,
+          "bytes": 767149.5
+        },
         "reddit": {
-          "mainThread": 567.2,
+          "mainThread": 512.1365,
           "bytes": 30537
         },
-        "Google Tag Manager": {
-          "mainThread": 596.6144999999999,
-          "bytes": 766896
-        },
         "Facebook": {
-          "mainThread": 188.374,
-          "bytes": 285439.5
+          "mainThread": 180.85500000000002,
+          "bytes": 285450.5
         },
         "TikTok": {
-          "mainThread": 111.16499999999999,
-          "bytes": 162699
+          "mainThread": 119.3515,
+          "bytes": 162489.5
         },
         "Amplitude Mobile Analytics": {
-          "mainThread": 84.18299999999999,
-          "bytes": 163218.5
+          "mainThread": 87.2465,
+          "bytes": 163216.5
         },
         "reo.dev": {
-          "mainThread": 36.467,
+          "mainThread": 40.746,
           "bytes": 64027
         },
         "Google Analytics": {
-          "mainThread": 30.450000000000003,
+          "mainThread": 29.9765,
           "bytes": 25040
         },
+        "LinkedIn Ads": {
+          "mainThread": 15.786,
+          "bytes": 24161
+        },
         "vector.co": {
-          "mainThread": 20.8295,
-          "bytes": 74304.5
+          "mainThread": 20.9865,
+          "bytes": 74305
         },
         "Twitter Online Conversion Tracking": {
-          "mainThread": 17.482999999999997,
-          "bytes": 22550.5
+          "mainThread": 17.2335,
+          "bytes": 22550
         },
-        "LinkedIn Ads": {
-          "mainThread": 13.872499999999999,
-          "bytes": 24374.5
+        "Marketo": {
+          "mainThread": 9.006,
+          "bytes": 6892
         },
         "cr-relay.com": {
-          "mainThread": 9.9875,
+          "mainThread": 10.4105,
           "bytes": 7692
         },
         "zi-scripts.com": {
-          "mainThread": 4.3,
-          "bytes": 6882
-        },
-        "Marketo": {
-          "mainThread": 5.1375,
-          "bytes": 6892
+          "mainThread": 3.3605,
+          "bytes": 6881
         },
         "Google/Doubleclick Ads": {
-          "mainThread": 3.033,
-          "bytes": 12356.5
+          "mainThread": 2.4825,
+          "bytes": 12215.5
         },
         "zoominfo.com": {
-          "mainThread": 0.0445,
-          "bytes": 4330.5
+          "mainThread": 0.044,
+          "bytes": 4333.5
         },
         "YouTube": {
           "mainThread": 0,
-          "bytes": 15532
+          "bytes": 15537
         },
         "Other Google APIs/SDKs": {
           "mainThread": 0,
-          "bytes": 3800
+          "bytes": 4078
         },
         "scarf.sh": {
           "mainThread": 0,
@@ -107,7 +107,7 @@
         },
         "Twitter Short URL": {
           "mainThread": 0,
-          "bytes": 1764.5
+          "bytes": 1600
         },
         "run.app": {
           "mainThread": 0,
@@ -116,36 +116,36 @@
       },
       "samples": [
         {
-          "fetchTime": "2026-12-11T23:21:28.822Z",
-          "score": 75,
+          "fetchTime": "2026-12-11T23:25:44.189Z",
+          "score": 73,
           "a11y": 100,
-          "fcp": 1202.03617003841,
-          "lcp": 1803.0746591745033,
-          "tbt": 1174.4999999999964,
+          "fcp": 1202.0351348587956,
+          "lcp": 1803.0525169466086,
+          "tbt": 1251,
           "cls": 0,
-          "si": 3063.150061638479,
-          "mainThread": 4519.808399999856,
-          "thirdPartyMainThread": 1665.3509999999997,
-          "bytes": 4040477,
-          "scriptBytes": 2598727,
-          "thirdPartyBytes": 1679176,
-          "requests": 174,
+          "si": 4016.2116905819157,
+          "mainThread": 4693.78079999995,
+          "thirdPartyMainThread": 1746.192,
+          "bytes": 4122200,
+          "scriptBytes": 2598629,
+          "thirdPartyBytes": 1677775,
+          "requests": 186,
           "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
-          "benchmarkIndex": 684.5,
+          "benchmarkIndex": 1035,
           "thirdParties": {
-            "reddit": 564,
-            "Google Tag Manager": 556,
-            "Facebook": 196,
-            "TikTok": 117,
-            "Amplitude Mobile Analytics": 82,
-            "reo.dev": 38,
+            "Google Tag Manager": 660,
+            "reddit": 524,
+            "Facebook": 181,
+            "TikTok": 124,
+            "Amplitude Mobile Analytics": 91,
+            "reo.dev": 42,
             "Google Analytics": 33,
-            "vector.co": 21,
-            "Twitter Online Conversion Tracking": 18,
-            "LinkedIn Ads": 16,
-            "cr-relay.com": 11,
-            "zi-scripts.com": 5,
-            "Marketo": 5,
+            "LinkedIn Ads": 21,
+            "vector.co": 20,
+            "Twitter Online Conversion Tracking": 20,
+            "Marketo": 13,
+            "cr-relay.com": 12,
+            "zi-scripts.com": 4,
             "Google/Doubleclick Ads": 3,
             "zoominfo.com": 0,
             "YouTube": 0,
@@ -156,41 +156,41 @@
           }
         },
         {
-          "fetchTime": "2026-12-11T23:22:51.621Z",
-          "score": 75,
+          "fetchTime": "2026-12-11T23:27:04.854Z",
+          "score": 76,
           "a11y": 100,
-          "fcp": 1201.024576088821,
-          "lcp": 1802.0664766064929,
-          "tbt": 1086.5,
+          "fcp": 1202.0468183667176,
+          "lcp": 1803.0708688467203,
+          "tbt": 984.5,
           "cls": 0,
-          "si": 3957.6871340351627,
-          "mainThread": 4420.388399999923,
-          "thirdPartyMainThread": 1712.931,
-          "bytes": 3478388,
-          "scriptBytes": 2599118,
-          "thirdPartyBytes": 1679002,
-          "requests": 160,
+          "si": 4139.599906204639,
+          "mainThread": 4236.124799999827,
+          "thirdPartyMainThread": 1584.032,
+          "bytes": 4124459,
+          "scriptBytes": 2599572,
+          "thirdPartyBytes": 1680041,
+          "requests": 187,
           "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
-          "benchmarkIndex": 1053,
+          "benchmarkIndex": 894.5,
           "thirdParties": {
-            "Google Tag Manager": 637,
-            "reddit": 571,
-            "Facebook": 180,
-            "TikTok": 106,
-            "Amplitude Mobile Analytics": 86,
-            "reo.dev": 34,
-            "Google Analytics": 28,
-            "vector.co": 20,
-            "Twitter Online Conversion Tracking": 17,
-            "LinkedIn Ads": 12,
+            "Google Tag Manager": 571,
+            "reddit": 500,
+            "Facebook": 181,
+            "TikTok": 115,
+            "Amplitude Mobile Analytics": 84,
+            "reo.dev": 39,
+            "Google Analytics": 27,
+            "vector.co": 22,
+            "Twitter Online Conversion Tracking": 15,
+            "LinkedIn Ads": 11,
             "cr-relay.com": 9,
             "Marketo": 5,
             "zi-scripts.com": 3,
-            "Google/Doubleclick Ads": 3,
+            "Google/Doubleclick Ads": 2,
             "zoominfo.com": 0,
             "YouTube": 0,
-            "Other Google APIs/SDKs": 0,
             "scarf.sh": 0,
+            "Other Google APIs/SDKs": 0,
             "Twitter Short URL": 0,
             "run.app": 0
           }
@@ -222,88 +222,88 @@
       "median": {
         "score": 68.5,
         "a11y": 100,
-        "fcp": 321.302179426051,
-        "lcp": 482.31421569562775,
-        "tbt": 943.064201756315,
+        "fcp": 321.53788139272814,
+        "lcp": 482.56968304458564,
+        "tbt": 1366.1621396328478,
         "cls": 0.0001054486637101663,
-        "si": 1875.641104502297,
-        "mainThread": 3793.0384999999405,
-        "thirdPartyMainThread": 1508.1320000000003,
-        "bytes": 4347122,
-        "scriptBytes": 2646678,
-        "thirdPartyBytes": 1727207.5,
-        "requests": 183.5,
+        "si": 1596.6382734460615,
+        "mainThread": 4905.802000000025,
+        "thirdPartyMainThread": 1887.313,
+        "bytes": 4345966,
+        "scriptBytes": 2645430,
+        "thirdPartyBytes": 1725584.5,
+        "requests": 181.5,
         "bestPractices": 100,
         "seo": 100
       },
       "thirdParties": {
         "Google Tag Manager": {
-          "mainThread": 507.265,
-          "bytes": 767296.5
+          "mainThread": 659.414,
+          "bytes": 766906
         },
         "reddit": {
-          "mainThread": 498.8995,
-          "bytes": 30537
+          "mainThread": 600.473,
+          "bytes": 30537.5
         },
         "Facebook": {
-          "mainThread": 168.002,
-          "bytes": 285357
-        },
-        "TikTok": {
-          "mainThread": 98.72,
-          "bytes": 162583.5
+          "mainThread": 208.198,
+          "bytes": 285134.5
         },
         "Amplitude Mobile Analytics": {
-          "mainThread": 95.2265,
-          "bytes": 163223.5
+          "mainThread": 107.4695,
+          "bytes": 163229
         },
-        "reo.dev": {
-          "mainThread": 40.165,
-          "bytes": 111914
+        "TikTok": {
+          "mainThread": 117.7595,
+          "bytes": 162707.5
         },
         "Google Analytics": {
-          "mainThread": 33.558499999999995,
-          "bytes": 25040
+          "mainThread": 45.0285,
+          "bytes": 25039.5
+        },
+        "reo.dev": {
+          "mainThread": 52.108,
+          "bytes": 110650
         },
         "vector.co": {
-          "mainThread": 20.578,
-          "bytes": 74304.5
-        },
-        "Twitter Online Conversion Tracking": {
-          "mainThread": 15.338000000000001,
-          "bytes": 22548
+          "mainThread": 28.811,
+          "bytes": 74304
         },
         "LinkedIn Ads": {
-          "mainThread": 10.536999999999999,
-          "bytes": 24348
+          "mainThread": 19.1545,
+          "bytes": 24563.5
+        },
+        "Twitter Online Conversion Tracking": {
+          "mainThread": 21.049,
+          "bytes": 22550
         },
         "cr-relay.com": {
-          "mainThread": 9.1975,
+          "mainThread": 14.371500000000001,
           "bytes": 7692
         },
         "Marketo": {
-          "mainThread": 5.0009999999999994,
+          "mainThread": 6.4399999999999995,
           "bytes": 6892
         },
         "zi-scripts.com": {
-          "mainThread": 3.0765,
-          "bytes": 6881.5
+          "mainThread": 3.9645,
+          "bytes": 6880.5
         },
         "Google/Doubleclick Ads": {
-          "mainThread": 2.535,
-          "bytes": 12681.5
+          "mainThread": 3.025,
+          "bytes": 12311
         },
         "zoominfo.com": {
-          "mainThread": 0.0325,
-          "bytes": 4333
+          "mainThread": 0.047,
+          "bytes": 4332.5
         },
         "YouTube": {
           "mainThread": 0,
-          "bytes": 15536.5
+          "bytes": 15537
         },
         "Other Google APIs/SDKs": {
           "mainThread": 0,
-          "bytes": 3522
+          "bytes": 3800
         },
         "scarf.sh": {
           "mainThread": 0,
@@ -311,7 +311,7 @@
         },
         "Twitter Short URL": {
           "mainThread": 0,
-          "bytes": 1764
+          "bytes": 1765
         },
         "run.app": {
           "mainThread": 0,
@@ -320,35 +320,35 @@
       },
       "samples": [
         {
-          "fetchTime": "2026-12-11T23:21:28.529Z",
-          "score": 68,
+          "fetchTime": "2026-12-11T23:24:44.025Z",
+          "score": 69,
           "a11y": 100,
-          "fcp": 321.56891767190814,
-          "lcp": 482.5757293518918,
-          "tbt": 817.6358305759722,
+          "fcp": 321.03617022198785,
+          "lcp": 482.05389775305525,
+          "tbt": 1244.4999999999993,
           "cls": 0.0001054486637101663,
-          "si": 2213.2978255485527,
-          "mainThread": 3476.068999999923,
-          "thirdPartyMainThread": 1312.1660000000002,
-          "bytes": 4347050,
-          "scriptBytes": 2646876,
-          "thirdPartyBytes": 1727298,
+          "si": 1558.03901815977,
+          "mainThread": 4548.09800000003,
+          "thirdPartyMainThread": 1648.533,
+          "bytes": 4344678,
+          "scriptBytes": 2643814,
+          "thirdPartyBytes": 1724057,
           "requests": 183,
           "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
-          "benchmarkIndex": 1265.5,
+          "benchmarkIndex": 1282,
           "thirdParties": {
-            "Google Tag Manager": 444,
-            "reddit": 442,
-            "Facebook": 146,
-            "TikTok": 84,
-            "Amplitude Mobile Analytics": 82,
-            "reo.dev": 33,
-            "Google Analytics": 24,
-            "vector.co": 16,
-            "Twitter Online Conversion Tracking": 14,
-            "LinkedIn Ads": 10,
-            "cr-relay.com": 7,
-            "Marketo": 5,
+            "Google Tag Manager": 563,
+            "reddit": 530,
+            "Facebook": 175,
+            "Amplitude Mobile Analytics": 99,
+            "TikTok": 93,
+            "Google Analytics": 51,
+            "reo.dev": 43,
+            "vector.co": 26,
+            "LinkedIn Ads": 24,
+            "Twitter Online Conversion Tracking": 19,
+            "cr-relay.com": 15,
+            "Marketo": 6,
             "zi-scripts.com": 3,
             "Google/Doubleclick Ads": 2,
             "zoominfo.com": 0,
@@ -360,37 +360,37 @@
           }
         },
         {
-          "fetchTime": "2026-12-11T23:22:48.381Z",
-          "score": 69,
+          "fetchTime": "2026-12-11T23:25:34.097Z",
+          "score": 68,
           "a11y": 100,
-          "fcp": 321.03544118019386,
-          "lcp": 482.0527020393637,
-          "tbt": 1068.4925729366578,
+          "fcp": 322.03959256346843,
+          "lcp": 483.0854683361161,
+          "tbt": 1487.8242792656963,
           "cls": 0.0001054486637101663,
-          "si": 1537.9843834560409,
-          "mainThread": 4110.007999999958,
-          "thirdPartyMainThread": 1704.0980000000004,
-          "bytes": 4347194,
-          "scriptBytes": 2646480,
-          "thirdPartyBytes": 1727117,
-          "requests": 184,
+          "si": 1635.237528732353,
+          "mainThread": 5263.50600000002,
+          "thirdPartyMainThread": 2126.0930000000003,
+          "bytes": 4347254,
+          "scriptBytes": 2647046,
+          "thirdPartyBytes": 1727112,
+          "requests": 180,
           "lcpElement": "div.container_F2JI > div.aspectBox_gPV8 > button.facade_GbLG > img.thumbnail_U5b",
-          "benchmarkIndex": 862,
+          "benchmarkIndex": 729,
           "thirdParties": {
-            "Google Tag Manager": 571,
-            "reddit": 556,
-            "Facebook": 190,
-            "TikTok": 113,
-            "Amplitude Mobile Analytics": 108,
-            "reo.dev": 47,
-            "Google Analytics": 43,
-            "vector.co": 25,
-            "Twitter Online Conversion Tracking": 17,
-            "LinkedIn Ads": 12,
-            "cr-relay.com": 11,
-            "Marketo": 5,
-            "zi-scripts.com": 3,
-            "Google/Doubleclick Ads": 3,
+            "Google Tag Manager": 756,
+            "reddit": 671,
+            "Facebook": 241,
+            "TikTok": 142,
+            "Amplitude Mobile Analytics": 116,
+            "reo.dev": 62,
+            "Google Analytics": 39,
+            "vector.co": 31,
+            "Twitter Online Conversion Tracking": 23,
+            "LinkedIn Ads": 14,
+            "cr-relay.com": 13,
+            "Marketo": 7,
+            "zi-scripts.com": 5,
+            "Google/Doubleclick Ads": 4,
             "zoominfo.com": 0,
             "YouTube": 0,
             "Other Google APIs/SDKs": 0,
