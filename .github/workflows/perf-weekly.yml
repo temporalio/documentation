@@ -44,7 +44,7 @@ jobs:
         # fails the step.
         shell: bash
     env:
-      PSI_API_KEY: ${{ secrets.PSI_API_KEY_TEST_MISSING }}
+      PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
       # Unmerged weekly results accumulate on this branch until the pull request
       # merges, so a week isn't lost when the previous one is still open.
       RESULTS_BRANCH: perf-weekly/test-results
