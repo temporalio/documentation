@@ -60,6 +60,9 @@ See the [CLI reference for `temporal activity unpause`](/cli/command-reference/a
 - **An Activity inside a Workflow can time out if you unpause it after its deadline.** Check its
   [Schedule-To-Close deadline](/activity-operations/pause#what-happens-when-you-pause-an-activity).
   If the Activity needs more time, use [`update-options`](/activity-operations/update-options) before you unpause it.
-- **Unpause doesn't interrupt or duplicate an in-flight execution.** If an Activity without Heartbeat is still running
-  when you unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
+- **Unpause doesn't interrupt or duplicate an in-flight execution that doesn't Heartbeat.** If an Activity without
+  Heartbeat is still running when you unpause, it continues to completion. The Temporal Service doesn't schedule a concurrent execution. If the
   in-flight execution fails, the next retry proceeds normally.
+- **An Activity that Heartbeats can get a concurrent attempt.** If its Heartbeat deadline passed while it was paused,
+  unpausing times out the running attempt and schedules the next one, which can run alongside it. See
+  [In-flight attempts](/activity-operations/pause#in-flight-attempts).
