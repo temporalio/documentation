@@ -238,6 +238,28 @@ yarn check:snipsync-markers                       # report
 node ./bin/check-snipsync-markers.js --json       # machine-readable
 ```
 
+## generate-diagrams
+
+`bin/generate-diagrams.js` (run via `yarn generate:diagrams`) renders the architecture diagrams defined in
+`bin/diagrams/definitions/` to `static/diagrams/`. Each definition produces `<name>.svg` for the light theme and
+`<name>-dark.svg` for the dark theme. A page shows them with `<CaptionedImage src=... srcDark=...>`, and an MDX comment
+above the component names the definition file. Each SVG also has a comment naming its definition.
+
+Each definition file lays out one diagram with the helpers in `bin/diagrams/lib.js`: `panel`, `region`, `box`,
+`cylinder`, `connectors`, `note`, and `legendItem`. That module also holds the fonts and the light and dark color
+themes. To change a diagram, edit its definition and regenerate. Don't edit the SVGs by hand: the next run overwrites
+them. `--check` reports SVGs that don't match their definitions. It doesn't run in CI, so run it before you push a
+diagram change.
+
+The script renders labels as outlines with `satori`, because an SVG loaded through `<img>` can't use the site's web
+fonts. When a diagram's content changes, update the page's `alt` text, because screen readers read the diagram from it.
+
+```bash
+yarn generate:diagrams                      # render every diagram
+yarn generate:diagrams temporal-cluster     # render one, by definition file name
+yarn generate:diagrams --check              # fail if an SVG doesn't match its definition
+```
+
 ## visual-comparison
 
 The `visual-comparison` label triggers the visual comparison workflow on the PR. The workflow will do the following:

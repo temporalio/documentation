@@ -6,7 +6,7 @@ without WebMCP support skip registration, and readers see no difference.
 
 | Tool | Registered by | What it does |
 | --- | --- | --- |
-| `search_temporal_knowledge_sources` | Kapa widget | Searches the Kapa knowledge sources and returns passages, like the [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai) tool of the same name |
+| `search_temporal_knowledge_sources` | Kapa widget | Searches the Kapa knowledge sources and returns passages, like the tool of the same name on the [Temporal Docs MCP Server](../docs/with-ai.mdx#temporal-docs-mcp-server) |
 | `get_page_markdown` | `src/client/webmcp` | Returns a page's clean Markdown, the current page by default |
 | `get_section_pages` | `src/client/webmcp` | Lists the other pages in a page's sidebar section, with descriptions and the previous and next pages |
 | `report_docs_problem` | `src/client/webmcp` | Sends a report to [`/api/feedback`](./FEEDBACK.md) |
