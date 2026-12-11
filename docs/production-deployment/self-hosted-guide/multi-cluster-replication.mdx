@@ -26,9 +26,103 @@ As a result, [Temporal UI](/web-ui) works with Global Namespaces the same way it
 Applications making API calls directly to the Temporal Visibility API continue to work even if a Global Namespace is in standby mode.
 However, they might see a lag due to replication delay when querying the Workflow Execution state from a standby Cluster.
 
+## How to prepare for a Namespace failover
+
+Prepare the replication topology and monitor the destination Temporal Service before you start a planned handover.
+
+### Configure compatible shard counts
+
+The History shard counts of connected Temporal Services must be equal or one count must be an integer multiple of
+the other. For example, a Temporal Service with 512 History shards can connect to one with 1,024. The server rejects
+registration of a remote Temporal Service with an incompatible shard count.
+
+Set [`numHistoryShards`](/references/service-configuration#numhistoryshards) when you first deploy each Temporal Service. You
+cannot change it after the Temporal Service has started.
+
+### Configure API forwarding
+
+Use `all-apis-forwarding` on every participating Temporal Service if Clients and Workers can continue connecting to any
+frontend after a failover:
+
+```yaml
+dcRedirectionPolicy:
+  policy: "all-apis-forwarding"
+```
+
+This static configuration requires a Temporal Server restart. It forwards Client requests, Worker polls, Activity
+heartbeats, and task-completion requests from a passive Temporal Service to the active Temporal Service.
+
+`selected-apis-forwarding` forwards only selected Client APIs. Worker polls, task-completion requests, and Activity
+heartbeats require `all-apis-forwarding`. If you use `selected-apis-forwarding`, repoint your Workers and any Clients
+that use APIs outside the forwarding policy to the destination frontend as part of the failover.
+
+Keep `system.enableNamespaceNotActiveAutoForwarding` at its default value of `true` for the Namespace on every
+Temporal Service. For `all-apis-forwarding`, also keep `system.forceNamespaceSelectedAPIAutoForwarding` at its
+default value of `false`. Setting it to `true` restricts the Namespace to the selected APIs.
+
+### Populate a new passive Temporal Service
+
+If you add a passive Temporal Service to an existing Global Namespace, backfill existing Workflow Execution state
+before the first failover. The replication stream processes replication tasks from its watermark. The backfill
+Workflow scans Visibility to enqueue replication tasks for existing Workflow Executions.
+Use `force-replication-v2` on Temporal Server v1.30 and later. On earlier versions that provide the migration Workflow,
+use `force-replication`. Set `--address` to the active frontend and pass the Global Namespace name in the input:
+
+```bash
+temporal workflow start \
+  --address ActiveClusterFrontendAddress \
+  --namespace temporal-system \
+  --task-queue default-worker-tq \
+  --type force-replication-v2 \
+  --workflow-id force-replication-YourNamespaceName \
+  --input '{"Namespace":"YourNamespaceName","Query":"","ConcurrentActivityCount":5}'
+```
+
+Wait for the Workflow to complete and for the destination to process the queued replication tasks before starting a
+handover. This example leaves `EnableVerification` unset, so Workflow completion confirms that the Workflow queued
+the backfill tasks. After a temporary replication outage, an established stream resumes from its replication
+watermark when connectivity returns.
+
+For streaming replication, set `history.EnableReplicationTaskTieredProcessing` to `true` on every Temporal Service
+to separate high-priority live traffic from low-priority backfill tasks. If you change this setting, wait for the
+replication streams to restart and recover before starting a backfill or handover.
+
+### Check replication health
+
+Do not start a planned handover until the destination Temporal Service is caught up and the replication stream is
+making progress. Monitor the following [Temporal Service metrics](/references/service-metrics):
+
+| Metric | Ready-to-handover condition |
+| --- | --- |
+| `replication_stream_stuck` | No new events. A non-zero rate means a stream stopped making progress. |
+| `replication_dlq_enqueue_failed` | No new events. An increase means the server failed to enqueue at least one task on one or more attempts. |
+| `replication_tasks_lag` | Low and stable or decreasing on the source Temporal Service. The `ReplicationTaskCleanup` operation reports the gap to the slowest remote reader for each shard. |
+| `replication_latency` | Near its healthy baseline on the destination. Rising latency during streaming replication means tasks are taking longer to finish processing. |
+| `replication_tasks_recv_backlog` | Low and stable on the destination. With tiered replication, flow control applies its limits per priority. |
+| `task_errors_discarded` | No new events on the passive Temporal Service. A discarded standby task can leave a Workflow Execution without a pending task after failover. |
+
+A non-zero `replication_stream_error` rate does not by itself indicate that replication is unhealthy. Connections can
+be recycled and re-established while the stream continues to make progress. Evaluate it together with
+`replication_stream_stuck`, replication lag, and replication latency.
+
+Keep `history.standbyTaskMissingEventsDiscardDelay` at its default of 15 minutes or higher. A shorter delay makes a
+passive Temporal Service discard standby tasks sooner when the Event History they require is delayed. Monitor
+`task_errors_discarded` to detect these discards before failover.
+
+### Prepare Schedules
+
+If the Namespace uses [Schedules](/schedule), confirm that `worker.enableScheduler` is `true` on the destination
+Temporal Service and that the Worker Service has enough capacity for the Schedule load. Align
+`worker.schedulerNamespaceStartWorkflowRPS` between the source and destination so catchup behavior does not change
+after failover.
+
+Check that a Schedule's `catchup_window` covers the expected interruption. A Schedule can skip an action when
+processing resumes after its catchup window expires. The handover's 30-second cap applies to the drain phase.
+
 ## How to fail over a Global Namespace
 
-For a planned failover, run the built-in `namespace-handover` Workflow against the currently active Temporal Service.
+For a planned failover, run the built-in `namespace-handover-v2` Workflow against the active Temporal Service on
+Temporal Server v1.29 and later. On earlier versions that provide the handover Workflow, use `namespace-handover`.
 The handover Workflow:
 
 1. Waits for the destination Temporal Service to approach the configured replication-lag thresholds.
@@ -40,22 +134,78 @@ This process creates a brief availability gap while traffic is paused, but it pr
 back at the cutover. If the destination cannot catch up during the handover timeout, the Workflow restores the `normal`
 replication state without changing the active Temporal Service.
 
-Connect Temporal CLI to the currently active Temporal Service, then run the handover Workflow in the `temporal-system`
-Namespace. Use a unique Workflow Id for each handover:
+Check for running handovers before starting one. The query lists handovers for all Namespaces on the active Temporal
+Service. Inspect the Workflow input for each result to see which Namespace it targets:
 
 ```bash
-temporal workflow execute \
+temporal workflow list \
+  --address ActiveClusterFrontendAddress \
+  --namespace temporal-system \
+  --query "WorkflowType IN ('namespace-handover', 'namespace-handover-v2') AND ExecutionStatus = 'Running'"
+```
+
+If no handover is running for the Global Namespace, start the Workflow in `temporal-system`. Use the same Workflow ID
+for each handover of this Namespace so that a second request with that ID fails while a handover is running:
+
+```bash
+temporal workflow start \
   --address ActiveClusterFrontendAddress \
   --namespace temporal-system \
   --task-queue default-worker-tq \
-  --workflow-id YourHandoverWorkflowId \
-  --type namespace-handover \
-  --input '{"Namespace":"YourNamespaceName","RemoteCluster":"NewActiveCluster","AllowedLaggingSeconds":10,"AllowedLaggingTasks":0,"HandoverTimeoutSeconds":10}'
+  --workflow-id handover-YourNamespaceName \
+  --id-conflict-policy Fail \
+  --type namespace-handover-v2 \
+  --input '{"Namespace":"YourNamespaceName","RemoteCluster":"NewActiveCluster","AllowedLaggingSeconds":10,"AllowedLaggingTasks":500,"HandoverTimeoutSeconds":30}'
 ```
 
-`RemoteCluster` is the configured name of the destination Temporal Service. `AllowedLaggingSeconds` and
-`AllowedLaggingTasks` control when the Workflow can begin pausing traffic. `HandoverTimeoutSeconds` controls how long
-it waits for complete replication after the pause and is capped at 30 seconds.
+The input fields have the following behavior:
+
+| Field | Behavior |
+| --- | --- |
+| `RemoteCluster` | The configured name of the destination Temporal Service. |
+| `AllowedLaggingSeconds` | Time-lag tolerance for each shard before the drain. The server clamps the setting to 5–120 seconds. |
+| `AllowedLaggingTasks` | Task ID gap tolerance for each shard before the drain. After the destination acknowledges the starting watermark, a shard is ready if either lag measure is within its tolerance. A value of `0` requires a zero Task ID gap for the task-based check. |
+| `HandoverTimeoutSeconds` | The time allowed for every shard to drain after writes pause. Set it explicitly. The maximum is 30 seconds. |
+
+Use `temporal workflow result` against the source frontend in `temporal-system` to wait for the handover result. Pass
+the Workflow ID and Run ID returned by `temporal workflow start`. Leave the Workflow Run Timeout unset.
+
+During catchup, check that `catchup_ready_shard_count` reaches the source Temporal Service's `numHistoryShards` value.
+On v1.32 and later, `catchup_not_ready_shard_count` should fall to zero. During the drain, check that
+`handover_ready_shard_count` reaches `numHistoryShards` before the handover timeout.
+
+Do not terminate a handover Workflow. Termination prevents cleanup and can leave the Namespace in the `handover`
+replication state with write requests blocked.
+
+### Verify a planned failover
+
+After the handover Workflow completes, describe the Namespace against the source and destination frontends:
+
+```bash
+temporal operator namespace describe \
+  --address ClusterFrontendAddress \
+  --namespace YourNamespaceName
+```
+
+The source and destination Temporal Services must report the same new active Temporal Service and a replication state
+of `Normal`. Allow time for Namespace metadata to replicate before evaluating the two responses.
+
+Continue monitoring after the change:
+
+- With streaming replication, confirm `replication_tasks_recv` increases on the former active Temporal Service after
+  the Namespace processes traffic on the new active Temporal Service. Filter to the replication direction from the
+  new active Temporal Service and exclude the `SyncWatermark` operation, which counts acknowledgments. Check that
+  `replication_tasks_recv_backlog` and `replication_latency` return to their normal ranges on the receiver.
+- With polling replication, confirm `replication_tasks_applied` increases on the former active Temporal Service.
+- On the new active Temporal Service, confirm that the shard-level `replication_tasks_lag` returns to its normal range.
+- Confirm Workflow Task Schedule-to-Start latency returns to its normal range on the new active Temporal Service.
+- Confirm Clients and Workers no longer produce `NamespaceNotActive` or forwarding errors.
+- If Clients or Workers still connect to the former active Temporal Service, check that `client_redirection_requests`
+  increases for the new active destination and that the `client_redirection_errors` rate returns to normal.
+- If the Namespace uses Schedules, run `temporal schedule describe` against the new active Temporal Service and confirm
+  that `FutureActionTimes` contains future times and `RecentActions` advances for Schedules with upcoming actions.
+
+If the responses continue to disagree, check Namespace metadata replication before sending another update.
 
 ### Force a failover when the active Temporal Service is unavailable
 
@@ -392,10 +542,9 @@ This results in loss of some progress made by the Workflow Execution in the prev
 During such conflict resolution, Temporal re-injects any external Events like Signals in the new Event History before discarding replication tasks.
 Even though some progress could roll back during failovers, Temporal provides the guarantee that Workflow Executions won't get stuck and will continue to make forward progress.
 
-Activity Execution completions are not forwarded across Clusters.
-Any outstanding Activities will eventually time out based on the configuration.
-Your application should have retry logic in place so that the Activity gets retried and dispatched again to a Worker after the failover to the new Cluster.
-Handling this is similar to handling an Activity Task timeout caused by a Worker restarting.
+With [all-APIs forwarding](#configure-api-forwarding), a passive frontend can forward Activity Task completions to
+the active Temporal Service. An outstanding Activity whose completion never reaches the active Temporal Service can
+time out. Configure Activity retries so another Worker can pick up the Activity after failover.
 
 #### Zombie Workflows
 
@@ -486,6 +635,93 @@ T = 2: task A is loaded.
 
 At this time, due to the rebuild of a Workflow Execution's mutable state (conflict resolution), Task A is no longer relevant (Task A's corresponding Event belongs to non-current branch).
 Task processing logic will verify both the Event Id and version of the Task against a corresponding Workflow Execution's mutable state, then discard task A.
+
+## How to maintain replicated data
+
+### Delete Workflow Executions
+
+Run explicit Workflow Execution deletes against the active Temporal Service. How that delete reaches passive Temporal
+Services depends on the Temporal Server version:
+
+| Temporal Server version | Delete replication behavior |
+| --- | --- |
+| v1.30 and earlier | Explicit deletes do not replicate. |
+| v1.31 | Set `history.enableDeleteWorkflowExecutionReplication` to `true` on each Temporal Service that can become active. The setting only affects new deletes. |
+| v1.32 and later | Explicit deletes replicate automatically. The dynamic configuration setting was removed. |
+
+This applies to `DeleteWorkflowExecution`, including the individual deletes performed by a batch delete. Retention
+cleanup is not replicated; each Temporal Service deletes closed Workflow Executions according to the replicated
+Namespace retention setting. An administrative force delete with `tdbg workflow delete` is also local to the Temporal
+Service against which you run it.
+
+When explicit delete replication is unavailable or disabled, a closed Workflow Execution deleted early on the active
+Temporal Service can remain on a passive Temporal Service until its own retention cleanup runs. This can make a passive SQL
+database temporarily larger than the active database.
+
+### Monitor passive database cleanup
+
+Each Temporal Service independently runs retention cleanup and the History scavenger. Small, stable database-size
+differences are expected. Investigate a passive SQL database that continues to grow relative to the active database,
+especially when the difference is concentrated in `executions`, `current_executions`, `history_tree`, or
+`history_node`.
+
+Monitor the History scavenger with `scavenger_skips`, `scavenger_success`, and `scavenger_errors`. The scavenger skips a
+History branch until it is older than `worker.historyScannerDataMinAge`, which defaults to 60 days. If orphaned History
+is accumulating after failed deletes, review this setting against your retention and recovery requirements. The
+scavenger runs every 12 hours when enabled.
+
+Do not delete rows directly from the persistence database. Removing an execution row without its History pointer can
+strand History branches. Use Temporal APIs to delete whole Workflow Executions and let the History scavenger remove
+branches whose Workflow Executions no longer exist.
+
+### Configure custom Search Attributes
+
+Custom Search Attributes must be available on every Temporal Service before a failover:
+
+- With SQL Visibility, custom Search Attribute aliases are part of Namespace metadata and replicate to passive Temporal
+  Services.
+- With Elasticsearch Visibility, custom Search Attributes are stored in each Temporal Service's Elasticsearch metadata
+  and index. Create the same Search Attributes on every Temporal Service.
+
+Use the same Visibility store type across the replication group so every Temporal Service resolves custom Search
+Attributes the same way.
+
+### How to delete a Global Namespace
+
+Deleting a Global Namespace from the active Temporal Service does not delete the Namespace record from passive
+Temporal Services. To remove it completely, disconnect the passive Temporal Services before deleting any copy:
+
+1. On the active Temporal Service, replace the Namespace's replication Cluster list with only the active Temporal
+   Service:
+
+   ```bash
+   temporal operator namespace update \
+     --address ActiveClusterFrontendAddress \
+     --namespace YourNamespaceName \
+     --cluster ActiveCluster
+   ```
+
+   Before continuing, describe the Namespace against each passive frontend and confirm that its Temporal Service is no
+   longer in the replication Cluster list.
+
+2. Delete the Namespace from the active Temporal Service:
+
+   ```bash
+   temporal operator namespace delete \
+     --address ActiveClusterFrontendAddress \
+     --namespace YourNamespaceName
+   ```
+
+3. Delete the disconnected copy from each former passive Temporal Service:
+
+   ```bash
+   temporal operator namespace delete \
+     --address PassiveClusterFrontendAddress \
+     --namespace YourNamespaceName
+   ```
+
+Confirm that `temporal operator namespace describe` returns a Namespace-not-found error for the original name on
+every frontend. The delete Workflow renames the Namespace before a background Workflow reclaims its data.
 
 ## How to set up Multi-Cluster Replication {/* #set-up-multi-cluster-replication */}
 
