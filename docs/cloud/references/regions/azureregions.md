@@ -17,7 +17,7 @@
   - `gcp-us-east4` _(same country)_
   - `aws-ca-central-1`
 
-### Australia {/* #azure-australia */}
+### Asia Pacific {/* #azure-australia */}
 
 #### Australia East (`australiaeast`) {/* #australia---australia-east-australiaeast */}
 
