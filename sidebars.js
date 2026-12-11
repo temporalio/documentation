@@ -676,6 +676,7 @@ const developPythonCategory = {
             },
             items: [
               'develop/python/workers/serverless-workers/aws-lambda',
+              'develop/python/workers/serverless-workers/modal',
               'develop/python/workers/serverless-workers/agentcore',
               'develop/python/workers/serverless-workers/cloud-run',
             ],
@@ -767,6 +768,7 @@ const developPythonCategory = {
           'develop/python/integrations/langsmith',
           'develop/python/integrations/mcp',
           'develop/python/integrations/microsoft-agent-framework',
+          'develop/python/integrations/nemo-relay',
           'develop/python/integrations/openai-agents',
           'develop/python/integrations/openrouter',
           'develop/python/integrations/strands-agents',
@@ -1656,6 +1658,7 @@ module.exports = {
                     'production-deployment/worker-deployments/serverless-workers/aws-lambda/self-hosted-setup',
                   ],
                 },
+                'production-deployment/worker-deployments/serverless-workers/modal',
                 {
                   type: 'category',
                   label: 'Amazon Bedrock AgentCore',
@@ -1914,6 +1917,8 @@ module.exports = {
         { type: 'link', label: 'AI Cookbook', href: '/ai/cookbook' },
         'ai/featured/memory-state-stripe',
         'ai/featured/agent-gateway-nexus',
+        'ai/featured/mcp-gateway-code-mode',
+        'ai/featured/long-term-memory-agentcore',
       ],
     },
     {
@@ -1968,6 +1973,7 @@ module.exports = {
           },
           items: [
             'troubleshooting/serverless-workers/aws-lambda',
+            'troubleshooting/serverless-workers/modal',
             'troubleshooting/serverless-workers/cloud-run',
           ],
         },
@@ -2134,6 +2140,7 @@ module.exports = {
               link: { type: 'doc', id: 'encyclopedia/workers/serverless-workers/serverless-workers' },
               items: [
                 'encyclopedia/workers/serverless-workers/serverless-workers-aws-lambda',
+                'encyclopedia/workers/serverless-workers/serverless-workers-modal',
                 'encyclopedia/workers/serverless-workers/serverless-workers-agentcore',
                 'encyclopedia/workers/serverless-workers/serverless-workers-cloud-run',
               ],

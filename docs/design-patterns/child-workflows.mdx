@@ -122,7 +122,6 @@ func ParentWorkflow(ctx workflow.Context, input string) (string, error) {
 
 	return "Parent received: " + result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -285,7 +284,6 @@ func AsyncParentWorkflow(ctx workflow.Context, input string) (string, error) {
 
 	return childWE.ID, nil
 }
-
 ```
 <!--SNIPEND-->
 </AnnotatedCode>
@@ -469,7 +467,6 @@ func ParallelParentWorkflow(ctx workflow.Context, items []string) (string, error
 
 	return strings.Join(results, ", "), nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -592,7 +589,6 @@ func FireAndForgetParentWorkflow(ctx workflow.Context, data string) error {
 	// Parent completes, child continues independently
 	return nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -722,7 +718,6 @@ func ConditionalParentWorkflow(ctx workflow.Context, order Order) (string, error
 
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -811,7 +806,7 @@ The key distinction is that Activities are for executing code (especially extern
 Child Workflows provide modularity by breaking complex logic into reusable units.
 Each child is a first-class Workflow with its own ID for tracking, its own 51,200-event history limit, and its own execution timeout configuration.
 Children can outlive parents with the ABANDON policy, and you can start multiple children concurrently.
-Child failures do not automatically fail the parent, and the same Child Workflow can be reused by multiple parents.
+The same Child Workflow can be reused by multiple parents.
 
 The trade-offs to consider are that each child is a separate Workflow execution with its own history (overhead).
 There are more moving parts than a single Workflow.
