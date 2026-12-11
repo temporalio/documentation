@@ -47,11 +47,19 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   const docsTitle = 'Run a Worker';
   const matchingSymbol = 'worker.Worker.create';
   const relatedSymbol = 'worker.NativeConnection.create';
+  const goSymbol = 'worker.New';
+  const rustSymbol = 'temporalio_sdk::Worker::run';
+  const registryUrls = new Map([
+    [goSymbol, 'https://pkg.go.dev/go.temporal.io/sdk/worker#New'],
+    [rustSymbol, 'https://docs.rs/temporalio-sdk/latest/temporalio_sdk/struct.Worker.html#method.run'],
+  ]);
   const symbols = {
     dotnet: ['Temporalio.Client.TemporalClient.StartWorkflowAsync'],
+    go: [goSymbol],
     php: ['Temporal\\Client\\WorkflowClientInterface::start'],
     python: ['temporalio.worker.Worker'],
     ruby: ['Temporalio::Client#start_workflow'],
+    rust: [rustSymbol],
     typescript: [relatedSymbol, matchingSymbol],
   };
 
@@ -71,7 +79,7 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
                   objectID: symbol,
                   symbol,
                   _highlightResult: { symbol: { value: symbol } },
-                  url: `https://${language}.temporal.io/api/#${symbol}`,
+                  url: registryUrls.get(symbol) ?? `https://${language}.temporal.io/api/#${symbol}`,
                 }))
             : [docsTitle, 'Configure a Worker', 'Deploy a Worker'].map((title, index) => ({
                 objectID: `worker-doc-${index}`,
@@ -172,4 +180,25 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   await expect.poll(() => rubyReference.evaluate((reference) =>
     Boolean(reference.compareDocumentPosition(document.querySelector('.search-page-result')) & Node.DOCUMENT_POSITION_FOLLOWING)
   )).toBe(true);
+
+  for (const { label, query, symbol, hostname } of [
+    { label: 'Go', query: 'worker.new', symbol: goSymbol, hostname: 'pkg.go.dev' },
+    { label: 'Rust', query: 'Worker::run', symbol: rustSymbol, hostname: 'docs.rs' },
+  ]) {
+    await page.getByRole('searchbox').fill(query);
+    const reference = page.getByRole('region', { name: `${label} SDK reference` });
+    const hit = reference.getByRole('link', { name: symbol, exact: true });
+    await expect(reference.getByText(hostname, { exact: true })).toBeVisible();
+    await expect(hit).toHaveAttribute('href', registryUrls.get(symbol)!);
+    await expect(hit).toHaveAccessibleDescription('External site');
+    await expect.poll(() => reference.evaluate((section) =>
+      Boolean(section.compareDocumentPosition(document.querySelector('.search-page-result')) & Node.DOCUMENT_POSITION_FOLLOWING)
+    )).toBe(true);
+
+    const filter = page.getByRole('checkbox', { name: label, exact: true });
+    await filter.check();
+    await expect(hit).toBeVisible();
+    await expect(page.getByRole('region', { name: 'TypeScript SDK reference' })).toHaveCount(0);
+    await filter.uncheck();
+  }
 });

@@ -13,9 +13,13 @@ import { ExternalSiteIcon } from './Icons';
 import { SDKS } from '../../constants/sdks';
 import { trackSearchClick } from './trackSearchEvent';
 
-const indexedSdkIds = ['dotnet', 'php', 'python', 'ruby', 'typescript'];
+const indexedSdkIds = ['go', 'dotnet', 'php', 'python', 'ruby', 'rust', 'typescript'];
 const SDK_REFERENCE_LANGUAGES = SDKS.filter(({ id }) => indexedSdkIds.includes(id)).map(
-  ({ id, label, apiReferenceHref }) => ({ id, label, hostname: new URL(apiReferenceHref).hostname })
+  ({ id, label, apiReferenceHref }) => ({
+    id,
+    label,
+    hostname: id === 'go' ? 'pkg.go.dev' : new URL(apiReferenceHref).hostname,
+  })
 );
 const referenceAttributes = ['symbol', 'content', 'url'];
 
