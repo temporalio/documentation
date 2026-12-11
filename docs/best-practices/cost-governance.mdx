@@ -180,8 +180,9 @@ including:
   use the Billing API instead.
 - Current-month billing data is provisional. It finalizes only when the billing month closes, and available data
   lags current time by roughly 24 hours.
-- Only one billing report generates at a time per account; additional requests queue rather than fail. Use an
-  idempotency key (`async_operation_id`) on retries and poll with exponential backoff.
+- Only one billing report generates at a time per account; additional requests queue rather than fail. Set an
+  [idempotency key](/ops#retry-requests) (`asyncOperationId`, or `async_operation_id` in gRPC) and reuse it on retries,
+  and poll with exponential backoff.
 - High-cardinality metrics need filtering at scale. Plan Namespace and label filtering into your
   [OpenMetrics](/cloud/metrics/openmetrics) scrape configuration from day one, not after you hit the datapoint
   ceiling.

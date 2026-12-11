@@ -99,7 +99,7 @@ Request body:
   Namespace has a replica in `Activated` replica state, indicating the replica is ready to be failed over to. Example:
   `aws-us-east-1`
 - `asyncOperationId` (optional): A user-defined ID for tracking the async operation. If not set, the server will assign
-  one.
+  one. To retry the request safely, see [Retry a create, update, or delete request](/ops#retry-requests).
 
 **Using gRPC**
 

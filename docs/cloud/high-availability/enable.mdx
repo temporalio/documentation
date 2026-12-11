@@ -220,7 +220,7 @@ This recipe uses `curl` against the Cloud Ops API. Because `UpdateNamespace` rep
 Set the Cloud Ops API key and Namespace ID. The Namespace ID is in `<namespace>.<account>` format (the full identifier shown in the Cloud Web UI):
 
 ```bash
-export TEMPORAL_CLOUD_OPS_API_KEY='<your-api-key>'
+export TEMPORAL_CLOUD_API_KEY='<your-api-key>'
 export NS='<namespace>.<account>'
 ```
 
@@ -228,7 +228,7 @@ Fetch the current spec:
 
 ```bash
 curl -sS "https://saas-api.tmprl.cloud/cloud/namespaces/$NS" \
-  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY" > /tmp/ns.json
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY" > /tmp/ns.json
 ```
 
 Build the update payload. Set the value to `true` to disable forwarding, or `false` to restore the default:
@@ -241,11 +241,11 @@ jq --arg rv "$(jq -r '.namespace.resourceVersion' /tmp/ns.json)" '{
 }' /tmp/ns.json > /tmp/ns-update.json
 ```
 
-Post the update. The response contains an `asyncOperation` ID; the change is complete when `GET /cloud/operations/<id>` reports a terminal state.
+Post the update. The response contains an `asyncOperation` ID; the change is complete when `GET /cloud/operations/<id>` reports a [final state](/ops#track-operations).
 
 ```bash
 curl -sS -X POST "https://saas-api.tmprl.cloud/cloud/namespaces/$NS" \
-  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY" \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY" \
   -H "Content-Type: application/json" \
   -d @/tmp/ns-update.json
 ```
@@ -254,7 +254,7 @@ Verify the current value:
 
 ```bash
 curl -sS "https://saas-api.tmprl.cloud/cloud/namespaces/$NS" \
-  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY" \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY" \
   | jq '.namespace.spec.highAvailability.disablePassivePollerForwarding'
 ```
 

@@ -67,7 +67,7 @@ Report generation time varies and is not guaranteed. Factors that affect it incl
 
 ## Best practices
 
-Provide an idempotency key (`async_operation_id`) when retrying requests.  
+Set an idempotency key, `asyncOperationId` (`async_operation_id` in gRPC), and reuse it when you retry a request. See [Retry a create, update, or delete request](/ops#retry-requests).
 
 Poll `GetBillingReport` using exponential backoff.
 
