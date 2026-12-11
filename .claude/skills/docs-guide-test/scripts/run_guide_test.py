@@ -29,6 +29,7 @@ import time
 from pathlib import Path, PurePosixPath
 
 import claims  # scripts/claims.py, alongside this file
+import extract_guide  # scripts/extract_guide.py, for reading the guide's shell blocks
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 MANIFESTS_DIR = SKILL_DIR / "manifests"
@@ -104,26 +105,22 @@ def terminate(proc: subprocess.Popen | None) -> None:
             pass
 
 
-def run_setup_steps(steps: list[str], verbose: bool) -> bool:
+def run_setup_steps(steps: list, guide_text: str, python: Path | None, cwd: Path, env: dict, verbose: bool) -> bool:
     """Run one-time setup commands against the ready server.
 
     Used for things a guide expects to exist before its Worker starts but that a
     fresh `temporal server start-dev` does not create on its own: custom Search
-    Attributes, extra Namespaces, and the like. Each step is a shell-style command
-    string (for example, `temporal operator search-attribute create --name Foo
-    --type Keyword`). A failing step fails the run, since the guide's code depends
-    on it. Steps are expected to be idempotent-friendly but need not be.
+    Attributes, extra Namespaces, and the like. Each step is a command string (for
+    example, `temporal operator search-attribute create --name Foo --type Keyword`)
+    or a step object, such as `{"guide": "search-attribute create"}` to run the
+    guide's own block. A failing step fails the run, since the guide's code depends on it.
     """
-    for step in steps:
-        log(f"setup: {step}")
-        r = subprocess.run(
-            shlex.split(step),
-            capture_output=not verbose,
-            text=True,
-            timeout=60,
-        )
+    for spec in steps:
+        step = Step(spec, guide_text, python)
+        log(f"setup: {step.label}")
+        r = subprocess.run(step.argv, cwd=cwd, env=env, capture_output=not verbose, text=True, timeout=120)
         if r.returncode != 0:
-            log(f"setup step failed (exit {r.returncode}): {step}")
+            log(f"setup step failed (exit {r.returncode}): {step.label}")
             if not verbose:
                 print(r.stdout or "")
                 print(r.stderr or "", file=sys.stderr)
@@ -131,7 +128,7 @@ def run_setup_steps(steps: list[str], verbose: bool) -> bool:
     return True
 
 
-def run_env(src_dir: Path, language: str = "python") -> dict:
+def run_env(src_dir: Path, language: str = "python", python: Path | None = None) -> dict:
     """Environment for the worker and driver.
 
     Python: prepends the reconstructed source dir to PYTHONPATH so a guide split
@@ -148,7 +145,11 @@ def run_env(src_dir: Path, language: str = "python") -> dict:
         return {**os.environ, "PATH": bin_dir + os.pathsep + os.environ.get("PATH", "")}
     existing = os.environ.get("PYTHONPATH", "")
     pythonpath = str(src_dir) + (os.pathsep + existing if existing else "")
-    return {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONPATH": pythonpath}
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONPATH": pythonpath}
+    if python is not None:
+        # A guide's own shell block says `python worker.py`; run it under the venv.
+        env["PATH"] = str(python.parent) + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def build_cmd(cmd: str, python: Path | None) -> list[str]:
@@ -157,6 +158,93 @@ def build_cmd(cmd: str, python: Path | None) -> list[str]:
     if python is not None and parts and parts[0] == "python":
         return [str(python), *parts[1:]]
     return parts
+
+
+# --------------------------------------------------------------------------- #
+# guide commands: run a guide's own shell blocks
+# --------------------------------------------------------------------------- #
+# Fence tags whose blocks a `{"guide": ...}` step can select.
+SHELL_FENCES = {"bash", "sh", "shell", "zsh"}
+
+
+def _normalize_ws(text: str) -> str:
+    """Collapse whitespace and shell line continuations, so a match survives reflowing."""
+    return " ".join(text.replace("\\\n", " ").split())
+
+
+def guide_shell_blocks(guide_text: str) -> list[str]:
+    """Every shell block in the guide, as its text. Blocks marked `excerpt` are left out."""
+    blocks = []
+    for info, lines, _ in extract_guide._iter_code_blocks(guide_text):
+        tag, meta = extract_guide._parse_info(info)
+        if tag in SHELL_FENCES and extract_guide.EXCERPT_MARKER not in meta:
+            blocks.append("\n".join(lines))
+    return blocks
+
+
+def find_guide_block(guide_text: str, match: str) -> str:
+    """The one shell block whose text contains `match` (whitespace-insensitive).
+
+    No match or more than one is an error that fails the run: the guide changed
+    the command, or the match is too loose to say which block the manifest means.
+    """
+    needle = _normalize_ws(match)
+    hits = [b for b in guide_shell_blocks(guide_text) if needle in _normalize_ws(b)]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise StepError(f"no shell block in the guide contains {match!r}; the guide's command changed or was removed")
+    raise StepError(f"{len(hits)} shell blocks in the guide contain {match!r}; make the match specific to one block")
+
+
+class StepError(Exception):
+    """A manifest step that can't be resolved or run."""
+
+
+class Step:
+    """One manifest command: a plain string, or an object.
+
+    Objects take one of `guide` (text that picks one of the guide's shell blocks,
+    which then runs as written with `bash -e`) or `run` (a command string), plus:
+      background   start it and keep going, like a reader's second terminal
+      wait_port    for a background step, wait until this localhost port accepts connections
+      wait_seconds for a background step, then sleep this long (default 2 without wait_port)
+    """
+
+    def __init__(self, spec, guide_text: str, python: Path | None):
+        if isinstance(spec, str):
+            spec = {"run": spec}
+        if not isinstance(spec, dict) or ("guide" in spec) == ("run" in spec):
+            raise StepError(f"a step needs exactly one of `guide` or `run`: {spec!r}")
+        self.background = bool(spec.get("background", False))
+        self.wait_port = spec.get("wait_port")
+        self.wait_seconds = float(spec.get("wait_seconds", 0 if self.wait_port else 2))
+        if "guide" in spec:
+            block = find_guide_block(guide_text, spec["guide"])
+            self.argv = ["bash", "-e", "-c", block]
+            first = next((ln.strip() for ln in block.splitlines() if ln.strip() and not ln.strip().startswith("#")), "")
+            self.label = f"guide block: {first}" + (" …" if block.strip().count("\n") else "")
+        else:
+            self.argv = build_cmd(spec["run"], python)
+            self.label = spec["run"]
+
+
+def start_background(step: Step, cwd: Path, env: dict, log_path: Path) -> subprocess.Popen:
+    """Start a background step and wait until it's ready. Raises StepError if it exits or never listens."""
+    log(f"starting in background: {step.label}")
+    with open(log_path, "a") as out:
+        proc = subprocess.Popen(step.argv, cwd=cwd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, env=env)
+    if step.wait_port:
+        deadline = time.time() + 60
+        while not port_open("127.0.0.1", int(step.wait_port)):
+            if proc.poll() is not None or time.time() > deadline:
+                terminate(proc)
+                raise StepError(f"{step.label} didn't start listening on port {step.wait_port}:\n{tail(log_path)}")
+            time.sleep(0.3)
+    time.sleep(step.wait_seconds)
+    if proc.poll() is not None:
+        raise StepError(f"{step.label} exited (code {proc.returncode}) instead of running in the background:\n{tail(log_path)}")
+    return proc
 
 
 def tail(path: Path, n: int = 40) -> str:
@@ -584,6 +672,8 @@ def _run_project(
     worker_proc: subprocess.Popen | None = None
     server_log = workdir / "server.log"
     worker_log = workdir / "worker.log"
+    background_log = workdir / "background.log"
+    background_procs: list[subprocess.Popen] = []
 
     try:
         # 1. Reconstruct the project from the guide's code blocks.
@@ -607,7 +697,13 @@ def _run_project(
         else:
             setup_node_env(src_dir, manifest, verbose)
             static_findings, static_fatal = run_ts_typecheck(src_dir, manifest.get("checks", {}))
-        env = run_env(src_dir, language)
+        env = run_env(src_dir, language, python)
+        guide_text = guide_path.read_text(encoding="utf-8")
+        # Resolve every step now, so a guide block that no longer matches fails
+        # before the server starts rather than halfway through the run.
+        driver_list = manifest["driver"] if isinstance(manifest["driver"], list) else [manifest["driver"]]
+        for spec in [*manifest.get("setup", []), manifest["worker"], *driver_list]:
+            Step(spec, guide_text, python)
 
         # 3. Fresh local server on 7233.
         if port_open(TEMPORAL_HOST, TEMPORAL_PORT):
@@ -640,16 +736,16 @@ def _run_project(
         # 3b. One-time setup against the ready server (Search Attributes,
         # extra Namespaces) that the guide's code expects to exist.
         setup_steps = manifest.get("setup", [])
-        if setup_steps and not run_setup_steps(setup_steps, verbose):
+        if setup_steps and not run_setup_steps(setup_steps, guide_text, python, src_dir, env, verbose):
             print(tail(server_log))
             return 1
 
         # 4a. Worker in the background.
-        worker_cmd = manifest["worker"]
-        log(f"starting worker: {worker_cmd}")
+        worker_step = Step(manifest["worker"], guide_text, python)
+        log(f"starting worker: {worker_step.label}")
         with open(worker_log, "w") as wlog:
             worker_proc = subprocess.Popen(
-                build_cmd(worker_cmd, python),
+                worker_step.argv,
                 cwd=src_dir,
                 stdout=wlog,
                 stderr=subprocess.STDOUT,
@@ -666,15 +762,19 @@ def _run_project(
         # commands run in order (for example the guide's own client, then a
         # harness-owned checker); output is concatenated, and the first command
         # to exit non-zero stops the sequence and sets the exit code.
-        driver_cmds = manifest["driver"]
-        if isinstance(driver_cmds, str):
-            driver_cmds = [driver_cmds]
+        driver_specs = manifest["driver"]
+        if not isinstance(driver_specs, list):
+            driver_specs = [driver_specs]
         driver_out = ""
         driver_rc = 0
-        for driver_cmd in driver_cmds:
-            log(f"running driver: {driver_cmd}")
+        for spec in driver_specs:
+            step = Step(spec, guide_text, python)
+            if step.background:
+                background_procs.append(start_background(step, src_dir, env, background_log))
+                continue
+            log(f"running driver: {step.label}")
             driver = subprocess.run(
-                build_cmd(driver_cmd, python),
+                step.argv,
                 cwd=src_dir,
                 capture_output=True,
                 text=True,
@@ -716,9 +816,14 @@ def _run_project(
         if not run_pass:
             print("\n--- driver output ---\n" + (driver_out or "(none)"))
             print("\n--- worker log (tail) ---\n" + tail(worker_log))
+            if background_log.exists():
+                print("\n--- background steps log (tail) ---\n" + tail(background_log))
             print("\n--- server log (tail) ---\n" + tail(server_log))
         return 0 if all_pass else 1
 
+    except StepError as err:
+        log(f"step failed: {err}")
+        return 1
     except subprocess.TimeoutExpired:
         log("driver timed out.")
         print("\n--- worker log (tail) ---\n" + tail(worker_log))
@@ -727,6 +832,8 @@ def _run_project(
         if keep:
             log(f"--keep set: leaving workdir and servers up. workdir={workdir}")
         else:
+            for proc in background_procs:
+                terminate(proc)
             terminate(worker_proc)
             terminate(server_proc)
             shutil.rmtree(workdir, ignore_errors=True)

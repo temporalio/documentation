@@ -84,7 +84,9 @@ The script, in order:
    starts clean and Workflow Ids never collide across runs. If port 7233 is already in use, the script stops and asks
    you to shut down the other server rather than silently reusing an unknown one.
 5. **Runs the worker, then the driver.** The worker starts in the background; the driver (the guide's starter program)
-   runs to completion with its output captured.
+   runs to completion with its output captured. A manifest step can run one of the guide's own shell blocks, picked by
+   a piece of its text, so CLI and curl commands the guide tells the reader to run are tested as written. A step can
+   also start a background service such as a web server. See [Steps](references/authoring-manifests.md#steps).
 6. **Checks the assertions.** Each string the manifest expects in the output is checked against what the driver
    printed. All present means pass.
 7. **Tears everything down** and prints a report. On failure it dumps the driver output and the tails of the worker and

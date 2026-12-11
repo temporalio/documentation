@@ -20,11 +20,17 @@
     "src/guide-check.ts": "drivers/_shared/typescript/guide-check.ts",
     "src/check.ts": "drivers/fixture-typescript-order-approval/check.ts"
   },
-  "worker": "ts-node src/worker.ts",
+  "worker": {
+    "guide": "npx ts-node src/worker.ts"
+  },
   "driver": [
-    "ts-node src/starter.ts",
+    {
+      "guide": "npx ts-node src/starter.ts"
+    },
     "ts-node src/check.ts before",
-    "temporal workflow update execute --workflow-id ORDER-3 --name approve --input '\"ops-lead\"'",
+    {
+      "guide": "--workflow-id ORDER-3 --name approve"
+    },
     "ts-node src/check.ts after"
   ],
   "startup_wait_seconds": 10,
@@ -43,5 +49,5 @@
     ],
     "driver_exit_zero": true
   },
-  "_notes": "Harness self-test, not a published guide. It checks that the TypeScript support isn't tuned to recover-without-restart: `ts` fences (extract.lang), files under nested src/ directories loaded through workflowsPath, a starter that awaits results, an Update with a validator, a non-retryable ApplicationFailure, and a CLI command from the guide run as a driver step between two checker phases. The checker uses the shared helpers in drivers/_shared/typescript/guide-check.ts. The guide's own tsconfig.json targets es2022; the harness default is es2021."
+  "_notes": "Harness self-test, not a published guide. It checks that the TypeScript support isn't tuned to recover-without-restart: `ts` fences (extract.lang), files under nested src/ directories loaded through workflowsPath, a starter that awaits results, an Update with a validator, a non-retryable ApplicationFailure, and the guide's own shell blocks run as steps: the Worker, the starter, and the CLI approval between two checker phases. The checker uses the shared helpers in drivers/_shared/typescript/guide-check.ts. The guide's own tsconfig.json targets es2022; the harness default is es2021."
 }
