@@ -154,13 +154,32 @@ You'll have to provide your own set of exclusions and include it in each schedul
 
 **Jitter:** If given, a random offset between zero and the maximum jitter is added to each Action time (but bounded by the time until the next scheduled Action).
 
-**Time zones:** By default, calendar-based expressions are interpreted in UTC.
-Temporal recommends using UTC to avoid various surprising properties of time zones.
-If you don't want to use UTC, you can provide the name of a time zone.
-The time zone definition is loaded on the Temporal Server Worker Service from either disk or the fallback embedded in the binary.
+#### Time zones
 
-For more operational control, embed the contents of the time zone database file in the Schedule Spec itself.
-(Note: this isn't currently exposed in the Temporal CLI or the web UI.)
+By default, calendar-based expressions are interpreted in UTC.
+Temporal recommends UTC. UTC has no DST and its rules don't change, so Actions aren't skipped, doubled, or shifted.
+To use another time zone, give the Spec an IANA time zone name, such as `America/New_York`.
+Intervals count absolute time and ignore the time zone.
+
+Calendar-based expressions match clock times literally, with no special handling for DST.
+A time that doesn't exist on the day clocks spring forward doesn't match, so an Action set for 2:30 AM doesn't run that day.
+A time that occurs twice on the day clocks fall back matches both times, so an Action set for 1:30 AM runs twice that day.
+
+The Temporal Service loads each time zone definition from the time zone database (tzdata) on the host it runs on, and falls back to a copy embedded in the Temporal Server binary.
+The official Temporal Server Docker images include the tzdata package from Alpine Linux.
+If you self-host, you're responsible for keeping tzdata current.
+An upgrade of the Temporal Service can include a tzdata update, which can change when your Schedules take Actions.
+
+When a time zone's rules change, for example when a region stops observing DST, a new tzdata release follows.
+After the Temporal Service picks up the new definition, a running Schedule may still take its next Actions at times computed under the old definition.
+For example, if a region stops falling back for winter, an Action set for 9:00 AM daily may run at 10:00 AM local time.
+To apply the new definition right away, send an update that keeps the Schedule's current settings, with [`temporal schedule update`](/cli/command-reference/schedule#update) or your SDK's update method.
+With `temporal schedule update`, pass all of the Schedule's current settings, because the command replaces the whole Schedule.
+
+To avoid depending on the Temporal Service's tzdata, use UTC.
+To control the definition yourself, embed it (a TZif file from the time zone database) in the Spec's `timezone_data` field through the API.
+You're then responsible for updating it when the definition changes.
+The Temporal CLI and Web UI don't support embedded definitions.
 
 ### Pause
 
