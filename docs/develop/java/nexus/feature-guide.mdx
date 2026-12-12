@@ -165,13 +165,12 @@ public class SampleNexusServiceImpl {
 
   @TemporalOperation
   public TemporalOperationResult<SampleNexusService.EchoOutput> echo(
-      TemporalOperationStartContext ctx,
       TemporalNexusClient client,
       SampleNexusService.EchoInput input) {
     return TemporalOperationResult.sync(new SampleNexusService.EchoOutput(input.getMessage()));
   }
+
 // ...
-}
 ```
 <!--SNIPEND-->
 
@@ -209,7 +208,7 @@ the identifier it cares about:
 ```java
 @TemporalOperation
 public TemporalOperationResult<ApproveOutput> approve(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, ApproveInput input) {
+    TemporalNexusClient client, ApproveInput input) {
   client
       .getWorkflowClient()
       .newWorkflowStub(GreetingWorkflow.class, "GreetingWorkflow_for_" + input.getUserId())
@@ -234,9 +233,7 @@ value is delivered to the caller as the Operation's result.
 public class SampleNexusServiceImpl {
 
 // ...
-  @TemporalOperation
   public TemporalOperationResult<SampleNexusService.HelloOutput> hello(
-      TemporalOperationStartContext ctx,
       TemporalNexusClient client,
       SampleNexusService.HelloInput input) {
     return client.startWorkflow(
@@ -250,8 +247,8 @@ public class SampleNexusServiceImpl {
                     input.getName(), input.getLanguage().name().toLowerCase(Locale.ROOT)))
             .build());
   }
-// ...
 }
+// ...
 ```
 <!--SNIPEND-->
 
@@ -275,7 +272,6 @@ directly to `startWorkflow` between the method reference and the Workflow option
 ```java
 @TemporalOperation
 public TemporalOperationResult<SampleNexusService.HelloOutput> hello(
-    TemporalOperationStartContext ctx,
     TemporalNexusClient client,
     SampleNexusService.HelloInput input) {
   return client.startWorkflow(

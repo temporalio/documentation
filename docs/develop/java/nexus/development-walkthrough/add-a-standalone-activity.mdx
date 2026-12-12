@@ -60,7 +60,7 @@ The Activity provides retries, timeouts, and a record of every attempt. The Oper
 ```java
 @TemporalOperation
 public TemporalOperationResult<NotifyRequesterOutput> notifyRequester(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, NotifyRequesterInput input) {
+    TemporalNexusClient client, NotifyRequesterInput input) {
   return client.startActivity(
       ApprovalActivities.class,
       ApprovalActivities::notifyRequester,
@@ -70,7 +70,7 @@ public TemporalOperationResult<NotifyRequesterOutput> notifyRequester(
           // Deriving the Activity Id from the request Id keeps a retried Nexus start
           // request targeting the same Activity Execution instead of sending a second
           // notification.
-          .setId("notify-" + ctx.getRequestId())
+          .setId("notify-" + Nexus.getOperationContext().getInfo().getRequestId())
           .setTaskQueue(HandlerWorker.DEFAULT_TASK_QUEUE_NAME)
           .setStartToCloseTimeout(Duration.ofSeconds(10))
           .setScheduleToCloseTimeout(Duration.ofMinutes(5))
