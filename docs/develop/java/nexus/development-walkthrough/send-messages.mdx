@@ -44,7 +44,6 @@ Supporting information, such as a justification or a manager's note, comes from 
 ```java
 @TemporalOperation
 public TemporalOperationResult<Void> attachApprovalContext(
-    TemporalOperationStartContext ctx,
     TemporalNexusClient client,
     AttachApprovalContextInput input) {
   WorkflowClient workflowClient = client.getWorkflowClient();
@@ -91,7 +90,7 @@ That is why `requestApproval` sets the Workflow Id conflict policy to **use-exis
 ```java
 @TemporalOperation
 public TemporalOperationResult<RequestApprovalOutput> requestApproval(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, RequestApprovalInput input) {
+    TemporalNexusClient client, RequestApprovalInput input) {
   return client.startWorkflow(
       ApprovalWorkflow.class,
       ApprovalWorkflow::runApproval,
