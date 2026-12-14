@@ -492,7 +492,9 @@ or deleted key can still be accepted.
 Follow these practices:
 
 - **Save the secret before you test the key.** The create response returns the secret once. Store it, then run the
-  checks below. You cannot retrieve the secret later.
+  checks below. You cannot retrieve the secret later. If a create request that set `asyncOperationId` fails before you see the
+  response, retry it with the same value to get the same key and secret. See
+  [Retry a create, update, or delete request](/ops#retry-requests).
 - **Retry Namespace authentication with backoff.** After you create or enable a key, call the Namespace with that key
   and retry with backoff. A new key usually works within a minute. Listing Workflows is a sufficient check:
 

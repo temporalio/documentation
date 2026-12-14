@@ -74,7 +74,8 @@ the protobuf names, such as `async_operation_id`.
 
 Create, update, and delete requests accept an optional `asyncOperationId`. Set it to an identifier you choose, such as a
 UUID or a name for the change, and send the same value when you retry the request. Temporal Cloud then returns the original operation instead of
-starting a new one. For `CreateApiKey`, a retry returns the same key ID and secret.
+starting a new one. For `CreateApiKey`, a retry returns the same key ID and secret. This is the only way to get a
+secret again: you can't retrieve the secret of a key that already exists.
 
 If you omit `asyncOperationId`, Temporal Cloud generates a random one, and a retried request starts a separate
 operation.
