@@ -127,7 +127,7 @@ One Signal fits easily. A handler that sends several messages or does slow work 
 ```java
 @TemporalOperation
 public TemporalOperationResult<Void> remindApprover(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, RemindApproverInput input) {
+    TemporalNexusClient client, RemindApproverInput input) {
   client
       .getWorkflowClient()
       .newWorkflowStub(ApprovalWorkflow.class, ApprovalWorkflowId.forItem(input.getItemId()))
@@ -155,7 +155,7 @@ To run this step locally, start the server from the [Query-capable pre-release C
 ```java
 @TemporalOperation
 public TemporalOperationResult<GetApprovalStatusOutput> getApprovalStatus(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, GetApprovalStatusInput input) {
+    TemporalNexusClient client, GetApprovalStatusInput input) {
   return TemporalOperationResult.sync(
       client
           .getWorkflowClient()
@@ -182,7 +182,7 @@ The approval's **validator**, the `@UpdateValidatorMethod` in the Workflow inter
 ```java
 @TemporalOperation
 public TemporalOperationResult<SubmitDecisionOutput> submitDecision(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, SubmitDecisionInput input)
+    TemporalNexusClient client, SubmitDecisionInput input)
     throws OperationException {
   return client.startWorkflowUpdate(
       ApprovalWorkflow.class,

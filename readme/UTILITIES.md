@@ -335,6 +335,11 @@ can't see another run's requests, so don't start two runs of the same pages at o
 
 ### Work
 
+- The Weekly Performance Check workflow (`.github/workflows/perf-weekly.yml`) runs the full sample against production
+  every Monday at 13:00 UTC, reads the real-user data, and opens a pull request that adds both to `perf/runs` and
+  `perf/field`. It compares each week with the previous weekly run, and the pull request title says how many metrics got
+  worse. Merge it to keep the record. A week that isn't merged stays on the `perf-weekly/results` branch with the next.
+  Run it on demand from the Actions tab.
 - Take a run with a descriptive label before a change that could affect performance, and another after it ships. Commit
   both run files with the change, or in a follow-up pull request.
 - Run `yarn perf:field --change <date>` about four weeks after a change ships to see its effect on real readers.
