@@ -926,8 +926,8 @@ a Workflow Definition.
 
 #### [Workflow Task Timeout](/encyclopedia/detecting-workflow-failures#workflow-task-timeout)
 
-A Workflow Task Timeout is the maximum amount of time that the Temporal Server will wait for a Worker to start
-processing a Workflow Task after the Task has been pulled from the Task Queue.
+A Workflow Task Timeout is the maximum amount of time allowed for a Worker to execute a Workflow Task, counted from when
+the Temporal Service marks the Task as started, just before it sends the Task to the Worker.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [timeouts](/tags/timeouts)_ -->
 

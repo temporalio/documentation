@@ -96,11 +96,12 @@ codec. Payload data passes through untouched unless you configure encryption or 
 always restores Payloads that another proxy compressed. Payload compression is separate from gRPC transport compression:
 the gateway also accepts gzip-compressed requests, so a Client with gRPC compression turned on works through it.
 
-Workers can receive [Workflow Tasks](/workflow-execution#workflow-execution) while a custom proxy delays the Client's
-Start response. If the proxy delays a Workflow or Activity Task poll response, the delay uses part of the Task's
-timeout. The Temporal Service records the Task as started before sending the poll response. See
-[Workflow Task Timeout](/encyclopedia/detecting-workflow-failures#workflow-task-timeout) and
-[Activity Start-to-Close Timeout](/encyclopedia/detecting-activity-failures#start-to-close-timeout).
+Time the proxy spends on a Workflow or Activity Task poll response, such as opening encrypted Payloads, uses part of
+that Task's [Workflow Task Timeout](/encyclopedia/detecting-workflow-failures#workflow-task-timeout) or
+[Start-To-Close Timeout](/encyclopedia/detecting-activity-failures#start-to-close-timeout).
+
+If the proxy delays a Client's Start response, a Worker can already be executing the new Workflow when the response
+arrives. See [Workflow Execution](/workflow-execution#workflow-execution).
 
 :::note Version note
 
