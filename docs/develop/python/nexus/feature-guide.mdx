@@ -154,11 +154,11 @@ class MyNexusServiceHandler:
     @nexus.temporal_operation
     async def echo(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: EchoInput,
     ) -> nexus.TemporalOperationResult[EchoOutput]:
         return nexus.TemporalOperationResult.sync(EchoOutput(message=input.message))
+
 ```
 <!--SNIPEND-->
 
@@ -207,7 +207,6 @@ class NexusGreetingServiceHandler:
     @nexus.temporal_operation
     async def approve(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: ApproveInput,
     ) -> nexus.TemporalOperationResult[ApproveOutput]:
@@ -233,10 +232,8 @@ is delivered to the caller as the Operation's result.
 @nexusrpc.handler.service_handler(service=MyNexusService)
 class MyNexusServiceHandler:
 # ...
-    @nexus.temporal_operation
     async def hello(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: HelloInput,
     ) -> nexus.TemporalOperationResult[HelloOutput]:
@@ -245,6 +242,8 @@ class MyNexusServiceHandler:
             input,
             id=f"hello-{input.name}-{input.language}",
         )
+
+    @nexus.temporal_operation
 ```
 <!--SNIPEND-->
 
@@ -265,9 +264,6 @@ A Nexus Operation can only take one input parameter. To start a Workflow that ta
 [python-sandbox/nexus/nexus_feature_guide/service_handler.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/nexus/nexus_feature_guide/service_handler.py)
 ```py
 # ...
-        return await client.start_workflow(
-            HelloArgsHandlerWorkflow.run,
-            args=[input.name, input.language],
             id=f"hello-{input.name}-{input.language}",
         )
 ```
