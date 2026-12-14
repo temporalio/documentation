@@ -154,14 +154,14 @@ You'll have to provide your own set of exclusions and include it in each schedul
 
 **Jitter:** If given, a random offset between zero and the maximum jitter is added to each Action time (but bounded by the time until the next scheduled Action).
 
-#### Time zones
+#### Time zones {/* #time-zones */}
 
 By default, calendar-based expressions are interpreted in UTC.
 Temporal recommends UTC. UTC has no DST and its rules don't change, so Actions aren't skipped, doubled, or shifted.
 To use another time zone, give the Spec an IANA time zone name, such as `America/New_York`.
 Intervals count absolute time and ignore the time zone.
 
-Calendar-based expressions match clock times literally, with no special handling for DST.
+Calendar-based expressions match clock times in the Spec's time zone.
 A time that doesn't exist on the day clocks spring forward doesn't match, so an Action set for 2:30 AM doesn't run that day.
 A time that occurs twice on the day clocks fall back matches both times, so an Action set for 1:30 AM runs twice that day.
 
