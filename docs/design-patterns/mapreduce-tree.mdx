@@ -83,22 +83,25 @@ The following examples show how each SDK implements the MapReduce Tree pattern.
 <Tabs groupId="language" queryString>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-mapreduce-tree-workflow-->
+[typescript-sandbox/src/design-patterns/mapreduce-tree/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/mapreduce-tree/workflows.ts)
+```ts
 import {
+  ApplicationFailure,
   condition,
   defineSignal,
+  ParentClosePolicy,
   getExternalWorkflowHandle,
   proxyActivities,
   setHandler,
   startChild,
   workflowInfo,
-} from "@temporalio/workflow";
-import type * as activities from "./activities";
-import { TASK_QUEUE, LEAF_THRESHOLD, MAX_DEPTH, RESULT_SIGNAL } from "./shared";
+} from '@temporalio/workflow';
+import type * as activities from './activities';
+import { TASK_QUEUE, LEAF_THRESHOLD, MAX_DEPTH, RESULT_SIGNAL } from './shared';
 
 const { processLeaf } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "30 seconds",
+  startToCloseTimeout: '30 seconds',
 });
 
 interface ResultPayload {
@@ -108,10 +111,7 @@ interface ResultPayload {
 
 export const resultSignal = defineSignal<[ResultPayload]>(RESULT_SIGNAL);
 
-export async function leafWorkflow(
-  record: string,
-  parentWorkflowId: string
-): Promise<void> {
+export async function leafWorkflow(record: string, parentWorkflowId: string): Promise<void> {
   const result = await processLeaf(record);
   // Signal result back to parent node.
   const parent = getExternalWorkflowHandle(parentWorkflowId);
@@ -121,16 +121,21 @@ export async function leafWorkflow(
 export async function nodeWorkflow(
   records: string[],
   depth: number = 0,
-  parentWorkflowId: string = ""
+  parentWorkflowId: string = '',
 ): Promise<string[]> {
   if (depth > MAX_DEPTH) {
-    throw new Error(`Tree depth exceeded ${MAX_DEPTH}`);
+    // An ApplicationFailure fails the Workflow. Other errors fail the Workflow Task,
+    // which retries without end.
+    throw ApplicationFailure.nonRetryable(`Tree depth exceeded ${MAX_DEPTH}`);
   }
 
   const myId = workflowInfo().workflowId;
   const collectedResults: string[] = [];
   let received = 0;
   let expected = 0;
+
+  // A child completes after its Signal reaches this Node, and this Node can close as
+  // soon as the last Signal arrives. Abandon children so closing doesn't terminate them.
 
   setHandler(resultSignal, (payload: ResultPayload) => {
     collectedResults.push(...payload.results);
@@ -145,6 +150,7 @@ export async function nodeWorkflow(
         args: [record, myId],
         workflowId: `${myId}/leaf-${record}`,
         taskQueue: TASK_QUEUE,
+        parentClosePolicy: ParentClosePolicy.ABANDON,
       });
     }
   } else {
@@ -157,6 +163,7 @@ export async function nodeWorkflow(
         args: [chunks[i], depth + 1, myId],
         workflowId: `${myId}/node-d${depth + 1}-${i}`,
         taskQueue: TASK_QUEUE,
+        parentClosePolicy: ParentClosePolicy.ABANDON,
       });
     }
   }
@@ -173,23 +180,23 @@ export async function nodeWorkflow(
   return collectedResults;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from dataclasses import dataclass
+<!--SNIPSTART python-pattern-mapreduce-tree-workflow-->
+[python-sandbox/design-patterns/mapreduce-tree/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/mapreduce-tree/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
-from activities import process_leaf
-from shared import TASK_QUEUE, LEAF_THRESHOLD, MAX_DEPTH, RESULT_SIGNAL
+from temporalio.exceptions import ApplicationError
+from temporalio.workflow import ParentClosePolicy
 
-
-@dataclass
-class ResultPayload:
-    id: str
-    results: list[str]
+with workflow.unsafe.imports_passed_through():
+    from activities import process_leaf
+    from shared import LEAF_THRESHOLD, MAX_DEPTH, RESULT_SIGNAL, TASK_QUEUE, ResultPayload
 
 
 @workflow.defn
@@ -224,10 +231,15 @@ class NodeWorkflow:
         parent_workflow_id: str = "",
     ) -> list[str]:
         if depth > MAX_DEPTH:
-            raise RuntimeError(f"Tree depth exceeded {MAX_DEPTH}")
+            # An ApplicationError fails the Workflow. Other exceptions fail the
+            # Workflow Task, which retries without end.
+            raise ApplicationError(f"Tree depth exceeded {MAX_DEPTH}", non_retryable=True)
 
         my_id = workflow.info().workflow_id
         expected = 0
+
+        # A child completes after its Signal reaches this Node, and this Node can close as
+        # soon as the last Signal arrives. Abandon children so closing doesn't terminate them.
 
         if len(records) <= LEAF_THRESHOLD:
             expected = len(records)
@@ -237,6 +249,7 @@ class NodeWorkflow:
                     args=[record, my_id],
                     id=f"{my_id}/leaf-{record}",
                     task_queue=TASK_QUEUE,
+                    parent_close_policy=ParentClosePolicy.ABANDON,
                 )
         else:
             mid = len(records) // 2
@@ -248,6 +261,7 @@ class NodeWorkflow:
                     args=[chunk, depth + 1, my_id],
                     id=f"{my_id}/node-d{depth+1}-{i}",
                     task_queue=TASK_QUEUE,
+                    parent_close_policy=ParentClosePolicy.ABANDON,
                 )
 
         await workflow.wait_condition(lambda: self._received >= expected)
@@ -260,18 +274,19 @@ class NodeWorkflow:
 
         return self._collected
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-mapreduce-tree-workflow-->
+[go-sandbox/design-patterns/mapreduce-tree/workflows.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/mapreduce-tree/workflows.go)
 ```go
-// workflows.go
-package main
-
 import (
 	"fmt"
 	"time"
 
+	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/workflow"
 )
 
@@ -301,12 +316,16 @@ func NodeWorkflow(ctx workflow.Context, records []string, depth int, parentWorkf
 	var collected []string
 	expected := 0
 
+	// A child completes after its Signal reaches this Node, and this Node can close as
+	// soon as the last Signal arrives. Abandon children so closing doesn't terminate them.
+
 	if len(records) <= LeafThreshold {
 		expected = len(records)
 		for _, record := range records {
 			cwo := workflow.ChildWorkflowOptions{
-				WorkflowID: myID + "/leaf-" + record,
-				TaskQueue:  TaskQueue,
+				WorkflowID:        myID + "/leaf-" + record,
+				TaskQueue:         TaskQueue,
+				ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON,
 			}
 			workflow.ExecuteChildWorkflow(workflow.WithChildOptions(ctx, cwo), LeafWorkflow, record, myID)
 		}
@@ -316,8 +335,9 @@ func NodeWorkflow(ctx workflow.Context, records []string, depth int, parentWorkf
 		expected = len(chunks)
 		for i, chunk := range chunks {
 			cwo := workflow.ChildWorkflowOptions{
-				WorkflowID: fmt.Sprintf("%s/node-d%d-%d", myID, depth+1, i),
-				TaskQueue:  TaskQueue,
+				WorkflowID:        fmt.Sprintf("%s/node-d%d-%d", myID, depth+1, i),
+				TaskQueue:         TaskQueue,
+				ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON,
 			}
 			workflow.ExecuteChildWorkflow(workflow.WithChildOptions(ctx, cwo), NodeWorkflow, chunk, depth+1, myID)
 		}
@@ -339,80 +359,147 @@ func NodeWorkflow(ctx workflow.Context, records []string, depth int, parentWorkf
 	return collected, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-mapreduce-tree-leaf-interface-->
+[java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/LeafWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/LeafWorkflow.java)
 ```java
-// NodeWorkflow.java
-import io.temporal.workflow.*;
-import java.util.*;
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
+
+@WorkflowInterface
+public interface LeafWorkflow {
+  @WorkflowMethod
+  void run(String record, String parentWorkflowId);
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-mapreduce-tree-leaf-->
+[java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/LeafWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/LeafWorkflowImpl.java)
+```java
+import io.temporal.activity.ActivityOptions;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
+import java.util.List;
+
+public class LeafWorkflowImpl implements LeafWorkflow {
+  private final Activities activities =
+      Workflow.newActivityStub(
+          Activities.class,
+          ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30)).build());
+
+  @Override
+  public void run(String record, String parentWorkflowId) {
+    String result = activities.processLeaf(record);
+    // Signal result back to parent node.
+    Workflow.newUntypedExternalWorkflowStub(parentWorkflowId)
+        .signal(Shared.RESULT_SIGNAL, record, List.of(result));
+  }
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-mapreduce-tree-node-interface-->
+[java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/NodeWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/NodeWorkflow.java)
+```java
+import io.temporal.workflow.SignalMethod;
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
+import java.util.List;
 
 @WorkflowInterface
 public interface NodeWorkflow {
-    @WorkflowMethod
-    List<String> run(List<String> records, int depth, String parentWorkflowId);
+  @WorkflowMethod
+  List<String> run(List<String> records, int depth, String parentWorkflowId);
 
-    @SignalMethod
-    void nodeResult(String id, List<String> results);
-}
-
-// NodeWorkflowImpl.java
-public class NodeWorkflowImpl implements NodeWorkflow {
-    private final List<String> collected = new ArrayList<>();
-    private int received = 0;
-
-    @Override
-    public void nodeResult(String id, List<String> results) {
-        collected.addAll(results);
-        received++;
-    }
-
-    @Override
-    public List<String> run(List<String> records, int depth, String parentWorkflowId) {
-        if (depth > Shared.MAX_DEPTH) {
-            throw new RuntimeException("Tree depth exceeded " + Shared.MAX_DEPTH);
-        }
-
-        String myId = Workflow.getInfo().getWorkflowId();
-        int expected;
-
-        if (records.size() <= Shared.LEAF_THRESHOLD) {
-            for (String record : records) {
-                ChildWorkflowOptions opts = ChildWorkflowOptions.newBuilder()
-                    .setWorkflowId(myId + "/leaf-" + record)
-                    .setTaskQueue(Shared.TASK_QUEUE)
-                    .build();
-                LeafWorkflow leaf = Workflow.newChildWorkflowStub(LeafWorkflow.class, opts);
-                Async.procedure(leaf::run, record, myId);
-            }
-            expected = records.size();
-        } else {
-            int mid = records.size() / 2;
-            List<List<String>> chunks = List.of(records.subList(0, mid), records.subList(mid, records.size()));
-            for (int i = 0; i < chunks.size(); i++) {
-                ChildWorkflowOptions opts = ChildWorkflowOptions.newBuilder()
-                    .setWorkflowId(String.format("%s/node-d%d-%d", myId, depth + 1, i))
-                    .setTaskQueue(Shared.TASK_QUEUE)
-                    .build();
-                NodeWorkflow child = Workflow.newChildWorkflowStub(NodeWorkflow.class, opts);
-                Async.function(child::run, chunks.get(i), depth + 1, myId);
-            }
-            expected = chunks.size();
-        }
-
-        final int exp = expected;
-        Workflow.await(() -> received >= exp);
-
-        if (parentWorkflowId != null && !parentWorkflowId.isEmpty()) {
-            ExternalWorkflowStub parent = Workflow.newUntypedExternalWorkflowStub(parentWorkflowId, "");
-            parent.signal(Shared.RESULT_SIGNAL, myId, new ArrayList<>(collected));
-        }
-
-        return collected;
-    }
+  @SignalMethod(name = Shared.RESULT_SIGNAL)
+  void nodeResult(String id, List<String> results);
 }
 ```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-mapreduce-tree-node-->
+[java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/NodeWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/mapreduce-tree/src/main/java/io/temporal/docs/designpatterns/mapreducetree/NodeWorkflowImpl.java)
+```java
+import io.temporal.api.enums.v1.ParentClosePolicy;
+import io.temporal.failure.ApplicationFailure;
+import io.temporal.workflow.Async;
+import io.temporal.workflow.ChildWorkflowOptions;
+import io.temporal.workflow.ExternalWorkflowStub;
+import io.temporal.workflow.Workflow;
+import java.util.ArrayList;
+import java.util.List;
+
+public class NodeWorkflowImpl implements NodeWorkflow {
+  private final List<String> collected = new ArrayList<>();
+  private int received = 0;
+
+  @Override
+  public void nodeResult(String id, List<String> results) {
+    collected.addAll(results);
+    received++;
+  }
+
+  @Override
+  public List<String> run(List<String> records, int depth, String parentWorkflowId) {
+    if (depth > Shared.MAX_DEPTH) {
+      // An ApplicationFailure fails the Workflow. Other exceptions fail the Workflow
+      // Task, which retries without end.
+      throw ApplicationFailure.newNonRetryableFailure(
+          "Tree depth exceeded " + Shared.MAX_DEPTH, "TreeDepthExceeded");
+    }
+
+    String myId = Workflow.getInfo().getWorkflowId();
+    int expected;
+
+    // A child completes after its Signal reaches this Node, and this Node can close as
+    // soon as the last Signal arrives. Abandon children so closing doesn't terminate them.
+    if (records.size() <= Shared.LEAF_THRESHOLD) {
+      for (String record : records) {
+        ChildWorkflowOptions opts =
+            ChildWorkflowOptions.newBuilder()
+                .setWorkflowId(myId + "/leaf-" + record)
+                .setTaskQueue(Shared.TASK_QUEUE)
+                .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
+                .build();
+        LeafWorkflow leaf = Workflow.newChildWorkflowStub(LeafWorkflow.class, opts);
+        Async.procedure(leaf::run, record, myId);
+      }
+      expected = records.size();
+    } else {
+      int mid = records.size() / 2;
+      List<List<String>> chunks =
+          List.of(records.subList(0, mid), records.subList(mid, records.size()));
+      for (int i = 0; i < chunks.size(); i++) {
+        ChildWorkflowOptions opts =
+            ChildWorkflowOptions.newBuilder()
+                .setWorkflowId(String.format("%s/node-d%d-%d", myId, depth + 1, i))
+                .setTaskQueue(Shared.TASK_QUEUE)
+                .setParentClosePolicy(ParentClosePolicy.PARENT_CLOSE_POLICY_ABANDON)
+                .build();
+        NodeWorkflow child = Workflow.newChildWorkflowStub(NodeWorkflow.class, opts);
+        Async.function(child::run, chunks.get(i), depth + 1, myId);
+      }
+      expected = chunks.size();
+    }
+
+    final int exp = expected;
+    Workflow.await(() -> received >= exp);
+
+    if (parentWorkflowId != null && !parentWorkflowId.isEmpty()) {
+      ExternalWorkflowStub parent = Workflow.newUntypedExternalWorkflowStub(parentWorkflowId);
+      parent.signal(Shared.RESULT_SIGNAL, myId, new ArrayList<>(collected));
+    }
+
+    return collected;
+  }
+}
+```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -423,7 +510,8 @@ public class NodeWorkflowImpl implements NodeWorkflow {
 - **Set a `MAX_DEPTH` guard.** Recursive fan-out without a depth limit can produce extremely deep trees for large record sets. Fail fast if depth exceeds your expected maximum (for example, `log2(totalRecords / leafThreshold) + 2`).
 - **Avoid external writes in Node Workflows.** Node Workflows only aggregate results from children. Leaf Workflows perform the actual work. Keeping the roles separate prevents duplicate external writes if a Node is retried.
 - **Use signals for result aggregation, not return values.** A parent cannot directly await a child started in a previous Workflow run. Signals decouple the result delivery from the parent-child lifetime, making the pattern resilient to replays.
-- **Skip the reduce phase if results are not needed.** If you only need the side effects of processing each record (writes to a database, messages sent), omit the signal-back entirely and set `PARENT_CLOSE_POLICY_ABANDON` on all children.
+- **Set `PARENT_CLOSE_POLICY_ABANDON` on child Workflows.** A child completes after its Signal reaches the parent, and the parent can close as soon as the last Signal arrives. With the default policy, the parent closing terminates any child that hasn't completed yet.
+- **Skip the reduce phase if results are not needed.** If you only need the side effects of processing each record (writes to a database, messages sent), omit the signal-back entirely.
 - **Consider replacing Leaf Workflows with Activities for lighter workloads.** Leaf Workflows give each record its own Event History, independent cancellation, and dedicated visibility in the UI — useful when per-record observability matters. If those properties are not required, executing the `processLeaf` Activity directly from a Node Workflow reduces overhead. A successful child workflow and a successful Activity each add three Events to the parent's history, but a Leaf Workflow also maintains a separate Event History of its own and emits an extra signal back to the Node, so child workflows produce more overall Events than Activities. The Temporal documentation recommends starting with Activities and adopting child workflows only when there is a clear need.
 
 ## Common pitfalls

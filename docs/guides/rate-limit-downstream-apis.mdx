@@ -116,16 +116,19 @@ flowchart TB
 
     subgraph Workers["Worker Pools"]
         subgraph SGWP["SendGrid Workers"]
+            direction LR
             SGW1[Worker 1]
             SGW2[Worker 2]
             SGW3[Global Limit:<br/>1.5/sec]
         end
         subgraph TWWP["Twilio Workers"]
+            direction LR
             TWW1[Worker 1]
             TWW2[Worker 2]
             TWW3[Global Limit:<br/>0.9/sec]
         end
         subgraph AIWP["OpenAI Workers"]
+            direction LR
             AIW1[Worker 1]
             AIW2[Worker 2]
             AIW3[Global Limit:<br/>0.9/sec]

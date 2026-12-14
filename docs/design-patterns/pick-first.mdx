@@ -68,14 +68,17 @@ The Workflow creates a cancellable context, starts two Activities, and captures 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-pick-first-workflow-->
+[python-sandbox/design-patterns/pick-first/pick_first_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/pick-first/pick_first_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from activities import sample_activity
+
 
 @workflow.defn
 class PickFirstWorkflow:
@@ -107,77 +110,93 @@ class PickFirstWorkflow:
 
         return done.pop().result()
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-pick-first-workflow-->
+[go-sandbox/design-patterns/pick-first/pick_first_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/pick-first/pick_first_workflow.go)
 ```go
-// workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func PickFirstWorkflow(ctx workflow.Context) (string, error) {
-  selector := workflow.NewSelector(ctx)
-  var firstResponse string
+	selector := workflow.NewSelector(ctx)
+	var firstResponse string
+	var firstErr error
 
-  childCtx, cancelHandler := workflow.WithCancel(ctx)
-  childCtx = workflow.WithActivityOptions(childCtx, activityOptions)
+	childCtx, cancelHandler := workflow.WithCancel(ctx)
+	childCtx = workflow.WithActivityOptions(childCtx, workflow.ActivityOptions{
+		StartToCloseTimeout: 2 * time.Minute,
+		HeartbeatTimeout:    10 * time.Second,
+	})
 
-  f1 := workflow.ExecuteActivity(childCtx, Activity, "option1")
-  f2 := workflow.ExecuteActivity(childCtx, Activity, "option2")
+	f1 := workflow.ExecuteActivity(childCtx, SampleActivity, "option1")
+	f2 := workflow.ExecuteActivity(childCtx, SampleActivity, "option2")
 
-  selector.AddFuture(f1, func(f workflow.Future) {
-    _ = f.Get(ctx, &firstResponse)
-  }).AddFuture(f2, func(f workflow.Future) {
-    _ = f.Get(ctx, &firstResponse)
-  })
+	selector.AddFuture(f1, func(f workflow.Future) {
+		firstErr = f.Get(ctx, &firstResponse)
+	}).AddFuture(f2, func(f workflow.Future) {
+		firstErr = f.Get(ctx, &firstResponse)
+	})
 
-  selector.Select(ctx) // Blocks until first completes
-  cancelHandler()      // Cancel remaining activities
+	selector.Select(ctx) // Blocks until first completes
+	cancelHandler()      // Cancel remaining activities
 
-  return firstResponse, nil
+	return firstResponse, firstErr
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-pick-first-workflow-->
+[java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/PickFirstWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/PickFirstWorkflowImpl.java)
 ```java
-// PickFirstWorkflow.java
 public class PickFirstWorkflowImpl implements PickFirstWorkflow {
 
-    private final SampleActivities activities =
-        Workflow.newActivityStub(
-            SampleActivities.class,
-            ActivityOptions.newBuilder()
-                .setStartToCloseTimeout(Duration.ofMinutes(2))
-                .setHeartbeatTimeout(Duration.ofSeconds(10))
-                .build());
+  private final SampleActivities activities =
+      Workflow.newActivityStub(
+          SampleActivities.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofMinutes(2))
+              .setHeartbeatTimeout(Duration.ofSeconds(10))
+              .build());
 
-    @Override
-    public String pickFirst() {
-        List<Promise<String>> results = new ArrayList<>();
+  @Override
+  public String pickFirst() {
+    List<Promise<String>> results = new ArrayList<>();
 
-        CancellationScope scope =
-            Workflow.newCancellationScope(
-                () -> {
-                    results.add(Async.function(activities::sampleActivity, "option1"));
-                    results.add(Async.function(activities::sampleActivity, "option2"));
-                });
+    CancellationScope scope =
+        Workflow.newCancellationScope(
+            () -> {
+              results.add(Async.function(activities::sampleActivity, "option1"));
+              results.add(Async.function(activities::sampleActivity, "option2"));
+            });
 
-        scope.run();
+    scope.run();
 
-        String firstResponse = Promise.anyOf(results).get();
+    String firstResponse = Promise.anyOf(results).get();
 
-        scope.cancel();
+    scope.cancel();
 
-        return firstResponse;
-    }
+    return firstResponse;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-pick-first-workflow-->
+[typescript-sandbox/src/design-patterns/pick-first/pick-first-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/pick-first/pick-first-workflow.ts)
+```ts
 import { proxyActivities, CancellationScope } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -196,6 +215,7 @@ export async function pickFirstWorkflow(): Promise<string> {
   });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -216,10 +236,13 @@ For the Pick First pattern to work efficiently, Activities must detect cancellat
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-pick-first-activity-->
+[python-sandbox/design-patterns/pick-first/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/pick-first/activities.py)
+```py
 import asyncio
+
 from temporalio import activity
+
 
 @activity.defn
 async def sample_activity(branch_id: str) -> str:
@@ -232,65 +255,76 @@ async def sample_activity(branch_id: str) -> str:
         activity.logger.info(f"Branch {branch_id} cancelled")
         raise
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-pick-first-activity-->
+[go-sandbox/design-patterns/pick-first/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/pick-first/activities.go)
 ```go
-// activity.go
-func SampleActivity(ctx context.Context, branchID int, duration time.Duration) (string, error) {
-  logger := activity.GetLogger(ctx)
-  elapsed := time.Nanosecond
+import (
+	"context"
+	"fmt"
+	"time"
 
-  for elapsed < duration {
-    time.Sleep(time.Second)
-    elapsed += time.Second
+	"go.temporal.io/sdk/activity"
+)
 
-    activity.RecordHeartbeat(ctx, "status-report")
+func SampleActivity(ctx context.Context, branchID string) (string, error) {
+	logger := activity.GetLogger(ctx)
 
-    select {
-    case <-ctx.Done():
-      msg := fmt.Sprintf("Branch %d cancelled", branchID)
-      logger.Info(msg)
-      return msg, ctx.Err()
-    default:
-      // Continue working
-    }
-  }
+	for elapsed := 0; elapsed < 60; elapsed++ {
+		time.Sleep(time.Second)
 
-  return fmt.Sprintf("Branch %d completed", branchID), nil
+		activity.RecordHeartbeat(ctx, "status-report")
+
+		select {
+		case <-ctx.Done():
+			logger.Info(fmt.Sprintf("Branch %s cancelled", branchID))
+			return "", ctx.Err()
+		default:
+			// Continue working
+		}
+	}
+
+	return fmt.Sprintf("Branch %s completed", branchID), nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-pick-first-activity-->
+[java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/SampleActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/SampleActivityImpl.java)
 ```java
-// SampleActivityImpl.java
 public class SampleActivityImpl implements SampleActivities {
 
-    @Override
-    public String sampleActivity(String branchID) {
-        for (int elapsed = 0; elapsed < 60; elapsed++) {
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw Activity.wrap(e);
-            }
-            Activity.getExecutionContext().heartbeat("status-report");
-            // Heartbeat throws CanceledFailure if cancellation was requested
-        }
-        return "Branch " + branchID + " completed";
+  @Override
+  public String sampleActivity(String branchID) {
+    for (int elapsed = 0; elapsed < 60; elapsed++) {
+      try {
+        Thread.sleep(1000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw Activity.wrap(e);
+      }
+      Activity.getExecutionContext().heartbeat("status-report");
+      // Heartbeat throws ActivityCanceledException if cancellation was requested
     }
+    return "Branch " + branchID + " completed";
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-pick-first-activity-->
+[typescript-sandbox/src/design-patterns/pick-first/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/pick-first/activities.ts)
+```ts
 import { Context, heartbeat } from '@temporalio/activity';
 
 export async function sampleActivity(branchID: string): Promise<string> {
@@ -302,6 +336,7 @@ export async function sampleActivity(branchID: string): Promise<string> {
   return `Branch ${branchID} completed`;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -316,15 +351,18 @@ The following implementation waits for all Activities to finish their cleanup be
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-pick-first-with-cleanup-->
+[python-sandbox/design-patterns/pick-first/pick_first_with_cleanup_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/pick-first/pick_first_with_cleanup_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
-from temporalio.common import RetryPolicy
+from temporalio.exceptions import ActivityError, CancelledError
 
 with workflow.unsafe.imports_passed_through():
     from activities import sample_activity
+
 
 @workflow.defn
 class PickFirstWithCleanup:
@@ -360,110 +398,119 @@ class PickFirstWithCleanup:
         for task in pending:
             try:
                 await task
-            except asyncio.CancelledError:
-                pass
+            except ActivityError as err:
+                if not isinstance(err.cause, CancelledError):
+                    raise
 
         return done.pop().result()
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-pick-first-with-cleanup-->
+[go-sandbox/design-patterns/pick-first/pick_first_with_cleanup_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/pick-first/pick_first_with_cleanup_workflow.go)
 ```go
-// workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func PickFirstWithCleanup(ctx workflow.Context) (string, error) {
-  selector := workflow.NewSelector(ctx)
-  var firstResponse string
+	selector := workflow.NewSelector(ctx)
+	var firstResponse string
+	var firstErr error
 
-  childCtx, cancelHandler := workflow.WithCancel(ctx)
-  childCtx = workflow.WithActivityOptions(childCtx, workflow.ActivityOptions{
-    StartToCloseTimeout: 2 * time.Minute,
-    WaitForCancellation: true,
-  })
+	childCtx, cancelHandler := workflow.WithCancel(ctx)
+	childCtx = workflow.WithActivityOptions(childCtx, workflow.ActivityOptions{
+		StartToCloseTimeout: 2 * time.Minute,
+		HeartbeatTimeout:    10 * time.Second,
+		WaitForCancellation: true,
+	})
 
-  f1 := workflow.ExecuteActivity(childCtx, Activity, "branch1")
-  f2 := workflow.ExecuteActivity(childCtx, Activity, "branch2")
-  pendingFutures := []workflow.Future{f1, f2}
+	f1 := workflow.ExecuteActivity(childCtx, SampleActivity, "branch1")
+	f2 := workflow.ExecuteActivity(childCtx, SampleActivity, "branch2")
+	pendingFutures := []workflow.Future{f1, f2}
 
-  selector.AddFuture(f1, func(f workflow.Future) {
-    _ = f.Get(ctx, &firstResponse)
-  }).AddFuture(f2, func(f workflow.Future) {
-    _ = f.Get(ctx, &firstResponse)
-  })
+	selector.AddFuture(f1, func(f workflow.Future) {
+		firstErr = f.Get(ctx, &firstResponse)
+	}).AddFuture(f2, func(f workflow.Future) {
+		firstErr = f.Get(ctx, &firstResponse)
+	})
 
-  selector.Select(ctx)
-  cancelHandler()
+	selector.Select(ctx)
+	cancelHandler()
 
-  // Wait for all activities to finish cancellation
-  for _, f := range pendingFutures {
-    _ = f.Get(ctx, nil)
-  }
+	// Wait for all activities to finish cancellation
+	for _, f := range pendingFutures {
+		_ = f.Get(ctx, nil)
+	}
 
-  return firstResponse, nil
+	return firstResponse, firstErr
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-pick-first-with-cleanup-->
+[java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/PickFirstWithCleanupImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/pick-first/src/main/java/io/temporal/docs/designpatterns/pickfirst/PickFirstWithCleanupImpl.java)
 ```java
-// PickFirstWithCleanupImpl.java
-public class PickFirstWithCleanupImpl implements PickFirstWorkflow {
+public class PickFirstWithCleanupImpl implements PickFirstWithCleanupWorkflow {
 
-    private final SampleActivities activities =
-        Workflow.newActivityStub(
-            SampleActivities.class,
-            ActivityOptions.newBuilder()
-                .setStartToCloseTimeout(Duration.ofMinutes(2))
-                .setHeartbeatTimeout(Duration.ofSeconds(10))
-                .setCancellationType(
-                    ActivityCancellationType.WAIT_CANCELLATION_COMPLETED)
-                .build());
+  private final SampleActivities activities =
+      Workflow.newActivityStub(
+          SampleActivities.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofMinutes(2))
+              .setHeartbeatTimeout(Duration.ofSeconds(10))
+              .setCancellationType(ActivityCancellationType.WAIT_CANCELLATION_COMPLETED)
+              .build());
 
-    @Override
-    public String pickFirst() {
-        List<Promise<String>> results = new ArrayList<>();
+  @Override
+  public String pickFirst() {
+    List<Promise<String>> results = new ArrayList<>();
 
-        CancellationScope scope =
-            Workflow.newCancellationScope(
-                () -> {
-                    results.add(Async.function(activities::sampleActivity, "branch1"));
-                    results.add(Async.function(activities::sampleActivity, "branch2"));
-                });
+    CancellationScope scope =
+        Workflow.newCancellationScope(
+            () -> {
+              results.add(Async.function(activities::sampleActivity, "branch1"));
+              results.add(Async.function(activities::sampleActivity, "branch2"));
+            });
 
-        scope.run();
+    scope.run();
 
-        String firstResponse = Promise.anyOf(results).get();
+    String firstResponse = Promise.anyOf(results).get();
 
-        scope.cancel();
+    scope.cancel();
 
-        // Wait for all activities to finish cancellation
-        for (Promise<String> activityResult : results) {
-            try {
-                activityResult.get();
-            } catch (ActivityFailure e) {
-                if (!(e.getCause() instanceof CanceledFailure)) {
-                    throw e;
-                }
-            }
+    // Wait for all activities to finish cancellation
+    for (Promise<String> activityResult : results) {
+      try {
+        activityResult.get();
+      } catch (ActivityFailure e) {
+        if (!(e.getCause() instanceof CanceledFailure)) {
+          throw e;
         }
-
-        return firstResponse;
+      }
     }
+
+    return firstResponse;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import {
-  proxyActivities,
-  CancellationScope,
-  ActivityCancellationType,
-  isCancellation,
-} from '@temporalio/workflow';
+<!--SNIPSTART typescript-pattern-pick-first-with-cleanup-->
+[typescript-sandbox/src/design-patterns/pick-first/pick-first-with-cleanup-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/pick-first/pick-first-with-cleanup-workflow.ts)
+```ts
+import { proxyActivities, CancellationScope, ActivityCancellationType, isCancellation } from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const { sampleActivity } = proxyActivities<typeof activities>({
@@ -493,6 +540,7 @@ export async function pickFirstWithCleanup(): Promise<string> {
   });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -501,7 +549,7 @@ Each SDK provides a way to wait for cancelled Activities to finish their cleanup
 
 - **Go** sets `WaitForCancellation: true` in the Activity options, then calls `Get` on all futures after cancelling.
 - **TypeScript** sets `cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED` in the Activity options, then awaits all promises while catching cancellation errors with `isCancellation()`.
-- **Python** sets `cancellation_type=workflow.ActivityCancellationType.WAIT_CANCELLATION_COMPLETED`, then awaits pending tasks while catching `asyncio.CancelledError`.
+- **Python** sets `cancellation_type=workflow.ActivityCancellationType.WAIT_CANCELLATION_COMPLETED`, then awaits pending tasks while catching `ActivityError` with a `CancelledError` cause.
 - **Java** sets `setCancellationType(ActivityCancellationType.WAIT_CANCELLATION_COMPLETED)`, then calls `get()` on all promises while catching `ActivityFailure` with a `CanceledFailure` cause.
 
 ## When to use
@@ -513,8 +561,6 @@ It is not a good fit when you need results from all Activities (use parallel exe
 ## Benefits and trade-offs
 
 The pattern returns as soon as the fastest option completes, optimizing for latency.
-Unnecessary work is cancelled automatically.
-Each SDK's race mechanism ensures replay consistency, and cancellation cleanup is handled properly.
 
 The trade-offs to consider are that cancelled Activities may have done partial work.
 Activities need heartbeats to detect cancellation quickly.

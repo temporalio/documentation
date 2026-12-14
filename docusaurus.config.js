@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const { prismDarkTheme, prismLightTheme } = require('./src/prismThemes');
 const { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } = require('./src/constants/algolia');
-const mermaidTheme = require('./src/constants/mermaidTheme');
 const { AEONIK_LIGHT_FILENAME, AEONIK_REGULAR_FILENAME } = require('./src/constants/preloadFonts');
 const { createDocsVcs } = require('./plugins/shared/lastModified');
 
@@ -270,15 +269,6 @@ module.exports = async function createConfigAsync() {
           ],
         },
       },
-      mermaid: {
-        theme: mermaidTheme.theme,
-        options: {
-          themeVariables: { fontFamily: mermaidTheme.fontFamily },
-          flowchart: mermaidTheme.flowchart,
-          sequence: mermaidTheme.sequence,
-          state: mermaidTheme.state,
-        },
-      },
     },
     presets: [
       [
@@ -318,6 +308,10 @@ module.exports = async function createConfigAsync() {
               keywords: ['note', 'tip', 'info', 'caution', 'danger'],
             },
             remarkPlugins: [require('./plugins/og-image/remarkPlugin')],
+            // Renders ```mermaid blocks to SVG at build time. It runs before
+            // Docusaurus's own remark plugins so it sees the code blocks
+            // first. See readme/MERMAID.md.
+            beforeDefaultRemarkPlugins: [require('./plugins/pele/remarkPlugin')],
           },
           theme: {
             customCss: require.resolve('./src/css/custom.css'),
@@ -445,7 +439,7 @@ module.exports = async function createConfigAsync() {
               "- [Temporal Developer Skill](https://github.com/temporalio/skill-temporal-developer): An agent skill covering Temporal's programming model, including Workflow determinism rules, Activity patterns, Retry Policies, error handling, testing, Worker configuration, and versioning. Works with Claude Code, Codex, Cursor, and other agents that support Skills.\n" +
               '- [Temporal Cloud Skill](https://github.com/temporalio/skill-temporal-cloud): An agent skill for troubleshooting Temporal Cloud connectivity, authentication, and configuration issues.\n' +
               '- [Temporal Serverless Workers Skill](https://github.com/temporalio/skill-temporal-serverless): An agent skill for deploying and operating Temporal Serverless Workers. Covers Worker code, deployment configuration, packaging, and troubleshooting.\n' +
-              '- [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai): Search this documentation over MCP. Sign-in is required through MCP OAuth with Google or GitHub, and anonymous requests are rejected. If your client can\'t complete an OAuth flow, use the search endpoint above or the `.md` URLs instead.',
+              '- [Temporal Docs MCP Server](https://docs.temporal.io/api/mcp): Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog over MCP (Streamable HTTP), with no sign-in.',
             excludePaths: ['tctl-v1'],
             sections: [
               {
@@ -535,7 +529,6 @@ module.exports = async function createConfigAsync() {
         comments: true,
         admonitions: true,
       },
-      mermaid: true,
       // Adds default frontmatter (currently `tags`) from `_frontmatter.yml` files in
       // each page's folder and its ancestors. See plugins/shared/frontmatterDefaults.js.
       parseFrontMatter: async (params) => {
@@ -544,7 +537,6 @@ module.exports = async function createConfigAsync() {
         return { ...result, frontMatter: applyDefaults(params.filePath, result.frontMatter, { rootDir: __dirname }) };
       },
     },
-    themes: ['@docusaurus/theme-mermaid'],
     future: {
       v4: true,
       // Significant-change dates for docs/ pages; see plugins/shared/lastModified.js.

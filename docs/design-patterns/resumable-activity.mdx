@@ -5,7 +5,7 @@ sidebar_label: "Resumable Activity"
 description: "Park the Workflow after retries are exhausted and wait for a human to signal a correction, then resume execution from where it left off."
 tags:
   - Design Patterns
-  - Failures
+  - Errors
 ---
 
 import Tabs from '@theme/Tabs';
@@ -95,22 +95,21 @@ Signal handlers set the fields, and `wait_condition` blocks until they are non-n
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from dataclasses import dataclass
+<!--SNIPSTART python-pattern-resumable-activity-workflow-->
+[python-sandbox/design-patterns/resumable-activity/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/resumable-activity/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy, SearchAttributeKey
 from temporalio.exceptions import ActivityError
-import activities
+
+with workflow.unsafe.imports_passed_through():
+    import activities
+    from shared import TransferInput
 
 TRANSFER_STATUS_KEY = SearchAttributeKey.for_keyword("TransferStatus")
 
-@dataclass
-class TransferInput:
-    from_account: str
-    to_account: str
-    amount: float
 
 @workflow.defn
 class TransferWorkflow:
@@ -174,214 +173,220 @@ class TransferWorkflow:
     def get_status(self) -> str:
         return self._status
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-resumable-activity-workflow-->
+[go-sandbox/design-patterns/resumable-activity/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/resumable-activity/workflow.go)
 ```go
-// workflow.go
 package transfer
 
 import (
-    "fmt"
-    "time"
+	"fmt"
+	"time"
 
-    "go.temporal.io/sdk/temporal"
-    "go.temporal.io/sdk/workflow"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 )
 
 type TransferInput struct {
-    FromAccount string
-    ToAccount   string
-    Amount      float64
+	FromAccount string
+	ToAccount   string
+	Amount      float64
 }
 
 func TransferWorkflow(ctx workflow.Context, input TransferInput) (string, error) {
-    status := "PENDING"
-    if err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
-        return status, nil
-    }); err != nil {
-        return "", err
-    }
+	status := "PENDING"
+	if err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
+		return status, nil
+	}); err != nil {
+		return "", err
+	}
 
-    correctionCh := workflow.GetSignalChannel(ctx, "retryWithCorrection")
-    approvalCh := workflow.GetSignalChannel(ctx, "approve")
+	correctionCh := workflow.GetSignalChannel(ctx, "retryWithCorrection")
+	approvalCh := workflow.GetSignalChannel(ctx, "approve")
 
-    ao := workflow.ActivityOptions{
-        StartToCloseTimeout: 30 * time.Second,
-        RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3},
-    }
-    actCtx := workflow.WithActivityOptions(ctx, ao)
+	ao := workflow.ActivityOptions{
+		StartToCloseTimeout: 30 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
+	}
+	actCtx := workflow.WithActivityOptions(ctx, ao)
 
-    account := input.ToAccount
-    correctionCount := 0
-    for {
-        status = "TRANSFERRING"
-        err := workflow.ExecuteActivity(actCtx, ExecuteTransfer, TransferInput{
-            FromAccount: input.FromAccount,
-            ToAccount:   account,
-            Amount:      input.Amount,
-        }).Get(actCtx, nil)
+	account := input.ToAccount
+	correctionCount := 0
+	for {
+		status = "TRANSFERRING"
+		err := workflow.ExecuteActivity(actCtx, ExecuteTransfer, TransferInput{
+			FromAccount: input.FromAccount,
+			ToAccount:   account,
+			Amount:      input.Amount,
+		}).Get(actCtx, nil)
 
-        if err == nil {
-            break // Activity succeeded — exit the correction loop
-        }
+		if err == nil {
+			break // Activity succeeded — exit the correction loop
+		}
 
-        correctionCount++
-        if correctionCount > 5 { // for long correction cycles, consider Continue As New
-            status = "FAILED"
-            _ = workflow.UpsertSearchAttributes(ctx, map[string]interface{}{"TransferStatus": status})
-            return "", err
-        }
-        status = "AWAITING_CORRECTION"
-        _ = workflow.UpsertSearchAttributes(ctx, map[string]interface{}{"TransferStatus": status})
-        workflow.GetLogger(ctx).Warn("Transfer failed — waiting for account correction",
-            "to_account", account)
+		correctionCount++
+		if correctionCount > 5 { // for long correction cycles, consider Continue As New
+			status = "FAILED"
+			_ = workflow.UpsertSearchAttributes(ctx, map[string]interface{}{"TransferStatus": status})
+			return "", err
+		}
+		status = "AWAITING_CORRECTION"
+		_ = workflow.UpsertSearchAttributes(ctx, map[string]interface{}{"TransferStatus": status})
+		workflow.GetLogger(ctx).Warn("Transfer failed — waiting for account correction",
+			"to_account", account)
 
-        // Park until the admin sends a correction signal
-        var corrected string
-        _ = workflow.Await(ctx, func() bool {
-            return correctionCh.ReceiveAsync(&corrected)
-        })
-        account = corrected
-    }
+		// Park until the admin sends a correction signal
+		var corrected string
+		_ = workflow.Await(ctx, func() bool {
+			return correctionCh.ReceiveAsync(&corrected)
+		})
+		account = corrected
+	}
 
-    status = "AWAITING_APPROVAL"
-    var approved bool
-    _ = workflow.Await(ctx, func() bool {
-        return approvalCh.ReceiveAsync(&approved)
-    })
+	status = "AWAITING_APPROVAL"
+	var approved bool
+	_ = workflow.Await(ctx, func() bool {
+		return approvalCh.ReceiveAsync(&approved)
+	})
 
-    if approved {
-        status = "COMPLETED"
-        return fmt.Sprintf("Transfer of %.2f to %s completed", input.Amount, account), nil
-    }
-    status = "REJECTED"
-    return "Transfer rejected by client", nil
+	if approved {
+		status = "COMPLETED"
+		return fmt.Sprintf("Transfer of %.2f to %s completed", input.Amount, account), nil
+	}
+	status = "REJECTED"
+	return "Transfer rejected by client", nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-resumable-activity-workflow-interface-->
+[java-sandbox/design-patterns/resumable-activity/src/main/java/io/temporal/docs/designpatterns/resumableactivity/TransferWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/resumable-activity/src/main/java/io/temporal/docs/designpatterns/resumableactivity/TransferWorkflow.java)
 ```java
-// TransferWorkflowImpl.java
+import io.temporal.workflow.QueryMethod;
+import io.temporal.workflow.SignalMethod;
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
+
+@WorkflowInterface
+public interface TransferWorkflow {
+  @WorkflowMethod
+  String run(TransferInput input);
+
+  @SignalMethod
+  void retryWithCorrection(String correctedAccount);
+
+  @SignalMethod
+  void approve(boolean approved);
+
+  @QueryMethod
+  String getStatus();
+}
+```
+<!--SNIPEND-->
+
+<!--SNIPSTART java-pattern-resumable-activity-workflow-->
+[java-sandbox/design-patterns/resumable-activity/src/main/java/io/temporal/docs/designpatterns/resumableactivity/TransferWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/resumable-activity/src/main/java/io/temporal/docs/designpatterns/resumableactivity/TransferWorkflowImpl.java)
+```java
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
 import io.temporal.common.SearchAttributeKey;
 import io.temporal.failure.ActivityFailure;
-import io.temporal.workflow.SignalMethod;
-import io.temporal.workflow.QueryMethod;
-import io.temporal.workflow.WorkflowInterface;
-import io.temporal.workflow.WorkflowMethod;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
-@WorkflowInterface
-public interface TransferWorkflow {
-    @WorkflowMethod
-    String run(TransferInput input);
-
-    @SignalMethod
-    void retryWithCorrection(String correctedAccount);
-
-    @SignalMethod
-    void approve(boolean approved);
-
-    @QueryMethod
-    String getStatus();
-}
-
 public class TransferWorkflowImpl implements TransferWorkflow {
-    private String status = "PENDING";
-    private String correctedAccount;
-    private Boolean approval;
+  private String status = "PENDING";
+  private String correctedAccount;
+  private Boolean approval;
 
-    private final TransferActivities activities = Workflow.newActivityStub(
-        TransferActivities.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setMaximumAttempts(3)
-                .build())
-            .build()
-    );
+  private final TransferActivities activities =
+      Workflow.newActivityStub(
+          TransferActivities.class,
+          ActivityOptions.newBuilder()
+              .setStartToCloseTimeout(Duration.ofSeconds(30))
+              .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(3).build())
+              .build());
 
-    @Override
-    public String run(TransferInput input) {
-        String account = input.getToAccount();
-        int correctionCount = 0; 
+  @Override
+  public String run(TransferInput input) {
+    String account = input.getToAccount();
+    int correctionCount = 0;
 
-        while (true) {
-            status = "TRANSFERRING";
-            try {
-                activities.executeTransfer(
-                    new TransferInput(input.getFromAccount(), account, input.getAmount())
-                );
-                break; // Activity succeeded — exit the correction loop
-            } catch (ActivityFailure e) {
-                correctionCount++;
-                if (correctionCount > 5) { // for long correction cycles, consider Continue As New
-                    status = "FAILED";
-                    Workflow.upsertTypedSearchAttributes(
-                        SearchAttributeKey.forKeyword("TransferStatus").valueSet(status)
-                    );
-                    throw e;
-                }
-                status = "AWAITING_CORRECTION";
-                Workflow.upsertTypedSearchAttributes(
-                    SearchAttributeKey.forKeyword("TransferStatus").valueSet(status)
-                );
-                Workflow.getLogger(getClass()).warn(
-                    "Transfer failed — waiting for account correction: " + account
-                );
-                // Park until the admin sends a correction signal
-                Workflow.await(() -> correctedAccount != null);
-                account = correctedAccount;
-                correctedAccount = null;
-            }
+    while (true) {
+      status = "TRANSFERRING";
+      try {
+        activities.executeTransfer(
+            new TransferInput(input.getFromAccount(), account, input.getAmount()));
+        break; // Activity succeeded — exit the correction loop
+      } catch (ActivityFailure e) {
+        correctionCount++;
+        if (correctionCount > 5) { // for long correction cycles, consider Continue As New
+          status = "FAILED";
+          Workflow.upsertTypedSearchAttributes(
+              SearchAttributeKey.forKeyword("TransferStatus").valueSet(status));
+          throw e;
         }
-
-        status = "AWAITING_APPROVAL";
-        Workflow.await(() -> approval != null);
-
-        if (approval) {
-            status = "COMPLETED";
-            return String.format("Transfer of %.2f to %s completed", input.getAmount(), account);
-        }
-        status = "REJECTED";
-        return "Transfer rejected by client";
+        status = "AWAITING_CORRECTION";
+        Workflow.upsertTypedSearchAttributes(
+            SearchAttributeKey.forKeyword("TransferStatus").valueSet(status));
+        Workflow.getLogger(getClass())
+            .warn("Transfer failed — waiting for account correction: " + account);
+        // Park until the admin sends a correction signal
+        Workflow.await(() -> correctedAccount != null);
+        account = correctedAccount;
+        correctedAccount = null;
+      }
     }
 
-    @Override
-    public void retryWithCorrection(String account) {
-        this.correctedAccount = account;
-    }
+    status = "AWAITING_APPROVAL";
+    Workflow.await(() -> approval != null);
 
-    @Override
-    public void approve(boolean decision) {
-        this.approval = decision;
+    if (approval) {
+      status = "COMPLETED";
+      return String.format("Transfer of %.2f to %s completed", input.getAmount(), account);
     }
+    status = "REJECTED";
+    return "Transfer rejected by client";
+  }
 
-    @Override
-    public String getStatus() {
-        return status;
-    }
+  @Override
+  public void retryWithCorrection(String account) {
+    this.correctedAccount = account;
+  }
+
+  @Override
+  public void approve(boolean decision) {
+    this.approval = decision;
+  }
+
+  @Override
+  public String getStatus() {
+    return status;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-resumable-activity-workflow-->
+[typescript-sandbox/src/design-patterns/resumable-activity/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/resumable-activity/workflows.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 export interface TransferInput {
-    fromAccount: string;
-    toAccount: string;
-    amount: number;
+  fromAccount: string;
+  toAccount: string;
+  amount: number;
 }
 
 export const retryWithCorrectionSignal = wf.defineSignal<[string]>('retryWithCorrection');
@@ -389,59 +394,60 @@ export const approveSignal = wf.defineSignal<[boolean]>('approve');
 export const getStatusQuery = wf.defineQuery<string>('getStatus');
 
 const { executeTransfer } = wf.proxyActivities<typeof activities>({
-    startToCloseTimeout: '30s',
-    retry: { maximumAttempts: 3 },
+  startToCloseTimeout: '30s',
+  retry: { maximumAttempts: 3 },
 });
 
 export async function transferWorkflow(input: TransferInput): Promise<string> {
-    let status = 'PENDING';
-    let correctedAccount: string | undefined;
-    let approval: boolean | undefined;
+  let status = 'PENDING';
+  let correctedAccount: string | undefined;
+  let approval: boolean | undefined;
 
-    wf.setHandler(retryWithCorrectionSignal, (account: string) => {
-        correctedAccount = account;
-    });
-    wf.setHandler(approveSignal, (decision: boolean) => {
-        approval = decision;
-    });
-    wf.setHandler(getStatusQuery, () => status);
+  wf.setHandler(retryWithCorrectionSignal, (account: string) => {
+    correctedAccount = account;
+  });
+  wf.setHandler(approveSignal, (decision: boolean) => {
+    approval = decision;
+  });
+  wf.setHandler(getStatusQuery, () => status);
 
-    let account = input.toAccount;
-    let correctionCount = 0;
+  let account = input.toAccount;
+  let correctionCount = 0;
 
-    while (true) {
-        status = 'TRANSFERRING';
-        try {
-            await executeTransfer({ ...input, toAccount: account });
-            break; // Activity succeeded — exit the correction loop
-        } catch (err) {
-            correctionCount++;
-            if (correctionCount > 5) {
-                status = 'FAILED';
-                wf.upsertSearchAttributes({ TransferStatus: [status] });
-                throw err;
-            }
-            status = 'AWAITING_CORRECTION';
-            wf.upsertSearchAttributes({ TransferStatus: [status] });
-            wf.log.warn('Transfer failed — waiting for account correction', { account });
-            // Park until the admin sends a correction signal
-            await wf.condition(() => correctedAccount !== undefined);
-            account = correctedAccount!;
-            correctedAccount = undefined;
-        }
+  while (true) {
+    status = 'TRANSFERRING';
+    try {
+      await executeTransfer({ ...input, toAccount: account });
+      break; // Activity succeeded — exit the correction loop
+    } catch (err) {
+      correctionCount++;
+      if (correctionCount > 5) {
+        status = 'FAILED';
+        wf.upsertSearchAttributes({ TransferStatus: [status] });
+        throw err;
+      }
+      status = 'AWAITING_CORRECTION';
+      wf.upsertSearchAttributes({ TransferStatus: [status] });
+      wf.log.warn('Transfer failed — waiting for account correction', { account });
+      // Park until the admin sends a correction signal
+      await wf.condition(() => correctedAccount !== undefined);
+      account = correctedAccount!;
+      correctedAccount = undefined;
     }
+  }
 
-    status = 'AWAITING_APPROVAL';
-    await wf.condition(() => approval !== undefined);
+  status = 'AWAITING_APPROVAL';
+  await wf.condition(() => approval !== undefined);
 
-    if (approval) {
-        status = 'COMPLETED';
-        return `Transfer of ${input.amount} to ${account} completed`;
-    }
-    status = 'REJECTED';
-    return 'Transfer rejected by client';
+  if (approval) {
+    status = 'COMPLETED';
+    return `Transfer of ${input.amount} to ${account} completed`;
+  }
+  status = 'REJECTED';
+  return 'Transfer rejected by client';
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -474,10 +480,15 @@ Let all other exceptions propagate so the RetryPolicy handles transient failures
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-resumable-activity-activity-->
+[python-sandbox/design-patterns/resumable-activity/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/resumable-activity/activities.py)
+```py
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
+
+from services import account_service, payment_service
+from shared import TransferInput
+
 
 @activity.defn
 async def execute_transfer(transfer: TransferInput) -> str:
@@ -493,28 +504,29 @@ async def execute_transfer(transfer: TransferInput) -> str:
         transfer.from_account, transfer.to_account, transfer.amount
     )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-resumable-activity-activity-->
+[typescript-sandbox/src/design-patterns/resumable-activity/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/resumable-activity/activities.ts)
+```ts
 import { ApplicationFailure } from '@temporalio/activity';
+import { accountService, paymentService } from './services';
 import type { TransferInput } from './workflows';
 
 export async function executeTransfer(transfer: TransferInput): Promise<string> {
-    // Non-retryable: bad account number requires a human correction, not a retry.
-    const accountExists = await accountService.exists(transfer.toAccount);
-    if (!accountExists) {
-        throw ApplicationFailure.nonRetryable(
-            `Account ${transfer.toAccount} not found`,
-            'AccountNotFoundError',
-        );
-    }
-    // Other exceptions propagate as retryable so the RetryPolicy handles them.
-    return paymentService.transfer(transfer.fromAccount, transfer.toAccount, transfer.amount);
+  // Non-retryable: bad account number requires a human correction, not a retry.
+  const accountExists = await accountService.exists(transfer.toAccount);
+  if (!accountExists) {
+    throw ApplicationFailure.nonRetryable(`Account ${transfer.toAccount} not found`, 'AccountNotFoundError');
+  }
+  // Other exceptions propagate as retryable so the RetryPolicy handles them.
+  return paymentService.transfer(transfer.fromAccount, transfer.toAccount, transfer.amount);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
