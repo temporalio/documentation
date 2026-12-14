@@ -44,17 +44,14 @@ describe('countRegionHeadings', () => {
 
 describe('cloudRegionCountsPlugin', () => {
   const siteDir = path.join(__dirname, '..', '..');
-  const regionFiles = {
-    aws: 'docs/cloud/references/regions/awsregions.md',
-    gcp: 'docs/cloud/references/regions/gcpregions.md',
-    azure: 'docs/cloud/references/regions/azureregions.md',
-  };
+  const regionFiles = cloudRegionCountsPlugin.REGION_FILES;
   // A region heading names its region code, such as "#### Iowa (`us-central1`)".
   const regionHeading = /^####\s+.*\(`[a-z0-9-]+`\)/gm;
 
   it('counts one region per region heading on each region reference page', async () => {
-    const plugin = cloudRegionCountsPlugin({ siteDir }, { regionFiles });
+    const plugin = cloudRegionCountsPlugin({ siteDir });
     const { counts } = await plugin.loadContent();
+    assert.deepStrictEqual(Object.keys(counts), ['aws', 'gcp', 'azure']);
 
     for (const [provider, file] of Object.entries(regionFiles)) {
       const source = fs.readFileSync(path.join(siteDir, file), 'utf8');
