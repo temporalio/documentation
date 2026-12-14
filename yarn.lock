@@ -4310,10 +4310,10 @@ ajv@^8.0.0, ajv@^8.9.0:
     json-schema-traverse "^1.0.0"
     require-from-string "^2.0.2"
 
-algoliasearch-helper@3.30.1:
-  version "3.30.1"
-  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-3.30.1.tgz#634507a3fdaee1fdfca9ece8917c3168afad620c"
-  integrity sha512-AmqAtGFUZSaOn64yt9WjqvT00iXkXFjvd18OyzoPY0G1vOWy8drhwHSlRznpwVCAwRUR/sVdkl9ZXgmu/voDBg==
+algoliasearch-helper@3.30.3:
+  version "3.30.3"
+  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-3.30.3.tgz#97f15c3dac4c19d88b5f93e7a20ad6ec048dfe87"
+  integrity sha512-gMl/BG+1200HGAB40jr0pa29hoc1RgQ3LnPrj2RkxmXDF1XdsYS+xO6pOZwqY0y75FMWSxornuqIq3A106uhug==
   dependencies:
     "@algolia/events" "^4.0.1"
 
@@ -7855,17 +7855,17 @@ inline-style-parser@0.2.7:
   resolved "https://registry.yarnpkg.com/inline-style-parser/-/inline-style-parser-0.2.7.tgz#b1fc68bfc0313b8685745e4464e37f9376b9c909"
   integrity sha512-Nb2ctOyNR8DqQoR0OwRG95uNWIC0C1lCgf5Naz5H6Ji72KZ8OcFZLz2P5sNgwlyoJ8Yif11oMuYs5pBQa86csA==
 
-instantsearch-ui-components@0.45.0:
-  version "0.45.0"
-  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.45.0.tgz#7c35f52dbb07703b41c578d9a0215f66cf2be9bc"
-  integrity sha512-jn6qwc6XRSRZ3N8PdGdeqSzWXR8xJrvcGkCKoBtZgSqrPnoifplzIX0jY9brCOy573V6FGEcZiMcETlLTLemRA==
+instantsearch-ui-components@0.46.1:
+  version "0.46.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.46.1.tgz#bcbd28d9a39a7dfba2881c47358beba84e823557"
+  integrity sha512-C2htYrsgz/zTZigJ+SN4FxMXiyBRcNX/NqmoCqQ+58sIPK+Msns6EnJBXBP4a0uwiVjGhMfIQMQCnKVAKUYswg==
   dependencies:
     "@swc/helpers" "0.5.18"
 
-instantsearch.js@4.122.0:
-  version "4.122.0"
-  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.122.0.tgz#d2b1761f4a3dc02249a8dcda8ca7a441d44b7815"
-  integrity sha512-268pPMlmmQpJFop7KnYtWYIpaWJvJ/Lxk0UeP/SEdJuMiWR14rOzHpvfPAIHJT8aI8ZfwrPEB4wMW/XBm4xJpg==
+instantsearch.js@4.123.1:
+  version "4.123.1"
+  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.123.1.tgz#1e238db0c2dcfcb8ff3944dc7e2bcb0a3dc8396a"
+  integrity sha512-+Bgjd15AmF/EcX8XM2RDZJoOP76jEDfbV3ajcJdT+1B9pEIiUdGTCstFO7jCr5X1xbrivAtYvt8HTnrp5kDOAg==
   dependencies:
     "@algolia/events" "^4.0.1"
     "@swc/helpers" "0.5.18"
@@ -7873,10 +7873,10 @@ instantsearch.js@4.122.0:
     "@types/google.maps" "^3.55.12"
     "@types/hogan.js" "^3.0.0"
     "@types/qs" "^6.5.3"
-    algoliasearch-helper "3.30.1"
+    algoliasearch-helper "3.30.3"
     hogan.js "^3.0.2"
     htm "^3.0.0"
-    instantsearch-ui-components "0.45.0"
+    instantsearch-ui-components "0.46.1"
     preact "^10.10.0"
     qs "^6.5.1"
     react ">= 0.14.0"
@@ -11315,25 +11315,25 @@ react-icons@^5.7.0:
   resolved "https://registry.yarnpkg.com/react-icons/-/react-icons-5.7.0.tgz#8969db00968ffdfc57fdc2ec9dd1ed88e35b3de9"
   integrity sha512-LBLy340Rzqy6+/yVhZKT3B/QpP1BZaesGqasf09HPOBzRarcDIFH0WwXlXQfE7q7ipxK4MSiC5DIBWURCny6fw==
 
-react-instantsearch-core@7.54.0:
-  version "7.54.0"
-  resolved "https://registry.yarnpkg.com/react-instantsearch-core/-/react-instantsearch-core-7.54.0.tgz#05d68920b1ce1d4ba9bdd3ce5cd162902cf259ad"
-  integrity sha512-ZJ6Rw3Dly7tYF++A4fhhCaV2vnDBO+NOmpa8y38p9Oi2EbJjsrapr14TJfwdiajaJrxSeS/l0FhnLwpOKd3PJw==
+react-instantsearch-core@7.55.1:
+  version "7.55.1"
+  resolved "https://registry.yarnpkg.com/react-instantsearch-core/-/react-instantsearch-core-7.55.1.tgz#d55d580d8e3adef3bb919b237c939f50bb9997c8"
+  integrity sha512-UTTcCt9qWLd2jrd8bRSnDp4iGLTz4vlQg3lo2uVgbW2ZmFXwAgrEP4E3eQqhrSCR04QOKGFnR9kj2n4mjGdVcg==
   dependencies:
     "@swc/helpers" "0.5.18"
-    algoliasearch-helper "3.30.1"
-    instantsearch.js "4.122.0"
+    algoliasearch-helper "3.30.3"
+    instantsearch.js "4.123.1"
     use-sync-external-store "^1.0.0"
 
-react-instantsearch@^7.54.0:
-  version "7.54.0"
-  resolved "https://registry.yarnpkg.com/react-instantsearch/-/react-instantsearch-7.54.0.tgz#8efe6fb3a8b4a6e784d29da8e58f6824f3142928"
-  integrity sha512-yqlNFW9qOWCA1g5KaueDRRCVDTKtIf9en4n4r4GUQH1m26heVEBexe/xxEKQX55AHFTtABnt8YjCdqWjU0QBOg==
+react-instantsearch@^7.55.1:
+  version "7.55.1"
+  resolved "https://registry.yarnpkg.com/react-instantsearch/-/react-instantsearch-7.55.1.tgz#bce313b54ea7ad35088bfac538e5d650b2046d1b"
+  integrity sha512-ApubQ+4aI+JuZMItWrphkQ80yBxR3OIVoZ+l5K3G9UfKXlMRRCN+N9WGYJtfkQ4zNTGS4R6A5sXidmyvr4Dn6Q==
   dependencies:
     "@swc/helpers" "0.5.18"
-    instantsearch-ui-components "0.45.0"
-    instantsearch.js "4.122.0"
-    react-instantsearch-core "7.54.0"
+    instantsearch-ui-components "0.46.1"
+    instantsearch.js "4.123.1"
+    react-instantsearch-core "7.55.1"
 
 react-is@^16.13.1, react-is@^16.6.0, react-is@^16.7.0:
   version "16.13.1"
