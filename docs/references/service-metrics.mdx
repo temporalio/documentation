@@ -415,6 +415,112 @@ Counts Workflow Executions that timed out before completing.
 
 Type: Counter
 
+## Multi-Cluster Replication metrics
+
+Use these metrics together to determine whether a passive Temporal Service is caught up and ready for a planned
+Namespace handover.
+
+### `replication_stream_stuck`
+
+Counts observations of a replication stream whose acknowledgment watermark has stopped advancing while tasks remain
+outstanding. The same stalled stream can increment the counter more than once.
+
+Type: Counter
+
+### `replication_stream_error`
+
+Counts stream errors in the replication sender or receiver loop, including failed attempts that the loop retries.
+Use the `error_type` tag and compare with `replication_stream_stuck` and `replication_latency` to see whether
+replication is still making progress.
+
+Type: Counter
+
+### `replication_dlq_enqueue_failed`
+
+Counts failed attempts to write a replication Task to the replication dead-letter queue (DLQ). A task can increment
+the counter more than once while the server retries the write.
+
+Type: Counter
+
+### `replication_tasks_lag`
+
+Estimates replication lag on the source Temporal Service as a gap between Task IDs. Polling replication measures the
+gap between the upper bound of the fetch and the last Task ID the source scanned. Replication queue cleanup measures
+the gap between the shard's high watermark and the lowest acknowledgment across its remote readers.
+
+Type: Histogram
+
+### `replication_latency`
+
+Measures the age of a replication Task on the receiving Temporal Service. Streaming replication records the age when
+task processing ends, including on failure or cancellation. Polling replication records the age before attempting to
+apply the task.
+
+Type: Histogram
+
+### `replication_tasks_recv_backlog`
+
+Measures the number of replication Tasks still tracked by the stream receiver when it sends an acknowledgment.
+With tiered replication, the receiver can ask the sender to pause a priority when the tracked task count exceeds
+the configured limit.
+
+Type: Histogram
+
+### `replication_tasks_applied`
+
+Counts replication Tasks that the receiving Temporal Service applies successfully when using polling replication.
+
+Type: Counter
+
+### `task_errors_discarded`
+
+Counts standby Tasks the History Service discards after they remain pending past the configured discard delay.
+
+Type: Counter
+
+### `catchup_ready_shard_count`
+
+Shows how many source History shards meet the Namespace handover Workflow's initial catchup conditions. The
+metric is tagged with the Namespace and destination Temporal Service.
+
+Type: Gauge
+
+### `catchup_not_ready_shard_count`
+
+Shows how many source History shards still need to meet the Namespace handover Workflow's initial catchup
+conditions. The Workflow starts the drain when this count reaches zero. Available in Temporal Server v1.32 and later.
+
+Type: Gauge
+
+### `handover_ready_shard_count`
+
+Counts source History shards for which the destination has acknowledged the Namespace's handover Task ID. The value
+must reach the source Temporal Service's `numHistoryShards` before the handover timeout.
+
+Type: Gauge
+
+### `handover_wait_latency`
+
+Measures how long API requests held by the handover interceptor wait. The wait can end when the Namespace leaves
+`handover` or when the request reaches its wait limit.
+
+Type: Histogram
+
+### `client_redirection_requests`
+
+Counts requests routed to a remote Temporal Service, including failed attempts. Temporal Server v1.30 and earlier
+can also count requests handled locally.
+
+Type: Counter
+
+### `client_redirection_errors`
+
+Counts requests routed to a remote Temporal Service that return an error. Use the `error_type` tag to group the
+recorded failures by server error type. Temporal Server v1.30 and earlier can also count errors from requests handled
+locally.
+
+Type: Counter
+
 ## Nexus metrics
 
 These metrics cover Nexus Operations.

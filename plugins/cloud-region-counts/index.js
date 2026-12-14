@@ -9,7 +9,7 @@ module.exports = function cloudRegionCountsPlugin(context, options = {}) {
 
   const countRegions = (filePath) => {
     const source = fs.readFileSync(filePath, 'utf8');
-    return (source.match(/^###\s+/gm) || []).length;
+    return (source.match(/^####\s+/gm) || []).length;
   };
 
   const resolvedRegionFiles = Object.fromEntries(

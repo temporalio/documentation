@@ -545,9 +545,9 @@ The pattern has three key discipline points that the implementation must honor:
 2. **LIFO unwinding.** The last step to touch external state is the first to undo. In TypeScript this is expressed by pushing onto the front of the array with `unshift()` and iterating forward, or by iterating a `push()`-built array in reverse.
 3. **Recoverable compensation.** Compensations can fail — vendor APIs go down, external systems reject requests. Running each compensation through the same recoverable wrapper as forward steps means a stuck rollback pauses with `ROLLBACK_PENDING_FIX` and can be patched or retried by an operator.
 
-Extend the Workflow to register compensations alongside forward Activities:
+Don't add the code blocks in this section to your project. They're excerpts from the [source repository](https://github.com/temporal-sa/validated-pattern-keep-business-moving), whose Workflow registers a compensation alongside each forward Activity:
 
-```typescript
+```typescript excerpt
 interface Compensation {
   forwardActivity: string;
   compensationActivity: string;
@@ -575,13 +575,13 @@ const runForward = async <T>(
 };
 ```
 
-Two paths now trigger a rollback:
+In the source repository's Workflow, two paths trigger a rollback:
 
 **Explicit cancellation.** A `cancelApplication` Signal sets `cancelRequested = true` and wakes any paused `condition()`. The `recoverableStep` loop checks this flag on wake-up and throws out of the pause to the outer `try/catch`.
 
 **RollbackRequired failure type.** An Activity can throw `ApplicationFailure.nonRetryable(message, 'RollbackRequired')` to signal that no data correction will help — the application must be withdrawn. The Workflow catches this specific failure type and routes it to the compensation phase instead of the pause loop:
 
-```typescript
+```typescript excerpt
 export async function underwrite(
   applicantName: string, ssn: string, ...
 ): Promise<string> {
@@ -597,7 +597,7 @@ export async function underwrite(
 
 The compensation loop runs in LIFO order through the same recoverable wrapper:
 
-```typescript
+```typescript excerpt
 try {
   // ... forward pipeline: verifyIncome, runCreditCheck, orderAppraisal, ...
 } catch (err: any) {
