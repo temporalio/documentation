@@ -3612,10 +3612,10 @@
   dependencies:
     defer-to-connect "^2.0.1"
 
-"@temporalio-web/consent-banner@1.0.3":
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/@temporalio-web/consent-banner/-/consent-banner-1.0.3.tgz#cff83ca35d62b5e1b006e0673d44bf87990d1828"
-  integrity sha512-mGCyizUeT7aEFgO2nSpMWhLlaQNutoGm16adYkl7+JKpZutBC6rY8dInmBEdbKfXpZECpFzhUGLdjuQnX4GWSA==
+"@temporalio-web/consent-banner@1.0.4":
+  version "1.0.4"
+  resolved "https://registry.yarnpkg.com/@temporalio-web/consent-banner/-/consent-banner-1.0.4.tgz#df2c1022c9604418321cd0788751c6edf6705e48"
+  integrity sha512-s8DtNmB2jXJkNnMsv8kRyc56hf58cKsvZzdx+q0ffmEWyN8NA6kOmxjxbaDV49bjpsl/OCFbq2BHsx7FCRfVpw==
   dependencies:
     lit "^3.2.1"
 
