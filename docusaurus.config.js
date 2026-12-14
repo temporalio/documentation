@@ -335,7 +335,8 @@ module.exports = async function createConfigAsync() {
             changefreq: null,
             priority: null,
             filename: 'sitemap.xml',
-            ignorePatterns: ['/getting-started', '/changelog', '/blog', '/blog/**', '/search'],
+            // /home-next is an internal prototype of a new home page; keep it out of search engines.
+            ignorePatterns: ['/getting-started', '/changelog', '/blog', '/blog/**', '/search', '/home-next'],
           },
         },
       ],
@@ -349,6 +350,22 @@ module.exports = async function createConfigAsync() {
             aws: 'docs/cloud/references/regions/awsregions.md',
             gcp: 'docs/cloud/references/regions/gcpregions.md',
             azure: 'docs/cloud/references/regions/azureregions.md',
+          },
+        },
+      ],
+      [
+        // "Recent updates" on the /home-next prototype. See plugins/release-updates/index.js.
+        './plugins/release-updates',
+        {
+          // Features whose tagged pages don't name the feature on their own.
+          overrides: {
+            azure: {
+              page: 'evaluate/cloud/regions.mdx',
+              url: '/evaluate/cloud/regions#azure-service-regions',
+              title: 'Temporal Cloud on Azure',
+              description: 'Run Temporal Cloud Namespaces in Azure regions. Request access during Public Preview.',
+            },
+            cloudCli: { title: 'Temporal CLI Cloud extension' },
           },
         },
       ],

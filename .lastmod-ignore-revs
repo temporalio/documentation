@@ -1,5 +1,6 @@
 # Commits that never set a docs page's last-updated date (sitemap <lastmod>,
 # JSON-LD dateModified, and the .md "Last updated" line).
+# They also never date a feature in "Recent updates" (plugins/release-updates).
 #
 # Add a mechanical sweep here when it changes enough words to pass the
 # significance threshold but no meaning: a site-wide rename, or a
