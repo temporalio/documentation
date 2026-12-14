@@ -225,12 +225,16 @@ To turn it on, [contact Temporal Support](/evaluate/cloud/support#support-ticket
 
 Before you ask for it, consider these trade-offs:
 
-- **It applies to the whole account, not to one Service Account.** After it's on, any identity with Account Read access,
-  or with a custom role that includes user read permissions, can see every user's roles and Group memberships.
-- **It exposes your access structure.** Anyone who can read role and Group assignments can see who holds elevated
-  access, which helps someone plan an attack with a compromised account.
-- **It returns role assignments, not authorization decisions.** Your service must work out a user's effective access
-  from those assignments. That's easy to get wrong, and a mistake can allow access that Temporal Cloud wouldn't.
+- After it's on, any identity that can call GetUser or GetUsers can read every user's access. That
+  includes Account Read, Developer, Finance Admin, and Custom Roles that grant those permissions.
+  You can't limit it to one Service Account.
+- Access fields show who holds elevated roles. An attacker with one compromised identity that has
+  those permissions can find which users hold Global Admin.
+- GetUser returns role assignments, not an authorization decision. Your Codec Server must derive
+  Namespace access from those assignments. A mistake can allow decoding that Temporal Cloud would
+  deny.
+Grant the identity only the permissions it needs, protect its credentials, and review who can read
+users in the account.
 
 Grant the identity that reads this information only the permissions it needs, protect its credentials, and review who
 holds read access to your account.
