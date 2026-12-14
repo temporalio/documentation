@@ -1,16 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = function cloudRegionCountsPlugin(context, options = {}) {
+// Each region on the region reference pages is an H4, such as
+// "#### Central US (`centralus`)". The H3s above them group regions by
+// geography ("### North America"), so they aren't counted.
+const REGION_HEADING = /^####\s+/gm;
+
+function countRegionHeadings(source) {
+  return (source.match(REGION_HEADING) || []).length;
+}
+
+function cloudRegionCountsPlugin(context, options = {}) {
   const regionFiles = options.regionFiles || {};
 
   const resolveRegionFile = (filePath) =>
     path.isAbsolute(filePath) ? filePath : path.join(context.siteDir, filePath);
 
-  const countRegions = (filePath) => {
-    const source = fs.readFileSync(filePath, 'utf8');
-    return (source.match(/^###\s+/gm) || []).length;
-  };
+  const countRegions = (filePath) => countRegionHeadings(fs.readFileSync(filePath, 'utf8'));
 
   const resolvedRegionFiles = Object.fromEntries(
     Object.entries(regionFiles).map(([provider, filePath]) => [
@@ -38,4 +44,7 @@ module.exports = function cloudRegionCountsPlugin(context, options = {}) {
       actions.setGlobalData(content);
     },
   };
-};
+}
+
+module.exports = cloudRegionCountsPlugin;
+module.exports.countRegionHeadings = countRegionHeadings;
