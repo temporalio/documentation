@@ -173,8 +173,9 @@ An upgrade of the Temporal Service can include a tzdata update, which can change
 When a time zone's rules change, for example when a region stops observing DST, a new tzdata release follows.
 After the Temporal Service picks up the new definition, a running Schedule may still take its next Actions at times computed under the old definition.
 For example, if a region stops falling back for winter, an Action set for 9:00 AM daily may run at 10:00 AM local time.
-To apply the new definition right away, send an update that keeps the Schedule's current settings, with [`temporal schedule update`](/cli/command-reference/schedule#update) or your SDK's update method.
-With `temporal schedule update`, pass all of the Schedule's current settings, because the command replaces the whole Schedule.
+To apply the new definition right away, send an update that keeps the Schedule's current settings, with your SDK's update method or the API.
+You can also use [`temporal schedule update`](/cli/command-reference/schedule#update), passing all of the Schedule's current settings, because the command replaces the whole Schedule.
+Don't use it for a Schedule with exclusions: the CLI can't set them, so the update removes them.
 
 To avoid depending on the Temporal Service's tzdata, use UTC.
 To control the definition yourself, embed it (a TZif file from the time zone database) in the Spec's `timezone_data` field through the API.
