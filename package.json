@@ -106,7 +106,7 @@
     "react-markdown": "^10.1.0",
     "satori": "^0.63.2",
     "search-insights": "^2",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "snipsync": "~1.14.0",
     "uuid": "^14.0.3",
     "vercel-path-to-regexp": "npm:path-to-regexp@6.1.0",
