@@ -21,11 +21,12 @@ Before diving into the architecture, let's recap what you're responsible for as 
 
 As part of the Temporal Platform, the Temporal Service runs the Temporal Server with its database and optional components, and is responsible for orchestrating execution. A Temporal application gains its durability, scalability, and reliability from the support provided by the Temporal Service.
 
+{/* Generated from bin/diagrams/definitions/your-environment-and-temporal-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <div style={{ display: 'flex', justifyContent: 'center', margin: '2rem 0' }}>
   <CaptionedImage
-    src="/img/encyclopedia/architecture/your-environment-and-temporal-service.png"
-    srcDark="/img/encyclopedia/architecture/your-environment-and-temporal-service-dark.png"
-    alt="Diagram of your application environment with Workflow code, Workers, and the Temporal SDK connecting to the Temporal Service"
+    src="/diagrams/your-environment-and-temporal-service.svg"
+    srcDark="/diagrams/your-environment-and-temporal-service-dark.svg"
+    alt="Your environment contains your application: a Workflow with two Activities, Workers 1 through N, and the Temporal SDK. The Temporal SDK connects your application to the Temporal Service, which is outside your environment."
     width="90%"
   />
 </div>
@@ -58,12 +59,13 @@ The Temporal Server is the heart of the platform. It's responsible for orchestra
 
 The Temporal Server consists of a Frontend and multiple backend services, plus a database as a required external component. A Temporal Server may also include some optional components, such as Elasticsearch for advanced search visibility or Grafana for creating operational dashboards for observability.
 
+{/* Generated from bin/diagrams/definitions/temporal-server-internals.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <div style={{ display: 'flex', justifyContent: 'center', margin: '2rem 0' }}>
   <CaptionedImage
-    src="/img/encyclopedia/architecture/temporal-server-internals.png"
-    srcDark="/img/encyclopedia/architecture/temporal-server-internals-dark.png"
-    alt="Diagram of the Temporal Server with Frontend, History, Matching, and Worker services connected to a database and Elasticsearch"
-    width="80%"
+    src="/diagrams/temporal-server-internals.svg"
+    srcDark="/diagrams/temporal-server-internals-dark.svg"
+    alt="A Temporal Service containing the Temporal Server, a Database, and Elasticsearch, which is optional. Inside the Temporal Server, the Frontend Service connects to the History, Matching, and Worker Services. The Temporal Server connects to the Database and to Elasticsearch."
+    width="90%"
   />
 </div>
 
@@ -99,6 +101,6 @@ The Worker Service is where all of the background functionality that keeps the T
 
 #### Persistence layer
 
-You can configure the database that you want to store Workflow state, Event History, and Task Queues. You can choose between Cassandra, MySQL, PostgreSQL, and SQLite. This is also where you store metadata about your Workflows and other data that needs to be recorded in order to ensure Durable Execution. This persistence enables recovery and replay - if anything fails, Temporal can reconstruct the exact state of a Workflow from its Event History.
+The database stores Workflow state, Event History, Task Queues, metadata about your Workflows, and other data that Temporal records to ensure Durable Execution. You can use Cassandra, MySQL, or PostgreSQL. SQLite is for development and testing only. This persistence enables recovery and replay - if anything fails, Temporal can reconstruct the exact state of a Workflow from its Event History. For supported versions, see [Persistence](/temporal-service/persistence).
 
 Application [Workers](/workers#worker) run your Workflow and Activity code on your own infrastructure. For how they coordinate with the Server, see [How Temporal works](/encyclopedia/architecture/how-temporal-works).

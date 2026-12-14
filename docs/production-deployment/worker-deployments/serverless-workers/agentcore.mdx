@@ -41,7 +41,7 @@ Python SDK](/develop/python/workers/serverless-workers/agentcore).
 - A Temporal Cloud account with an AWS-hosted Namespace and access to the AgentCore Serverless Workers Pre-release. For
   a self-hosted Temporal Service v1.32.0 or later, complete the
   [self-hosted setup](/production-deployment/worker-deployments/serverless-workers/agentcore/self-hosted-setup) first.
-- [Temporal CLI v1.8.3](https://github.com/temporalio/cli/releases/tag/v1.8.3) or later, configured for your Namespace.
+- [Temporal CLI](/cli) v1.10.2 or later, configured for your Namespace.
 - An existing AgentCore project with `agentcore/agentcore.json`, `agentcore/aws-targets.json`, and a generated AgentCore
   CDK project.
 - An AWS account in an [AgentCore-supported Region](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-regions.html),
@@ -278,7 +278,7 @@ Version:
 arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>/runtime-endpoint/<endpoint-name>
 ```
 
-Do not pass the Runtime ARN as the `--aws-agentcore-endpoint-arn` value.
+Do not pass the Runtime ARN as the `--endpoint-arn` value.
 
 :::
 
@@ -371,7 +371,7 @@ to [Step 7](#verify-worker-startup).
 </TabItem>
 <TabItem value="cli" label="Temporal CLI">
 
-Use the Temporal CLI for a self-hosted Temporal Service.
+Use the Temporal CLI for a self-hosted Temporal Service. The `worker deployment version` commands are Experimental.
 
 First, create the Worker Deployment if it does not already exist:
 
@@ -384,13 +384,13 @@ temporal worker deployment create \
 Then create the version with the AgentCore compute configuration:
 
 ```bash
-temporal worker deployment create-version \
+temporal worker deployment version compute-config aws-agentcore create \
   --namespace <TEMPORAL_NAMESPACE> \
   --deployment-name <DEPLOYMENT_NAME> \
   --build-id <BUILD_ID> \
-  --aws-agentcore-endpoint-arn <RUNTIME_ENDPOINT_ARN> \
-  --aws-agentcore-assume-role-arn <INVOCATION_ROLE_ARN> \
-  --aws-agentcore-assume-role-external-id <EXTERNAL_ID>
+  --endpoint-arn <RUNTIME_ENDPOINT_ARN> \
+  --assume-role-arn <INVOCATION_ROLE_ARN> \
+  --assume-role-external-id <EXTERNAL_ID>
 ```
 
 </TabItem>

@@ -538,8 +538,8 @@ reset point is discarded.
 
 #### [Retention Period](/temporal-service/temporal-server#retention-period)
 
-A Retention Period is the amount of time a Workflow Execution Event History remains in the Temporal Service's
-persistence store.
+A Retention Period is how long the Temporal Service keeps a closed Execution, such as a Workflow Execution, and its data
+in the persistence store.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 

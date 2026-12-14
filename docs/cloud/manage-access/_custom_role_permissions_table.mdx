@@ -21,6 +21,8 @@
 | `cloud.customrole.list` | [GetCustomRoles](https://cloud-api.docs.temporal.io/http/#tag/custom-roles/GET/cloud/custom-roles) | Account, Project |
 | `cloud.namespace.list` | [GetNamespaces](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces) | Account, Project |
 | `cloud.nexusendpoint.list` | [GetNexusEndpoints](https://cloud-api.docs.temporal.io/http/#tag/nexus/GET/cloud/nexus/endpoints) | Account, Project |
+| `cloud.project.create` | [CreateProject](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects) | Account |
+| `cloud.project.list` | [GetProjects](https://cloud-api.docs.temporal.io/http/#tag/projects/GET/cloud/projects) | Account |
 | `cloud.region.get` | [GetRegion](https://cloud-api.docs.temporal.io/http/#tag/regions/GET/cloud/regions/%7Bregion%7D) | Account |
 | `cloud.region.list` | [GetRegions](https://cloud-api.docs.temporal.io/http/#tag/regions/GET/cloud/regions) | Account |
 | `cloud.serviceaccount.list` | [GetServiceAccounts](https://cloud-api.docs.temporal.io/http/#tag/service-accounts/GET/cloud/service-accounts) | Account |
@@ -80,6 +82,13 @@
 | `cloud.namespace.list` | [GetNamespaces](https://cloud-api.docs.temporal.io/http/#tag/namespaces/GET/cloud/namespaces) | Account, Project |
 | `cloud.nexusendpoint.create` | [CreateNexusEndpoint](https://cloud-api.docs.temporal.io/http/#tag/nexus/POST/cloud/nexus/endpoints) | Project |
 | `cloud.nexusendpoint.list` | [GetNexusEndpoints](https://cloud-api.docs.temporal.io/http/#tag/nexus/GET/cloud/nexus/endpoints) | Account, Project |
+| `cloud.project.delete` | [DeleteProject](https://cloud-api.docs.temporal.io/http/#tag/projects/DELETE/cloud/projects/%7BprojectId%7D) | Project |
+| `cloud.project.get` | [GetProject](https://cloud-api.docs.temporal.io/http/#tag/projects/GET/cloud/projects/%7BprojectId%7D) | Project |
+| `cloud.project.getUserGroupProjectAssignments` | [GetUserGroupProjectAssignments](https://cloud-api.docs.temporal.io/http/#tag/projects/GET/cloud/projects/%7BprojectId%7D/user-group-assignments) | Project |
+| `cloud.project.getUserProjectAssignments` | [GetUserProjectAssignments](https://cloud-api.docs.temporal.io/http/#tag/projects/GET/cloud/projects/%7BprojectId%7D/user-assignments) | Project |
+| `cloud.project.setUserAccess` | [SetUserProjectAccess](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/%7BprojectId%7D/users/%7BuserId%7D/access) | Project |
+| `cloud.project.setUserGroupAccess` | [SetUserGroupProjectAccess](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/%7BprojectId%7D/user-groups/%7BgroupId%7D/access) | Project |
+| `cloud.project.update` | [UpdateProject](https://cloud-api.docs.temporal.io/http/#tag/projects/POST/cloud/projects/%7BprojectId%7D) | Project |
 | `cloud.serviceaccount.list` | [GetProjectScopedServiceAccounts](https://cloud-api.docs.temporal.io/http/#tag/projects/GET/cloud/projects/%7BprojectId%7D/service-accounts) | Project |
 
 ### Nexus Endpoint permissions

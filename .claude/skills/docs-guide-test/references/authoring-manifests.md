@@ -36,14 +36,14 @@ skip manifest when the guide needs a non-default extraction mode:
 | `pip` | python | Dependencies to install, as pip requirement strings. Mirror the guide's prerequisites (e.g. `["temporalio>=1.7.0"]`). |
 | `npm` | typescript | Runtime dependencies for the scaffolded `package.json`, as `{"name": "range"}`. Mirror the guide's prerequisites, and list every package the guide imports even when another package pulls it in. |
 | `npm_dev` | typescript | Dev dependencies, as `{"name": "range"}`. Include `typescript` (the type check needs it) and `ts-node` (to run `.ts` files). |
-| `tsconfig` | no | `compilerOptions` overrides merged into the harness's default `tsconfig.json`. A `package.json` or `tsconfig.json` the guide itself shows, with a filename header, is used as is. See [TypeScript guides](#typescript-guides). |
+| `tsconfig` | no | `compilerOptions` overrides merged into the harness's default `tsconfig.json`. A `tsconfig.json` or `package.json` the guide itself shows, named in the prose above its `json` block, is used instead. See [TypeScript guides](#typescript-guides). |
 | `extract.lang` | no | Fenced-block tag to extract when it differs from `language` (for example `ts`). |
 | `extract.mode` | no | `"concat-header"` (default): a `# name.ext` header starts a file and following header-less blocks append to it (Code Sandwich guides). `"comment-header"`: a block whose first line is `# name.ext` is one complete file, header-less blocks ignored (guides not yet converted). `"prose-filename"`: the filename comes from the prose just above the block. See [Extraction notes](#extraction-notes). |
 | `extract.exclude` | no | Filenames to leave out of the run even though they carry a header (e.g. a determinism-replay helper that needs a saved history). |
 | `setup` | no | Shell-style commands run once after the server is ready and before the worker, for state the guide expects to exist but a fresh `temporal server start-dev` does not create: custom Search Attributes, extra Namespaces. A failing step fails the run (see [Setup steps](#setup-steps)). |
 | `worker` | yes | Command that starts the worker, relative to the reconstructed source dir. `python <file>` runs under the provisioned venv; for TypeScript, CLIs in `node_modules/.bin` (such as `ts-node`) are on PATH. |
 | `driver` | yes | Command that drives the scenario (the guide's "starter"), or a list of commands run in order. Output is concatenated, and the first non-zero exit stops the list. Its captured output is what assertions check. |
-| `driver_files` | no | Harness-owned files to add to the project, as `{"dest/in/project": "path/under/manifests/"}`. Use for a checker script when the guide's own program doesn't exercise the behavior it claims. Keep them in `manifests/drivers/<guide-id>/`. |
+| `driver_files` | no | Harness-owned files to add to the project, as `{"dest/in/project": "path/under/manifests/"}`. Use for a checker script when the guide's own program doesn't exercise the behavior it claims. Keep them in `manifests/drivers/<guide-id>/`. TypeScript checkers can add the shared helpers from `drivers/_shared/typescript/guide-check.ts`; see [Checkers](#checkers). |
 | `startup_wait_seconds` | no | Seconds to let the worker register before the driver runs (default 4). |
 | `driver_timeout_seconds` | no | Hard cap on the driver (default 120). |
 | `assert.stdout_contains` | yes | Exact substrings the driver's output must contain. Pick lines that prove the behavior ran. |
@@ -219,18 +219,60 @@ round-trip through Temporal's default JSON converter (it deserializes as a list 
 
 ## TypeScript guides
 
-TypeScript guides usually show `src/*.ts` files and run them with npm scripts (`npm start`, `npm run workflow`) without
-showing the `package.json` or `tsconfig.json` those scripts need. The harness supplies them:
+TypeScript guides show `src/*.ts` files and run them with npm scripts (`npm start`, `npm run workflow`). They don't
+always show the `package.json` or `tsconfig.json` those scripts need.
 
-- `package.json` with the manifest's `npm` and `npm_dev` dependencies, then `npm install`.
-- `tsconfig.json` with a conventional Node/CommonJS setup (`strict`, `esModuleInterop`, `include: ["src/**/*.ts"]`),
-  plus any `tsconfig` overrides.
+- When the guide shows a `tsconfig.json` or `package.json` in a `json` code block, with the filename in the prose just above
+  it ("Create a file named `tsconfig.json`:"), the harness uses the guide's file. The reader builds with that file, so the
+  test does too. A `package.json` from the guide gets any `npm` or `npm_dev` dependency it doesn't list, since a reader's
+  `npm install` step adds those.
+- Otherwise the harness writes them: a `package.json` with the manifest's `npm` and `npm_dev` dependencies, and a
+  `tsconfig.json` with a conventional Node/CommonJS setup (`es2021`, `strict`, `esModuleInterop`,
+  `include: ["src/**/*.ts"]`) plus any `tsconfig` overrides.
+
+Then it runs `npm install`.
 
 Write `worker` and `driver` as the commands the npm scripts would run, such as `ts-node src/worker.ts`, rather than
 `npm start`, because the scaffolded `package.json` has no scripts. ts-node type-checks as it runs, the same as a reader's
-`npm start`, so a type error in the guide fails the run.
+`npm start`, so a type error in the guide fails the run. A `driver` entry can also be a CLI command the guide tells the
+reader to run, such as `temporal workflow update execute ...`; `temporal` and the project's `node_modules/.bin` are on
+PATH.
 
-When the guide's own client only starts Workflows and exits, add a checker with `driver_files` and list it after the
-client in `driver`. The checker imports the guide's Signal and Query definitions and prints one line per claim the guide
-makes, which the manifest asserts. See `manifests/drivers/recover-without-restart/check.ts`.
+### Checkers
 
+When the guide's own client only starts Workflows and exits, or the guide claims something its client doesn't print,
+add a checker with `driver_files` and list it after the client in `driver`. The checker imports the guide's Signal,
+Query, and Update definitions and prints one line per claim, which the manifest asserts.
+
+Build it on the shared helpers in `manifests/drivers/_shared/typescript/guide-check.ts`, added through `driver_files`:
+
+```json
+"driver_files": {
+  "src/guide-check.ts": "drivers/_shared/typescript/guide-check.ts",
+  "src/check.ts": "drivers/<guide-id>/check.ts"
+}
+```
+
+| Helper | Does |
+| --- | --- |
+| `runCheck(async (client) => …)` | Connects to the dev server, runs the checks, and exits non-zero on any error. |
+| `report(label, fields)` | Prints `label key=value …`, the line an assertion or a claim's `expect` matches. Arrays print comma-separated. |
+| `waitForQuery(handle, query, done)` | Queries until `done(result)` is true, then returns the result. |
+| `waitFor(what, fn)` | Polls `fn` until it returns a value. |
+| `listWorkflowIds(client, query, expect)` | Runs a Visibility list filter, waiting until `expect` appears. |
+| `expectFailure(handle)` | Awaits a Workflow that should fail and returns the root cause, such as the `ApplicationFailure`. |
+
+A checker that has to run before and after a step the reader does by hand can take a phase argument
+(`ts-node src/check.ts before`), with the guide's CLI command between the two phases in `driver`. See
+`manifests/drivers/fixture-typescript-order-approval/check.ts` for an example.
+
+### The TypeScript fixture
+
+`fixture-typescript-order-approval` is a harness self-test, not a published guide. Its guide lives in
+`fixtures/typescript-order-approval.mdx`, outside `docs/`, so the site never builds it. It's laid out differently from
+`recover-without-restart` (`ts` fences, nested `src/` directories, its own `tsconfig.json`, an Update with a validator,
+a CLI step, and a claims ledger). Run it after changing the TypeScript support or the shared helpers:
+
+```bash
+python3 .claude/skills/docs-guide-test/scripts/run_guide_test.py fixture-typescript-order-approval
+```

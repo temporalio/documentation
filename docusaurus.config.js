@@ -342,16 +342,8 @@ module.exports = async function createConfigAsync() {
     ],
     // The Kapa Ask AI widget loads on first use, not here. See src/utils/kapa.js.
     plugins: [
-      [
-        './plugins/cloud-region-counts',
-        {
-          regionFiles: {
-            aws: 'docs/cloud/references/regions/awsregions.md',
-            gcp: 'docs/cloud/references/regions/gcpregions.md',
-            azure: 'docs/cloud/references/regions/azureregions.md',
-          },
-        },
-      ],
+      // Region page paths live in the plugin (REGION_FILES), shared with the .md pipeline.
+      './plugins/cloud-region-counts',
       [
         '@docusaurus/plugin-content-docs',
         {

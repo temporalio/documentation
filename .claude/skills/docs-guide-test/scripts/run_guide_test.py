@@ -287,11 +287,20 @@ TS_UNUSED_CODES = {"TS6133", "TS6192", "TS6196", "TS6198"}
 def setup_node_env(src_dir: Path, manifest: dict, verbose: bool) -> None:
     """Write package.json and tsconfig.json around the extracted source, then npm install.
 
-    The guide's own files win: if the guide shows a package.json or tsconfig.json
-    with a filename header, extraction already wrote it and it's left alone.
+    The guide's own files win: if the guide shows a tsconfig.json, extract_ts_project_files
+    already copied it and it's left alone. A package.json the guide shows keeps its
+    scripts and versions; the manifest only adds dependencies it doesn't list, since
+    a reader's `npm install` step would have added them.
     """
     pkg_path = src_dir / "package.json"
-    if not pkg_path.exists():
+    if pkg_path.exists():
+        pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+        for field, extra in (("dependencies", manifest.get("npm", {})), ("devDependencies", manifest.get("npm_dev", {}))):
+            for name, version in extra.items():
+                if name not in pkg.get("dependencies", {}) and name not in pkg.get("devDependencies", {}):
+                    pkg.setdefault(field, {})[name] = version
+        pkg_path.write_text(json.dumps(pkg, indent=2) + "\n", encoding="utf-8")
+    else:
         pkg = {
             "name": "guide-test",
             "version": "0.0.0",
@@ -420,6 +429,38 @@ def extract_project(
     if packages:
         log(f"created {len(packages)} package marker(s): {', '.join(packages)}")
     return extracted
+
+
+# Project files a TypeScript guide may show in a ```json block, named in the
+# prose above it ("Create a file named `tsconfig.json`:"). JSON has no comments,
+# so these can't carry the `// name` header the source files use.
+TS_PROJECT_FILES = ("tsconfig.json", "package.json")
+
+
+def extract_ts_project_files(guide_path: Path, src_dir: Path) -> list[str]:
+    """Copy the guide's own tsconfig.json and package.json into the project, if it shows them.
+
+    A reader builds with the guide's files, so the test should too: a guide whose
+    tsconfig targets es2022 compiles code the harness's es2021 default rejects.
+    setup_node_env only scaffolds the files the guide doesn't show.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        res = subprocess.run(
+            [sys.executable, str(EXTRACT_SCRIPT), str(guide_path), tmp, "--lang", "json", "--mode", "prose-filename"],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            return []
+        found = []
+        for name in TS_PROJECT_FILES:
+            path = Path(tmp) / name
+            if path.is_file():
+                shutil.copyfile(path, src_dir / name)
+                found.append(name)
+    if found:
+        log(f"using the guide's own {', '.join(found)}")
+    return found
 
 
 def read_sources(src_dir: Path, written: list[str]) -> dict[str, str]:
@@ -551,6 +592,8 @@ def _run_project(
         if extracted is None:
             return 1
         state["sources"] = read_sources(src_dir, extracted["written"])
+        if language == "typescript":
+            extract_ts_project_files(guide_path, src_dir)
 
         copy_driver_files(src_dir, manifest.get("driver_files", {}))
 
