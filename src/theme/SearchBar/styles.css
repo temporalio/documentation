@@ -36,6 +36,14 @@
   transition: all var(--ifm-transition-fast) var(--ifm-transition-timing-default);
 }
 
+/* DocSearch's own button rule starts with `all: unset`, which also removes the
+   browser's default focus ring, so keyboard users can't see when the search
+   button has focus. Match the Ask AI button's focus style. */
+.DocSearch-Button:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
 .DocSearch-Container {
   z-index: calc(var(--ifm-z-index-fixed) + 1);
 }
