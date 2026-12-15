@@ -119,7 +119,7 @@ The format you receive depends on how you access the logs:
 
 For sink delivery and HTTP responses, Temporal converts protobuf messages to JSON internally using [ProtoJSON](https://protobuf.dev/programming-guides/json/).
 The sink serializer uses `protojson` with `UseProtoNames: true`, which preserves the original protobuf field names in `snake_case`.
-The HTTP API uses ProtoJSON's default `camelCase` field names; see the [`GetAuditLogs` HTTP reference](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/account/GET/cloud/audit-logs) and its [OpenAPI schema](https://saas-api.tmprl.cloud/spec.json).
+The HTTP API uses ProtoJSON's default `camelCase` field names; see the [`GetAuditLogs` HTTP reference](https://cloud-api.docs.temporal.io/http/#tag/account/GET/cloud/audit-logs) and its [OpenAPI schema](https://cloud-api.docs.temporal.io/spec.json).
 The UI download serializes the browser's protobuf objects directly, so its JSON representation differs from both sink delivery and the HTTP API.
 
 #### Consume sink JSON
@@ -155,7 +155,7 @@ Audit logs do not capture authentication failures.
 
 For an asynchronous operation, `OK` means that Temporal Cloud accepted the API call.
 The operation can fail after the audit log event is emitted, and the event is not updated with the final outcome.
-Use [`GetAsyncOperation`](https://saas-api.tmprl.cloud/docs/httpapi.html#tag/operations/GET/cloud/operations/%7BasyncOperationId%7D) to check the operation state and failure reason.
+Use [`GetAsyncOperation`](https://cloud-api.docs.temporal.io/http/#tag/operations/GET/cloud/operations/%7BasyncOperationId%7D) to check the operation state and failure reason.
 
 The `async_operation_id` field can contain a request identifier or an async operation identifier.
 Its presence does not indicate that the API call started an asynchronous operation.

@@ -18,3 +18,16 @@ export function extractElementText(node) {
 export function extractFenceText(node) {
   return extractElementText(node).replace(/^\n/, '').replace(/\n$/, '');
 }
+
+/**
+ * Split MDX children into the code fence (the last element) and the elements
+ * before it, such as the source link Snipsync writes above a synced fence.
+ * Whitespace-only strings between elements are dropped.
+ */
+export function splitFence(children) {
+  const elements = React.Children.toArray(children).filter(
+    (child) => !(typeof child === 'string' && child.trim() === '')
+  );
+  if (elements.length === 0) return { before: [], fence: null };
+  return { before: elements.slice(0, -1), fence: elements[elements.length - 1] };
+}

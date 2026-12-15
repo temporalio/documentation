@@ -115,3 +115,116 @@ describe('selectSdkTabs', () => {
     assert.strictEqual(describeSdkSelection(result, sdk('go')), 'This page has no SDK language tabs.');
   });
 });
+
+describe('findSectionPages and formatSectionPages', () => {
+  const { findSectionPages, formatSectionPages } = require('./lib');
+  const index = {
+    sidebars: {
+      documentation: [
+        { type: 'page', title: 'Overview', path: '/' },
+        {
+          type: 'section',
+          title: 'Develop',
+          path: '/develop',
+          items: [
+            {
+              type: 'section',
+              title: 'Python SDK',
+              path: '/develop/python',
+              description: 'Build with Python.',
+              items: [
+                { type: 'page', title: 'Set up', path: '/develop/python/set-up', description: 'Install the SDK.' },
+                { type: 'page', title: 'Workflow basics', path: '/develop/python/basics' },
+                {
+                  type: 'section',
+                  title: 'Workflows',
+                  path: '/develop/python/workflows',
+                  items: [{ type: 'page', title: 'Timers', path: '/develop/python/workflows/timers' }],
+                },
+                { type: 'link', title: 'API reference', url: 'https://python.temporal.io' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const origin = 'https://docs.temporal.io';
+
+  it('lists the parent section of a page, with breadcrumb and neighbors', () => {
+    const result = findSectionPages(index, '/develop/python/basics');
+    assert.strictEqual(result.section.title, 'Python SDK');
+    assert.strictEqual(result.isOverview, false);
+    assert.deepStrictEqual(result.breadcrumb.map((n) => n.title), ['Develop', 'Python SDK']);
+    assert.strictEqual(result.previous.path, '/develop/python/set-up');
+    assert.strictEqual(result.next.path, '/develop/python/workflows');
+    assert.strictEqual(
+      formatSectionPages(result, '/develop/python/basics', origin),
+      [
+        '# Python SDK',
+        '',
+        'Location: Develop > Python SDK',
+        '',
+        'Build with Python.',
+        '',
+        'Section overview: [Python SDK](https://docs.temporal.io/develop/python)',
+        '',
+        'Pages in this section, in sidebar order:',
+        '',
+        '- [Set up](https://docs.temporal.io/develop/python/set-up): Install the SDK.',
+        '- [Workflow basics](https://docs.temporal.io/develop/python/basics) (this page)',
+        '- Subsection [Workflows](https://docs.temporal.io/develop/python/workflows), 2 pages',
+        '- [API reference](https://python.temporal.io) (external link)',
+        '',
+        'Previous page: [Set up](https://docs.temporal.io/develop/python/set-up)',
+        'Next page: [Workflows](https://docs.temporal.io/develop/python/workflows)',
+      ].join('\n'),
+    );
+  });
+
+  it("lists a section's own pages when the page is its overview", () => {
+    const result = findSectionPages(index, '/develop/python');
+    assert.strictEqual(result.isOverview, true);
+    assert.strictEqual(result.items.length, 4);
+    assert.match(formatSectionPages(result, '/develop/python', origin), /Section overview: \[Python SDK\]\(.*\) \(this page\)/);
+  });
+
+  it('lists the top level for a page outside any section', () => {
+    const result = findSectionPages(index, '/');
+    assert.strictEqual(result.section, null);
+    assert.strictEqual(result.previous, null);
+    assert.match(formatSectionPages(result, '/', origin), /^# Top-level pages/);
+  });
+
+  it('returns null for a page not in the sidebar', () => {
+    assert.strictEqual(findSectionPages(index, '/nowhere'), null);
+  });
+});
+
+describe('withUsageBeacon', () => {
+  const { withUsageBeacon } = require('./lib');
+
+  it('reports success, isError results, and thrown errors without changing the result', async () => {
+    const sent = [];
+    const send = (name, ok) => sent.push([name, ok]);
+    const ok = withUsageBeacon({ name: 'a', execute: async (x) => ({ content: [x], isError: false }) }, send);
+    assert.deepStrictEqual(await ok.execute('hi'), { content: ['hi'], isError: false });
+    const failed = withUsageBeacon({ name: 'b', execute: async () => ({ isError: true }) }, send);
+    await failed.execute();
+    const thrown = withUsageBeacon({ name: 'c', execute: async () => { throw new Error('boom'); } }, send);
+    await assert.rejects(thrown.execute(), /boom/);
+    assert.deepStrictEqual(sent, [['a', true], ['b', false], ['c', false]]);
+  });
+
+  it('keeps the other tool fields and ignores a failing send', async () => {
+    const tool = { name: 'a', description: 'd', inputSchema: {}, execute: async () => 'r' };
+    const wrapped = withUsageBeacon(tool, () => { throw new Error('offline'); });
+    assert.strictEqual(wrapped.description, 'd');
+    assert.strictEqual(await wrapped.execute(), 'r');
+  });
+
+  it('returns objects without execute unchanged', () => {
+    const tool = { name: 'a' };
+    assert.strictEqual(withUsageBeacon(tool, () => {}), tool);
+  });
+});

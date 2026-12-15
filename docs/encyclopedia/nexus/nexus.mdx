@@ -60,7 +60,7 @@ See the SDK feature guides for your language:
 
 <SdkGuideLinks
   path="nexus/feature-guide"
-  filter={['go', 'java', 'python', 'typescript', 'dotnet']}
+  filter={['go', 'java', 'python', 'typescript', 'dotnet', 'rust']}
   title="Nexus"
 />
 

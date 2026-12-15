@@ -82,7 +82,8 @@ See [how Nexus works](/nexus) for an architectural overview, then follow an SDK 
   [Java](/develop/java/nexus) |
   [Python](/develop/python/nexus) |
   [TypeScript](/develop/typescript/nexus) |
-  [.NET](/develop/dotnet/nexus)
+  [.NET](/develop/dotnet/nexus) |
+  [Rust](/develop/rust/nexus)
 
 :::
 
