@@ -459,7 +459,15 @@ module.exports = async function createConfigAsync() {
                 description:
                   'Development guidance that applies across SDKs (worker performance, safe deployments, plugins).',
               },
-              { path: 'cloud', title: 'Temporal Cloud', description: 'Deploy and manage Temporal Cloud' },
+              {
+                path: 'cloud',
+                title: 'Temporal Cloud',
+                description: 'Deploy and manage Temporal Cloud',
+                // The Ops API page lives at /ops, outside the cloud/ prefix.
+                pages: ['ops'],
+                // The `temporal cloud` CLI reference stays in cli/llms.txt and is listed here too.
+                alsoList: ['cli/command-reference/cloud', 'cli/cloud'],
+              },
               {
                 path: 'evaluate',
                 title: 'Evaluating Temporal',

@@ -420,6 +420,45 @@ or [tcld namespace certificate-filters](/cloud/tcld/namespace/#certificate-filte
 commands. For more information, see
 [How to manage certificate filters in Temporal Cloud](/cloud/certificates#manage-certificate-filters).
 
+### Add custom Search Attributes to a Namespace in Temporal Cloud {/* #custom-search-attributes */}
+
+Add a [custom Search Attribute](/search-attribute#custom-search-attribute) to a Temporal Cloud Namespace in one of these
+ways:
+
+- In the Temporal Cloud UI, edit the Namespace as described in
+  [Manage Namespaces using Temporal Cloud UI](#manage-namespaces-in-temporal-cloud-using-temporal-cloud-ui).
+- With the Temporal Cloud extension, run
+  [`temporal cloud namespace search-attribute create`](/cli/command-reference/cloud/namespace#search-attribute-create).
+  [Install the extension](/cli/setup-cli#install-the-temporal-cloud-extension) first; the Temporal CLI doesn't include
+  it.
+- With tcld, run [`tcld namespace search-attributes add`](/cloud/tcld/namespace/#search-attributes).
+- With the [Cloud Ops API](/ops), call `UpdateNamespace` (`POST /cloud/namespaces/{namespace}`) with the new
+  attribute added to `spec.searchAttributes`, a map of attribute name to type. Send the Namespace's current
+  `resourceVersion`, which `GetNamespace` returns.
+
+For example, to add a `Keyword` Search Attribute named `CustomSA`:
+
+```
+temporal cloud namespace search-attribute create \
+  --namespace <namespace>.<account> \
+  --name CustomSA \
+  --type Keyword
+```
+
+:::caution
+
+Use one of the methods above, not `temporal operator search-attribute create` or `temporal operator search-attribute list`.
+Temporal Cloud doesn't serve those commands, so against a Cloud Namespace they return `Request unauthorized` even with
+an Admin API key.
+
+:::
+
+To rename a custom Search Attribute, run
+[`temporal cloud namespace search-attribute rename`](/cli/command-reference/cloud/namespace#search-attribute-rename) or
+[`tcld namespace search-attributes rename`](/cloud/tcld/namespace/#search-attributes), or call the Ops API's
+`RenameCustomSearchAttribute`. You can't delete a custom Search Attribute yourself on Temporal Cloud. To delete one,
+contact [Support](https://support.temporal.io).
+
 ## How to delete a Namespace in Temporal Cloud {/* #delete-a-namespace */}
 
 :::info
