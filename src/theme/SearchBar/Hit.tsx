@@ -4,6 +4,7 @@ import { useHistory } from '@docusaurus/router';
 import { PageIcon, AnchorIcon, ExternalSiteIcon, TreeBranch } from './Icons';
 import { trackSearchClick } from './trackSearchEvent';
 import { getSectionLabel } from './sectionLabel';
+import { useSearchAnalytics } from './SearchAnalytics';
 
 interface HitProps {
   hit: any;
@@ -16,6 +17,8 @@ interface HitProps {
   showSinglePath?: boolean;
   titleAttribute?: string;
   externalSite?: boolean;
+  referenceLanguage?: string;
+  referencePromoted?: boolean;
   sendEvent: (eventType: string, hit: any, eventName: string) => void;
 }
 
@@ -67,9 +70,12 @@ export function Hit({
   showSinglePath,
   titleAttribute,
   externalSite,
+  referenceLanguage,
+  referencePromoted,
   sendEvent,
 }: HitProps) {
   const history = useHistory();
+  const analytics = useSearchAnalytics();
   const hitRef = useRef<HTMLAnchorElement>(null);
 
   const hierarchyAttribute = getHierarchyAttribute(hit);
@@ -79,9 +85,9 @@ export function Hit({
     : hit.hierarchy?.[hierarchyAttribute.replace('hierarchy.', '')] || '';
   const sectionLabel = getSectionLabel(resultTitle, hit, languageLabel);
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    trackSearchClick(sendEvent, hit);
+    trackSearchClick(sendEvent, hit, analytics?.clickProperties(e.currentTarget));
     const fullUrl = hit.url || hit.objectID;
     try {
       const url = new URL(fullUrl, window.location.origin);
@@ -122,6 +128,8 @@ export function Hit({
       onClick={handleClick}
       className={hitClassName}
       data-search-hit-id={hit.objectID}
+      data-sdk-reference-language={referenceLanguage}
+      data-sdk-reference-promoted={referencePromoted}
       tabIndex={-1}
       role="option"
       aria-selected={isSelected}

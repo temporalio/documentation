@@ -12,6 +12,8 @@ import { Hit } from './Hit';
 import { ExternalSiteIcon } from './Icons';
 import { SDKS } from '../../constants/sdks';
 import { trackSearchClick } from './trackSearchEvent';
+import { useSearchAnalytics } from './SearchAnalytics';
+import { isExactSymbol } from './searchSymbol';
 
 const indexedSdkIds = ['go', 'dotnet', 'php', 'python', 'ruby', 'rust', 'typescript'];
 const SDK_REFERENCE_LANGUAGES = SDKS.filter(({ id }) => indexedSdkIds.includes(id)).map(
@@ -44,20 +46,6 @@ function referenceIndexId(language: string) {
 
 export function referenceSectionId(language: string) {
   return `${language}-reference`;
-}
-
-function normalizeSymbol(symbol: string): string {
-  return symbol.trim().replace(/\(\)$/, '').replace(/^(?:\\|::)/, '').replace(/::|[#\\]/g, '.').toLowerCase();
-}
-
-function isExactSymbol(query: string, symbol?: string): boolean {
-  const name = normalizeSymbol(query);
-  // A qualified name can identify a member without its package prefix.
-  // Generic terms such as "worker" or "create" keep documentation first.
-  if (!/^(?:[a-z_$][\w$]*\.)+[a-z_$][\w$]*[!?=]?$/.test(name)) return false;
-  if (!symbol) return false;
-  const qualifiedSymbol = normalizeSymbol(symbol);
-  return qualifiedSymbol === name || qualifiedSymbol.endsWith(`.${name}`);
 }
 
 export function useReferenceSearch(query: string, selectedLanguages: string[]) {
@@ -160,6 +148,7 @@ function ReferenceHeading({
 
 function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits<ReferenceHit>(infiniteHitsOptions);
+  const analytics = useSearchAnalytics();
   const [expandedQuery, setExpandedQuery] = useState<string>();
   const id = referenceSectionId(group.id);
   const titleId = `${modal ? 'modal-' : ''}${id}-title`;
@@ -193,6 +182,8 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
               hit={hit}
               titleAttribute="symbol"
               externalSite
+              referenceLanguage={group.id}
+              referencePromoted={group.promoted}
               isSelected={hit.objectID === modal.selectedHitId}
               onNavigate={modal.onClose}
               sendEvent={sendEvent}
@@ -203,7 +194,13 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
           <a
             className="sdk-reference-more"
             href={`/search?q=${encodeURIComponent(query)}#${id}`}
-            onClick={modal.onClose}
+            onClick={(event) => {
+              analytics?.moreResults(group.id, 'open_search_page');
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                analytics?.continueInSearchPage(query);
+              }
+              modal.onClose();
+            }}
           >
             See more {group.label} results
           </a>
@@ -213,6 +210,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   }
 
   const handleShowMore = () => {
+    analytics?.moreResults(group.id, 'expand');
     if (group.promoted) setExpandedQuery(query);
     if (visibleHits.length === items.length) showMore();
   };
@@ -230,7 +228,10 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
           className="sdk-reference-result"
           href={hit.url}
           aria-description="External site"
-          onClick={() => trackSearchClick(sendEvent, hit)}
+          data-search-hit-id={hit.objectID}
+          data-sdk-reference-language={group.id}
+          data-sdk-reference-promoted={group.promoted && isExactSymbol(query, hit.symbol)}
+          onClick={(event) => trackSearchClick(sendEvent, hit, analytics?.clickProperties(event.currentTarget))}
         >
           <Highlight attribute="symbol" hit={hit} />
           <ExternalSiteIcon />

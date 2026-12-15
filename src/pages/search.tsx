@@ -6,6 +6,7 @@ import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import aa from '../theme/SearchBar/algoliaInsights';
 import { useAnalyticsConsent } from '../theme/SearchBar/useAnalyticsConsent';
 import { trackSearchClick, trackNoResults } from '../theme/SearchBar/trackSearchEvent';
+import { SearchAnalyticsProvider, useSearchAnalytics, useSearchResultsAnalytics } from '../theme/SearchBar/SearchAnalytics';
 import {
   SDK_LANGUAGES,
   getInitialLanguageFilter,
@@ -69,14 +70,15 @@ function SearchResultItem({
   sendEvent: (eventType: string, hit: any, eventName: string) => void;
 }) {
   const history = useHistory();
+  const analytics = useSearchAnalytics();
   const hierarchyAttr = getHierarchyAttribute(hit);
   const breadcrumbs = getBreadcrumbPath(hit);
   const resultTitle = hit.hierarchy?.[hierarchyAttr.replace('hierarchy.', '')] || '';
   const sectionLabel = getSectionLabel(resultTitle, hit, getLanguageLabel(hit));
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    trackSearchClick(sendEvent, hit);
+    trackSearchClick(sendEvent, hit, analytics?.clickProperties(e.currentTarget));
     const fullUrl = hit.url || hit.objectID;
     try {
       const url = new URL(fullUrl, window.location.origin);
@@ -92,7 +94,7 @@ function SearchResultItem({
   };
 
   return (
-    <a href={hit.url || hit.objectID} onClick={handleClick} className="search-page-result">
+    <a href={hit.url || hit.objectID} onClick={handleClick} className="search-page-result" data-search-hit-id={hit.objectID}>
       <div className="search-page-result-title">
         <Highlight attribute={hierarchyAttr} hit={hit} />
         {sectionLabel && <span className="search-page-result-section"> - {sectionLabel}</span>}
@@ -120,6 +122,7 @@ function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string
   const references = useReferenceSearch(query, selectedLanguages);
   const { nbHits } = useStats();
   const hasReferences = references.count > 0;
+  useSearchResultsAnalytics(query, selectedLanguages, references.settled);
 
   useEffect(() => {
     if (query && references.settled && nbHits === 0 && !hasReferences) {
@@ -290,14 +293,19 @@ function LanguageFilter({
   selectedLanguages: string[];
   onLanguageChange: (languages: string[]) => void;
 }) {
+  const analytics = useSearchAnalytics();
+
   const toggleLanguage = (langId: string) => {
-    const newSelection = selectedLanguages.includes(langId)
+    const selected = selectedLanguages.includes(langId);
+    const newSelection = selected
       ? selectedLanguages.filter((id) => id !== langId)
       : [...selectedLanguages, langId];
+    analytics?.filterChanged(newSelection, selected ? 'deselect' : 'select', langId);
     onLanguageChange(newSelection);
   };
 
   const clearAll = () => {
+    analytics?.filterChanged([], 'clear');
     onLanguageChange([]);
   };
 
@@ -341,6 +349,7 @@ function SearchPageContent() {
   const initialQuery = params.get('q') || '';
 
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(() => getInitialLanguageFilter());
+  const searchRoot = useRef<HTMLDivElement>(null);
   // Without analytics consent, InstantSearch's insights middleware never
   // fires (no insightsClient), so no "Hits Viewed"/click events reach Algolia.
   const hasAnalyticsConsent = useAnalyticsConsent();
@@ -361,7 +370,7 @@ function SearchPageContent() {
       : undefined;
 
   return (
-    <div className="search-page-container">
+    <div className="search-page-container" ref={searchRoot}>
       <h1 className="search-page-title">Search results{initialQuery && <> for "{initialQuery}"</>}</h1>
       <InstantSearch
         searchClient={searchClient}
@@ -388,8 +397,10 @@ function SearchPageContent() {
           ]}
         />
         <SearchInput />
-        <LanguageFilter selectedLanguages={selectedLanguages} onLanguageChange={handleLanguageChange} />
-        <SearchResultsSection selectedLanguages={selectedLanguages} />
+        <SearchAnalyticsProvider surface="page" enabled={hasAnalyticsConsent} root={searchRoot}>
+          <LanguageFilter selectedLanguages={selectedLanguages} onLanguageChange={handleLanguageChange} />
+          <SearchResultsSection selectedLanguages={selectedLanguages} />
+        </SearchAnalyticsProvider>
       </InstantSearch>
     </div>
   );

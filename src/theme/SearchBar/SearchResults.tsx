@@ -3,6 +3,7 @@ import { useSearchBox, useStats } from 'react-instantsearch';
 import { GroupedHits } from './GroupedHits';
 import AskAIButton from './AskAIButton';
 import { trackNoResults } from './trackSearchEvent';
+import { useSearchAnalytics, useSearchResultsAnalytics } from './SearchAnalytics';
 import { DOCS_BEFORE_FILTERED_REFERENCES, SdkReferenceResults, useReferenceSearch } from './SdkReferenceResults';
 
 interface SearchResultsProps {
@@ -21,6 +22,8 @@ export function SearchResults({ onClose, selectedHitId, selectedLanguages, onRes
   const { nbHits } = useStats();
   const references = useReferenceSearch(query, selectedLanguages);
   const totalHits = nbHits + references.count;
+  const analytics = useSearchAnalytics();
+  useSearchResultsAnalytics(query, selectedLanguages, references.settled);
 
   // Notify parent when results change
   useEffect(() => {
@@ -34,6 +37,7 @@ export function SearchResults({ onClose, selectedHitId, selectedLanguages, onRes
   }, [query, references.settled, totalHits]);
 
   const handleSeeAllResults = () => {
+    analytics?.continueInSearchPage(query);
     onClose();
     window.location.href = `/search?q=${encodeURIComponent(query)}`;
   };

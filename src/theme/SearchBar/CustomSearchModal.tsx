@@ -8,6 +8,7 @@ import { LanguageFilter } from './LanguageFilter';
 import { SearchResults } from './SearchResults';
 import { SearchFooter } from './SearchFooter';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
+import { SearchAnalyticsProvider } from './SearchAnalytics';
 
 // Stable references: an inline object literal would be a new object on every
 // render, which resets the insights middleware's dedup cache and re-fires
@@ -219,18 +220,20 @@ export function CustomSearchModal({
               </svg>
             </button>
           </div>
-          <LanguageFilter
-            selectedLanguages={selectedLanguages}
-            onLanguageChange={onLanguageChange}
-            isCollapsed={isFilterCollapsed}
-            onToggleCollapse={handleToggleCollapse}
-          />
-          <SearchResults
-            onClose={onClose}
-            selectedHitId={selectedHitId}
-            selectedLanguages={selectedLanguages}
-            onResultsChange={handleResultsChange}
-          />
+          <SearchAnalyticsProvider surface="modal" enabled={hasAnalyticsConsent} root={modalRef}>
+            <LanguageFilter
+              selectedLanguages={selectedLanguages}
+              onLanguageChange={onLanguageChange}
+              isCollapsed={isFilterCollapsed}
+              onToggleCollapse={handleToggleCollapse}
+            />
+            <SearchResults
+              onClose={onClose}
+              selectedHitId={selectedHitId}
+              selectedLanguages={selectedLanguages}
+              onResultsChange={handleResultsChange}
+            />
+          </SearchAnalyticsProvider>
           <SearchFooter />
           {/* Screen reader announcements */}
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
