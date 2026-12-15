@@ -286,8 +286,10 @@ Disable Standalone Activity export in any of the following ways:
 - **Temporal CLI:** Pass `--disable-standalone-activity-export` to `temporal cloud namespace export s3 create`, `temporal cloud namespace export s3 update`, `temporal cloud namespace export gcs create`, or `temporal cloud namespace export gcs update`.
   Requires Temporal Cloud CLI v0.3.0 or later.
 - **Cloud Ops API:** Set `filter.disable_standalone_activity_export` to `true` on `ExportSinkSpec` in `CreateNamespaceExportSink` or `UpdateNamespaceExportSink`.
-- **Terraform:** Set `filter.disable_standalone_activity_export = true` on the `temporalcloud_namespace_export_sink` resource.
-  Requires Terraform provider v1.14.0 or later.
+
+During Pre-release, the [Terraform provider](/cloud/terraform-provider) doesn't support disabling Standalone Activity export.
+Export sinks managed with Terraform export Standalone Activity Executions by default.
+Use the Temporal Cloud UI, Temporal CLI, or Cloud Ops API to disable it.
 
 For example, with the Temporal CLI:
 

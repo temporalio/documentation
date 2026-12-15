@@ -215,8 +215,9 @@ tcld n export gcs g -n test.ns --sink-name test-sink
 ### Using `terraform`
 
 See the [Terraform export support](https://registry.terraform.io/providers/temporalio/temporalcloud/latest/docs/resources/namespace_export_sink) for setup instructions.
-To export Workflow Executions only, set `filter.disable_standalone_activity_export = true` on the `temporalcloud_namespace_export_sink` resource.
-This filter requires Terraform provider v1.14.0 or later.
+During Pre-release, Terraform doesn't support disabling Standalone Activity export.
+To export Workflow Executions only, use the Temporal Cloud UI, Temporal CLI, or Cloud Ops API.
+See [Choose which Executions to export](/cloud/export#execution-types).
 
 
 ### Next steps
