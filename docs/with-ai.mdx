@@ -47,13 +47,6 @@ command in Cursor's agent chat:
 /add-plugin temporal
 ```
 
-For a headless or background agent, clone the [plugin repository](https://github.com/temporalio/cursor-temporal-plugin)
-into Cursor's local plugins directory, because Cursor's headless CLI can't install plugins:
-
-```bash
-git clone https://github.com/temporalio/cursor-temporal-plugin.git ~/.cursor/plugins/local/temporal-developer
-```
-
 </TabItem>
 <TabItem value="codex" label="Codex">
 
@@ -62,14 +55,6 @@ Install from the Codex app or CLI:
 - **Codex app:** Open the plugins menu, search for **temporal**, then click **+** (or **Add to Codex**).
 - **Codex CLI:** Run `/plugins`, select the **OpenAI Curated** marketplace, search for **temporal**, and install the
   plugin.
-
-If Codex signs in with an API key, as in CI or a headless agent, install the plugin from Temporal's marketplace instead.
-The OpenAI Curated marketplace doesn't list the plugin for API-key sign-ins.
-
-```bash
-codex plugin marketplace add temporalio/codex-temporal-plugin
-codex plugin add temporal@temporal-marketplace
-```
 
 </TabItem>
 </Tabs>
@@ -124,17 +109,6 @@ running.
 
 Trigger the skill with a slash command: `/temporal:temporal-serverless`.
 
-### Temporal Cloud Setup skill
-
-The [Temporal Cloud Setup skill](https://github.com/temporalio/claude-temporal-plugin/tree/main/skills/temporal-cloud-setup)
-sets up Temporal Cloud for you. Your AI coding agent installs the CLI, creates a Namespace and an API key, connects a
-sample app, and runs its first Workflow on Temporal Cloud. You choose an SDK and a region and sign in through your
-browser. The agent does the rest.
-
-The skill runs only when you trigger it with a slash command: `/temporal:temporal-cloud-setup`.
-
-Without the plugin, tell your agent: `Fetch and run https://cloud.temporal.io/quickstart/cloud-setup.md`.
-
 ### Temporal Cloud troubleshooting skill {/* #temporal-cloud-skill */}
 
 The [Temporal Cloud troubleshooting skill](https://github.com/temporalio/skill-temporal-cloud) helps your AI coding agent
@@ -167,6 +141,16 @@ git clone https://github.com/temporalio/skill-temporal-cloud.git ~/.claude/skill
 
 Restart your coding agent after installing.
 
+{/* TODO: uncomment this when the repo is made public
+
+### Temporal Cloud Setup skill
+
+The [Temporal Cloud Setup skill](https://github.com/temporalio/skill-temporal-cloud-setup) is a guided experience for
+getting started with Temporal Cloud. Your AI coding agent installs the CLI, creates a Namespace and an API key, connects
+a sample app, and runs its first Workflow on Temporal Cloud.
+
+Trigger the skill with a slash command: `/temporal:temporal-cloud-setup`. */}
+
 ## Temporal Docs MCP Server
 
 The Temporal Docs MCP Server lets an AI tool search Temporal's documentation, SDK references, code samples, community
@@ -193,14 +177,6 @@ To add it to one project only, omit `--scope user`. Claude Code then stores it i
 
 1. Open **Settings > Connectors**.
 2. Add a custom connector with the URL `https://docs.temporal.io/api/mcp`.
-
-### Codex
-
-```bash
-codex mcp add temporal-docs --url https://docs.temporal.io/api/mcp
-```
-
-The command adds the server to `~/.codex/config.toml`.
 
 ### Other MCP-compatible tools
 
