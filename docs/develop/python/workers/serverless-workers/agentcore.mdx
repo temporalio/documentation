@@ -65,8 +65,9 @@ Python Worker, then set `deployment_config` to declare its Worker Deployment Ver
 ```
 <!--SNIPEND-->
 
-`TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_BUILD_ID` must match the Worker Deployment Version that you create with
-`temporal worker deployment create-version`. Configure that Worker Deployment Version with the AgentCore Runtime
+`TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_BUILD_ID` must match the Worker Deployment Version that you
+[create in the deployment guide](/production-deployment/worker-deployments/serverless-workers/agentcore#create-worker-deployment-version).
+Configure that Worker Deployment Version with the AgentCore Runtime
 endpoint that Temporal invokes. For the endpoint configuration, see
 [Worker Versioning](/serverless-workers/agentcore#worker-versioning).
 

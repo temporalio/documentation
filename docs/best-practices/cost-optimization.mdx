@@ -201,12 +201,12 @@ Use `SignalWithStart` instead of separate `StartWorkflow` and `SignalWorkflow` c
 
 ## Storage optimization
 
-[Storage costs](/cloud/pricing#storage) are divided into Active Storage (open Workflows) and Retained Storage (closed Workflow History during retention period).
+[Storage costs](/cloud/pricing#storage) are divided into Active Storage (open Executions) and Retained Storage (closed Executions during the retention period).
 Active Storage is significantly more expensive than Retained Storage.
 
 ### Active Storage
 
-Active Storage applies to open Workflows and their Event Histories.
+Active Storage applies to open Executions, such as running Workflow Executions.
 The following sections detail optimization opportunities for Active Storage.
 
 #### Continue-As-New
@@ -235,11 +235,9 @@ A Schedule that can no longer take scheduled Actions keeps contributing until [a
 - Deleting a Schedule reduces Active Storage, but its closed history still counts toward Retained Storage for your Namespace's retention period.
 - Deleting a Schedule doesn't affect Workflow Executions it already started; those continue to follow normal Active/Retained Storage rules based on their own state.
 
-See [Storage pricing](/cloud/pricing#payg-storage-pricing) for details on how Schedules affect your bill.
-
 ### Retained Storage
 
-Retained Storage applies to closed Workflow History during the retention period.
+Retained Storage applies to closed Executions, such as closed Workflow Executions, during the retention period.
 The following sections detail optimization opportunities for Retained Storage.
 
 #### Retention periods

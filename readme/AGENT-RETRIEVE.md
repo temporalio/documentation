@@ -5,8 +5,7 @@ Kapa's Retrieval API with a server-side key and returns the matching passages fr
 
 It's an **experiment**. The question is whether agents find and use a search URL that's advertised only where agents
 read (`llms.txt`, hidden page text, and the per-page `.md` files), and which of those surfaces they find it through.
-Agents that can complete an MCP OAuth flow can use the [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai)
-instead. This endpoint is for the ones that can't.
+Agents that speak MCP can use the [MCP endpoint](#mcp-endpoint-apimcp) instead, which runs the same search.
 
 ## Request and response
 
@@ -111,10 +110,13 @@ IP changes counts more than once. A cache hit never reaches Kapa, so it isn't co
 
 ## MCP endpoint (`/api/mcp`)
 
-`https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. The Kapa-hosted
-[Temporal Docs MCP Server](https://temporal.mcp.kapa.ai) needs a Google or GitHub OAuth sign-in. This endpoint is for
-agents and harnesses that can't complete one, such as headless runs and CI. `https://docs.temporal.io/mcp` is a permanent
-redirect to it in `vercel.json`. A 308 keeps the method, so clients that follow redirects work from either URL.
+`https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. It's the
+Temporal Docs MCP Server that [Develop with AI](../docs/with-ai.mdx#temporal-docs-mcp-server) and `llms.txt` tell
+readers to add, and the Kapa widget's MCP button points to it. The Kapa-hosted server at `https://temporal.mcp.kapa.ai`
+also searches community Slack answers and needs a Google or GitHub OAuth sign-in. Neither Develop with AI nor
+`llms.txt` lists it.
+`https://docs.temporal.io/mcp` is a permanent redirect to `/api/mcp` in `vercel.json`. A 308 keeps the method, so
+clients that follow redirects work from either URL.
 
 It's a façade over the same search code, not a pass-through to Kapa's MCP server. A pass-through would skip
 `RETRIEVE_URL_ALLOWLIST`, the request log, and the hashed user IDs.

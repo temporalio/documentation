@@ -63,18 +63,21 @@ Eager Workflow Start is enabled by default in Temporal Cloud and in self-hosted 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
+<!--SNIPSTART python-pattern-eager-workflow-start-starter-->
+[python-sandbox/design-patterns/eager-workflow-start/starter.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/eager-workflow-start/starter.py)
+```py
 # starter.py — starts the Worker in the same process, then executes the Workflow eagerly
 import asyncio
+
 from temporalio.client import Client
 from temporalio.worker import Worker
+
+from activities import settle_transaction, validate_transaction
+from shared import TASK_QUEUE, Transaction, TransactionRequest
 from workflows import TransactionWorkflow
-from activities import validate_transaction, settle_transaction
-from shared import TASK_QUEUE, TransactionRequest
 
-async def main():
-    client = await Client.connect("localhost:7233")
 
+async def run_transaction(client: Client) -> Transaction:
     # The Worker must share this process and client for eager dispatch to work.
     async with Worker(
         client,
@@ -82,118 +85,163 @@ async def main():
         workflows=[TransactionWorkflow],
         activities=[validate_transaction, settle_transaction],
     ):
-        result = await client.execute_workflow(
+        return await client.execute_workflow(
             TransactionWorkflow.run,
             TransactionRequest(amount=100.00, currency="USD"),
             id="eager-workflow-start-demo",
             task_queue=TASK_QUEUE,
             request_eager_start=True,  # Dispatch first WorkflowTask inline
         )
-        print(f"Transaction complete: ID={result.id} Status={result.status}")
+
+
+async def main():
+    client = await Client.connect("localhost:7233")
+    result = await run_transaction(client)
+    print(f"Transaction complete: ID={result.id} Status={result.status}")
+
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-eager-workflow-start-starter-->
+[go-sandbox/design-patterns/eager-workflow-start/starter/main.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/eager-workflow-start/starter/main.go)
 ```go
 // starter.go — starts the Worker in the same process, then executes the Workflow eagerly
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
+	. "my-org/quickstart/design-patterns/eager-workflow-start"
+)
+
 func main() {
-    c, err := client.Dial(client.Options{})
-    if err != nil {
-        log.Fatalln("Unable to create Temporal client:", err)
-    }
-    defer c.Close()
+	c, err := client.Dial(client.Options{})
+	if err != nil {
+		log.Fatalln("Unable to create Temporal client:", err)
+	}
+	defer c.Close()
 
-    // Start the Worker non-blocking — it must share this process and client.
-    w := worker.New(c, TaskQueue, worker.Options{})
-    w.RegisterWorkflow(TransactionWorkflow)
-    w.RegisterActivity(ValidateTransaction)
-    w.RegisterActivity(SettleTransaction)
-    if err := w.Start(); err != nil {
-        log.Fatalln("Unable to start worker:", err)
-    }
-    defer w.Stop()
+	result, err := runTransaction(c)
+	if err != nil {
+		log.Fatalln("Workflow failed:", err)
+	}
+	fmt.Printf("Transaction complete: ID=%s Status=%s\n", result.ID, result.Status)
+}
 
-    run, err := c.ExecuteWorkflow(context.Background(), client.StartWorkflowOptions{
-        ID:               "eager-workflow-start-demo",
-        TaskQueue:        TaskQueue,
-        EnableEagerStart: true, // Dispatch first WorkflowTask inline
-    }, TransactionWorkflow, TransactionRequest{Amount: 100.00, Currency: "USD"})
-    if err != nil {
-        log.Fatalln("Failed to start workflow:", err)
-    }
+func runTransaction(c client.Client) (Transaction, error) {
+	// Start the Worker non-blocking — it must share this process and client.
+	w := worker.New(c, TaskQueue, worker.Options{})
+	w.RegisterWorkflow(TransactionWorkflow)
+	w.RegisterActivity(ValidateTransaction)
+	w.RegisterActivity(SettleTransaction)
+	if err := w.Start(); err != nil {
+		return Transaction{}, fmt.Errorf("unable to start worker: %w", err)
+	}
+	defer w.Stop()
 
-    var result Transaction
-    if err := run.Get(context.Background(), &result); err != nil {
-        log.Fatalln("Workflow failed:", err)
-    }
-    fmt.Printf("Transaction complete: ID=%s Status=%s\n", result.ID, result.Status)
+	run, err := c.ExecuteWorkflow(context.Background(), client.StartWorkflowOptions{
+		ID:               "eager-workflow-start-demo",
+		TaskQueue:        TaskQueue,
+		EnableEagerStart: true, // Dispatch first WorkflowTask inline
+	}, TransactionWorkflow, TransactionRequest{Amount: 100.00, Currency: "USD"})
+	if err != nil {
+		return Transaction{}, fmt.Errorf("failed to start workflow: %w", err)
+	}
+
+	var result Transaction
+	err = run.Get(context.Background(), &result)
+	return result, err
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-eager-workflow-start-starter-->
+[java-sandbox/design-patterns/eager-workflow-start/src/main/java/io/temporal/docs/designpatterns/eagerworkflowstart/Starter.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/eager-workflow-start/src/main/java/io/temporal/docs/designpatterns/eagerworkflowstart/Starter.java)
 ```java
 // Starter.java — starts the Worker in the same process, then executes the Workflow eagerly
+import io.temporal.client.WorkflowClient;
+import io.temporal.client.WorkflowOptions;
+import io.temporal.serviceclient.WorkflowServiceStubs;
+import io.temporal.worker.Worker;
+import io.temporal.worker.WorkerFactory;
+
 public class Starter {
-    public static void main(String[] args) {
-        WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
-        WorkflowClient client = WorkflowClient.newInstance(service);
+  public static void main(String[] args) {
+    WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
+    WorkflowClient client = WorkflowClient.newInstance(service);
 
-        // The Worker must share this process and client for eager dispatch.
-        WorkerFactory factory = WorkerFactory.newInstance(client);
-        io.temporal.worker.Worker worker = factory.newWorker(Shared.TASK_QUEUE);
-        worker.registerWorkflowImplementationTypes(TransactionWorkflow.Impl.class);
-        worker.registerActivitiesImplementations(new Activities.Impl());
-        factory.start();
+    Transaction result = runTransaction(client);
+    System.out.printf(
+        "Transaction complete: ID=%s Status=%s%n", result.id(), result.status());
+    service.shutdown();
+  }
 
-        TransactionWorkflow workflow = client.newWorkflowStub(
-            TransactionWorkflow.class,
-            WorkflowOptions.newBuilder()
-                .setTaskQueue(Shared.TASK_QUEUE)
-                .setWorkflowId("eager-workflow-start-demo")
-                .setDisableEagerExecution(false) // false = enable eager dispatch
-                .build()
-        );
+  public static Transaction runTransaction(WorkflowClient client) {
+    // The Worker must share this process and client for eager dispatch.
+    WorkerFactory factory = WorkerFactory.newInstance(client);
+    Worker worker = factory.newWorker(Shared.TASK_QUEUE);
+    worker.registerWorkflowImplementationTypes(TransactionWorkflowImpl.class);
+    worker.registerActivitiesImplementations(new ActivitiesImpl());
+    factory.start();
 
-        Shared.Transaction result = workflow.processTransaction(
-            new Shared.TransactionRequest(100.00, "USD"));
-        System.out.printf("Transaction complete: ID=%s Status=%s%n",
-            result.id(), result.status());
+    try {
+      TransactionWorkflow workflow =
+          client.newWorkflowStub(
+              TransactionWorkflow.class,
+              WorkflowOptions.newBuilder()
+                  .setTaskQueue(Shared.TASK_QUEUE)
+                  .setWorkflowId("eager-workflow-start-demo")
+                  .setDisableEagerExecution(false) // false = enable eager dispatch
+                  .build());
 
-        factory.shutdown();
+      return workflow.processTransaction(new TransactionRequest(100.00, "USD"));
+    } finally {
+      factory.shutdown();
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
+<!--SNIPSTART typescript-pattern-eager-workflow-start-starter-->
+[typescript-sandbox/src/design-patterns/eager-workflow-start/starter.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/eager-workflow-start/starter.ts)
+```ts
 // starter.ts — starts the Worker in the same process, then executes the Workflow eagerly
 import { NativeConnection, Worker } from '@temporalio/worker';
 import { Client } from '@temporalio/client';
+import * as activities from './activities';
 import { transactionWorkflow } from './workflows';
-import { TASK_QUEUE, TransactionRequest } from './shared';
+import { TASK_QUEUE, Transaction, TransactionRequest } from './shared';
 
-async function run() {
+export async function runTransaction(connection: NativeConnection): Promise<Transaction> {
   // The Client and the Worker must share this NativeConnection for eager dispatch to work.
-  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
-
   const worker = await Worker.create({
     connection,
     taskQueue: TASK_QUEUE,
     workflowsPath: require.resolve('./workflows'),
-    activities: { validateTransaction, settleTransaction },
+    activities,
   });
 
   const client = new Client({ connection });
 
-  await worker.runUntil(async () => {
+  return await worker.runUntil(async () => {
     const handle = await client.workflow.start(transactionWorkflow, {
       args: [{ amount: 100.0, currency: 'USD' } satisfies TransactionRequest],
       workflowId: 'eager-workflow-start-demo',
@@ -201,16 +249,25 @@ async function run() {
       requestEagerStart: true, // Dispatch first WorkflowTask inline
     });
 
-    const result = await handle.result();
-    console.log(`Transaction complete: ID=${result.id} Status=${result.status}`);
+    return await handle.result();
   });
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+async function run() {
+  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
+  const result = await runTransaction(connection);
+  console.log(`Transaction complete: ID=${result.id} Status=${result.status}`);
+  await connection.close();
+}
+
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -256,7 +313,7 @@ The .NET SDK also supports Eager Workflow Start: set `RequestEagerStart = true` 
 - **Starting the Worker after `ExecuteWorkflow`.** If the Worker is not registered and running before the eager start call, no local slot exists and the request falls back to normal dispatch.
 - **Expecting eager dispatch in distributed deployments.** If the process that calls `ExecuteWorkflow` is not the same process running the Worker, eager dispatch will never succeed. The call still works, but it provides no latency benefit.
 - **Assuming the self-hosted server flag is off.** Eager Workflow Start ships enabled by default (Server 1.29.0+). If you don't observe the expected latency improvement, check whether an operator explicitly disabled `system.enableEagerWorkflowStart`, rather than assuming it needs to be turned on.
-- **Using a Connection instead of a NativeConnection in TypeScript.** The high-level `Client` and the `Worker` must share a `NativeConnection` object, not just the same server address. A `Worker` created from a separate connection cannot receive eager tasks.
+- **Using a Connection instead of a NativeConnection in TypeScript.** The high-level `Client` and the `Worker` must share a `NativeConnection` object, not just the same server address. A `Client` built on a `Connection` rejects `requestEagerStart` with an error. A `Client` on a separate `NativeConnection` starts the Workflow with normal dispatch.
 
 ## Related
 

@@ -28,7 +28,7 @@ That changes four things a job queue usually leaves to you:
 
 - **Delivery semantics you choose.** At-least-once by default, with a [Retry Policy](/encyclopedia/retry-policies), timeouts, and exponential backoff enforced by the Temporal Service. Set retry maximum attempts to 1 for at-most-once.
 - **Addressable jobs.** Every job has an Activity Id and Run Id. Use them to fetch the result, cancel, or terminate a specific job, rather than searching a log for it.
-- **Deduplication at submit time.** A conflict policy and a reuse policy decide what happens when a job with the same Id is already running or has already run, so a retried submit doesn't create a second job.
+- **Deduplication at submit time.** By default, the conflict policy rejects a submission with the same Activity ID as a running job, but the reuse policy allows a new execution after the job closes. Set the [reuse policy](/standalone-activity#activity-id-reuse-policy) to **Reject Duplicate** to reject submissions with the same ID as a closed execution within the retention period.
 - **Dispatch under load.** Jobs carry priority and fairness weights, and a slow job doesn't block dispatch of the ones behind it.
 
 For queries, `temporal activity list` and [List Filters](/list-filter) search Executions by type, status, and Task Queue, and standard [Activity metrics](/cloud/metrics/openmetrics/metrics-reference#activity-metrics) cover scheduled, started, completed, failed, timed out, and canceled counts.

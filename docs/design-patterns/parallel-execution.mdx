@@ -1,7 +1,7 @@
 ---
 id: parallel-execution
 title: "Parallel Execution"
-description: "Executes multiple Activities concurrently for maximum throughput with error handling and controlled parallelism."
+description: "Executes multiple Activities concurrently from one Workflow, with error handling for partial failures and batching to limit how many run at once."
 tags:
   - Design Patterns
   - Activities
@@ -134,7 +134,6 @@ func ProcessInParallel(ctx workflow.Context, items []string) ([]string, error) {
 	}
 	return results, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -292,7 +291,6 @@ func ProcessBatch(ctx workflow.Context, items []string, maxParallel int) ([]stri
 
 	return results, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -457,7 +455,6 @@ func ProcessWithErrorHandling(ctx workflow.Context, items []string) ([]Result, e
 	}
 	return results, nil
 }
-
 ```
 <!--SNIPEND-->
 

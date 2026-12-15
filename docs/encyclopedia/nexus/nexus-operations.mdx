@@ -25,7 +25,8 @@ Use an asynchronous Nexus Operation when latency or availability is uncertain, t
   [Java](/develop/java/nexus) |
   [Python](/develop/python/nexus) |
   [TypeScript](/develop/typescript/nexus) |
-  [.NET](/develop/dotnet/nexus)
+  [.NET](/develop/dotnet/nexus) |
+  [Rust](/develop/rust/nexus)
 
 :::
 

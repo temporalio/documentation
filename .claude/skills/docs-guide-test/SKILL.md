@@ -16,7 +16,8 @@ a snippet that no longer assembles — before a reader hits it.
 
 It runs **self-contained guides**: guides whose code needs only a Temporal server and the SDK, with no live
 third-party APIs. The pilot is `entity-pattern-loyalty-points` (Python); `celery-to-standalone-activity` is another
-green one. Python and TypeScript guides are supported; `recover-without-restart` is the TypeScript pilot. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
+green one. Python and TypeScript guides are supported; `recover-without-restart` is the TypeScript pilot, and `fixture-typescript-order-approval` is a TypeScript self-test
+that keeps the harness from fitting only that one guide. Guides that call real external services (SendGrid, OpenAI, Stripe, and the like) can't go green locally
 without credentials or a mock layer, and guides that require Temporal Cloud or a specific cloud environment are out of
 scope. A manifest marks those explicitly rather than letting them fail noisily — see
 [references/authoring-manifests.md](references/authoring-manifests.md). Every candidate guide under `docs/guides/` has a
@@ -83,7 +84,9 @@ The script, in order:
    starts clean and Workflow Ids never collide across runs. If port 7233 is already in use, the script stops and asks
    you to shut down the other server rather than silently reusing an unknown one.
 5. **Runs the worker, then the driver.** The worker starts in the background; the driver (the guide's starter program)
-   runs to completion with its output captured.
+   runs to completion with its output captured. A manifest step can run one of the guide's own shell blocks, picked by
+   a piece of its text, so CLI and curl commands the guide tells the reader to run are tested as written. A step can
+   also start a background service such as a web server. See [Steps](references/authoring-manifests.md#steps).
 6. **Checks the assertions.** Each string the manifest expects in the output is checked against what the driver
    printed. All present means pass.
 7. **Tears everything down** and prints a report. On failure it dumps the driver output and the tails of the worker and
