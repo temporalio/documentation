@@ -103,7 +103,7 @@ user. The request body has a `spec` with these fields:
 
 ```bash
 curl -sS -X POST https://saas-api.tmprl.cloud/cloud/users \
-  -H "Authorization: Bearer $TEMPORAL_CLOUD_API_KEY" \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
         "spec": {
@@ -114,13 +114,11 @@ curl -sS -X POST https://saas-api.tmprl.cloud/cloud/users \
               "ns1.a1b2c": { "permission": "PERMISSION_ADMIN" }
             }
           }
-        },
-        "asyncOperationId": "invite-user1-example-com"
+        }
       }'
 ```
 
-The response holds the new user's `userId` and an `asyncOperation`. To retry the request safely, see
-[Retry a create, update, or delete request](/ops#retry-requests). To find out when the invitation is sent, see
+The response holds the new user's `userId` and an `asyncOperation`. To find out when the invitation is sent, see
 [Track an asynchronous operation](/ops#track-operations).
 
 </TabItem>

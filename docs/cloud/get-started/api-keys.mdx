@@ -57,23 +57,6 @@ The authentication process follows this pathway:
 For guidance on which identities should own API keys, when to use Namespace-scoped Service Accounts, and how to align
 API keys with your Namespace topology, see [Managing Temporal Cloud access control](/best-practices/cloud-access-control).
 
-### Give AI agents and automation their own keys {/* #keys-for-agents */}
-
-Don't give an AI agent or a script an API key that you own. A user's API key carries every permission of that user's
-roles, and Temporal Cloud records each action taken with it as the user's own. Give the agent its own identity instead:
-
-1. Create a Service Account for the task. If the task needs only one Namespace, use a
-   [Namespace-scoped Service Account](/cloud/manage-access/service-accounts#scoped) with the narrowest Namespace
-   permission that works, such as `Read` or `Write`.
-2. [Generate an API key for the Service Account](#serviceaccount-api-keys) with the shortest
-   [expiry](#generate-api-keys-with-the-cli) that covers the task.
-3. Before the agent uses the key, have it call
-   [`GET /cloud/current-identity`](/ops#send-a-request) and check that the response names that Service Account and the
-   role you expect.
-
-Don't use the **Generate API Key** button on a Namespace page for an agent. It creates an `Admin` key, as described
-in the [FAQ](#faqs).
-
 ### API key use cases
 
 API keys are used for the following scenarios:
@@ -492,9 +475,7 @@ or deleted key can still be accepted.
 Follow these practices:
 
 - **Save the secret before you test the key.** The create response returns the secret once. Store it, then run the
-  checks below. You cannot retrieve the secret later. If a create request that set `asyncOperationId` fails before you see the
-  response, retry it with the same value to get the same key and secret. See
-  [Retry a create, update, or delete request](/ops#retry-requests).
+  checks below. You cannot retrieve the secret later.
 - **Retry Namespace authentication with backoff.** After you create or enable a key, call the Namespace with that key
   and retry with backoff. A new key usually works within a minute. Listing Workflows is a sufficient check:
 
