@@ -1,0 +1,132 @@
+---
+id: kafka-consumption-long-running-activity
+title: "Kafka Consumption with a Long-Running Activity"
+sidebar_label: "Long-Running Activity"
+description: "Run the Kafka consumer inside one heartbeating Activity, so Temporal detects and replaces a wedged consumer without recording every message."
+tags:
+  - Design Patterns
+  - Workflows
+  - Activities
+---
+
+## Overview
+
+A Workflow starts a single Activity that opens the consumer, loops, and never returns under normal operation.
+This option of the [Kafka Consumption](/design-patterns/kafka-consumption) pattern removes the Event History growth and the Continue-As-New handling of the [Consumer Workflow](/design-patterns/kafka-consumption-consumer-workflow).
+Temporal owns the consumer's lifecycle and sees liveness and progress through Heartbeats, but it doesn't record each message.
+
+## Implementation
+
+### Run the consumer in an Activity
+
+```java
+@Override
+public void consume(KafkaConsumerSettings settings) {
+    // try-with-resources: the consumer is closed on cancellation, on error, and on
+    // Worker shutdown. Without this the consumer group waits out the session timeout
+    // on every restart before rebalancing.
+    try (KafkaConsumer<String, byte[]> consumer = KafkaConsumers.create(settings)) {
+        consumer.subscribe(List.of(settings.topic()));
+
+        // Heartbeat before the first poll so Temporal sees the Activity as alive
+        // immediately, rather than only after the first record arrives on a quiet topic.
+        heartbeat(settings, processed, Map.of());
+
+        while (true) {
+            PolledBatch batch =
+                KafkaConsumers.poll(consumer, Duration.ofMillis(settings.pollTimeoutMs()));
+
+            for (ConsumedOrder order : batch.orders()) {
+                starter.start(order.event());
+            }
+
+            if (!batch.poison().isEmpty()) {
+                deadLetterPublisher.publish(settings.dltTopic(), batch.poison());
+            }
+
+            if (!batch.isEmpty()) {
+                // Commit only after every record has been handed off or dead-lettered.
+                KafkaConsumers.commit(consumer, batch.offsets());
+            }
+
+            // Every iteration, including idle ones. The SDK throttles these to a
+            // fraction of the heartbeat timeout, so this costs far fewer Actions than
+            // it appears to. Do not hand-roll your own throttling on top.
+            heartbeat(settings, processed, batch.offsets());
+        }
+    } catch (ActivityCompletionException cancelled) {
+        // Thrown by heartbeat() when the Workflow is cancelled. The only clean way
+        // out of an infinite loop.
+        throw cancelled;
+    }
+}
+```
+
+### Set the liveness contract in the Activity options
+
+```java
+ActivityOptions.newBuilder()
+    // The Activity never returns under normal operation, so this is not a deadline for
+    // "how long the work takes" but an upper bound on the life of one consumer.
+    .setStartToCloseTimeout(Duration.ofDays(365))
+    // The real liveness check. If the Activity stops heartbeating for this long,
+    // Temporal treats it as dead and retries it, which is how a wedged or killed
+    // consumer gets replaced automatically.
+    .setHeartbeatTimeout(Duration.ofSeconds(30))
+    .setRetryOptions(RetryOptions.newBuilder()
+        // A broker outage should pause consumption, never end it.
+        .setMaximumAttempts(0)
+        .build())
+    .build();
+```
+
+Unlike the Consumer Workflow, this option needs no Task Queue per instance and no single-Worker rule.
+The consumer handle is created and used inside one Activity invocation, so a second Activity in the same process never has to reach it.
+To scale, start several consumer Activities asynchronously from the same Workflow.
+The partition count on the topic still limits how many of them do useful work.
+
+### Reserve Worker slots for consumers
+
+A long-running Activity never completes, so it never releases its execution slot.
+With SDK defaults, a handful of consumers permanently occupy the Worker's Activity slots, and every other Activity on that Worker queues forever, which produces a Worker that looks healthy and does nothing.
+Use a dedicated Worker and Task Queue for consumer Activities, and set the maximum concurrent Activity executors comfortably above your consumer count.
+
+### Stop a consumer
+
+Killing the process doesn't stop the consumer.
+The consumer's lifecycle belongs to Temporal.
+The Workflow survives, the Activity stops heartbeating, and the next Worker to poll that Task Queue picks it up and resumes consuming under its original settings.
+
+To stop a consumer, terminate or cancel its Workflow.
+Orphaned consumers accumulate across restarts until they exhaust the Worker's Activity slots, which shows up not as "too many consumers" but as a consumer that silently never starts.
+
+## When to use
+
+This option is a good fit when you want Temporal to own the consumer's lifecycle, including automatic replacement of a wedged consumer, without recording every message.
+
+It is not a good fit when you need per-message history, or when you can't dedicate Worker Activity slots to consumers that never release them.
+
+## Best practices
+
+- **Set unlimited Activity retry attempts.** A broker outage should pause consumption, not end it.
+- **Give consumer Activities their own Worker and Task Queue.** This keeps consumers that never release slots away from ordinary Activity traffic.
+- **Heartbeat on every loop iteration.** The SDK throttles Heartbeats, so don't add your own throttling.
+
+## Common pitfalls
+
+- **Leaving Activity slots at their defaults.** A few long-running consumers exhaust the Worker's slots, and every other Activity queues forever on a Worker that still reports healthy.
+- **Killing the process to stop a consumer.** The Workflow survives and another Worker resumes consumption. Terminate or cancel the Workflow instead.
+- **Letting orphaned consumers accumulate.** Unmanaged consumers build up across restarts and present as a new consumer that silently never starts.
+- **Assuming Heartbeat details drive recovery.** Recovery comes from Kafka's committed offsets. Heartbeat details are for visibility.
+
+## Related
+
+### Patterns
+
+- **[Kafka Consumption](/design-patterns/kafka-consumption)**: The pattern overview, including how to make at-least-once delivery safe.
+- **[Long-Running Activity](/design-patterns/long-running-activity)**: Heartbeating and lifecycle management for Activities that run indefinitely.
+- **[External Application](/design-patterns/kafka-consumption-external-application)**: The lowest-cost option when you don't need Temporal to own the consumer.
+
+### Sample code
+
+- [Java: Long-running Activity](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/consumer-activity): A single heartbeating Activity that owns the consumer.
