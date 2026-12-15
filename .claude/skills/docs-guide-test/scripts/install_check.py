@@ -170,10 +170,22 @@ def ts_imported_packages(sources: dict[str, str]) -> dict[str, str]:
     return found
 
 
-def py_imported_packages(sources: dict[str, str]) -> dict[str, str]:
-    """Distributions the Python sources import: {distribution: "file imports name"}."""
+# A Python file the guide names in inline code, such as `distributed_lock/config.py`
+# or `models.py`. The first group is the top-level module that file belongs to.
+_PY_FILE_NAMED_RE = re.compile(r"`([A-Za-z_]\w*)(?:/[\w/]*)?\.py`")
+
+
+def py_imported_packages(sources: dict[str, str], guide_text: str = "") -> dict[str, str]:
+    """Distributions the Python sources import: {distribution: "file imports name"}.
+
+    A module counts as the guide's own, not a dependency, if the extracted sources
+    contain it or the guide names one of its files (`pkg/mod.py`). The second case
+    covers guides whose file names are in the prose, which the default extraction
+    mode doesn't read.
+    """
     stdlib = set(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
     local = {rel.split("/")[0].removesuffix(".py") for rel in sources}
+    local |= set(_PY_FILE_NAMED_RE.findall(guide_text))
     found: dict[str, str] = {}
     for rel, text in sources.items():
         if not rel.endswith(".py"):
@@ -217,7 +229,7 @@ def check(guide_text: str, manifest: dict, language: str, sources: dict[str, str
     findings: list[dict] = []
     guide = guide_installs(guide_text, language)
     pinned = manifest_installs(manifest, language)
-    imported = ts_imported_packages(sources) if language == "typescript" else py_imported_packages(sources)
+    imported = ts_imported_packages(sources) if language == "typescript" else py_imported_packages(sources, guide_text)
 
     if not guide:
         findings.append({
