@@ -187,8 +187,8 @@ Use Regular Activities instead of Local Activities if you require any of the fol
 
 #### Search Attributes
 
-1. [Search Attributes](/search-attribute#custom-search-attribute) provided at Workflow start do not count as billable Actions.
-   If Search Attribute values are known before starting the Workflow, provide them at Workflow start to eliminate these costs entirely.
+1. [Search Attributes](/search-attribute#custom-search-attribute) set when you start a Workflow or a [Standalone Activity](/standalone-activity) don't count as billable Actions.
+   If you know the Search Attribute values before the start, set them in the start request so they don't cost an `UpsertSearchAttributes` Action.
 2. For Search Attributes that must be updated during Workflow Execution, each `UpsertSearchAttributes` call counts as 1 Action regardless of how many attributes are updated.
    Batch multiple related attribute updates into single operations to reduce Actions consumed.
 
