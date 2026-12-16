@@ -165,9 +165,10 @@ from the tool function. The following is an example of an Activity that gets the
 <!--SNIPSTART typescript-vercel-ai-sdk-weather-activity -->
 [vercel-ai-sdk/src/activities.ts](https://github.com/temporalio/samples-typescript/blob/main/vercel-ai-sdk/src/activities.ts)
 ```ts
-export async function getWeather(input: {
-  location: string;
-}): Promise<{ city: string; temperatureRange: string; conditions: string }> {
+type GetWeatherInput = { location: string };
+type GetWeatherResult = { city: string; temperatureRange: string; conditions: string };
+
+export async function getWeather(input: GetWeatherInput): Promise<GetWeatherResult> {
   return {
     city: input.location,
     temperatureRange: '14-20C',
@@ -318,7 +319,10 @@ const streamingProvider = new TemporalProvider({
 <!--SNIPSTART typescript-vercel-ai-sdk-streaming-agent -->
 [vercel-ai-sdk/src/workflows.ts](https://github.com/temporalio/samples-typescript/blob/main/vercel-ai-sdk/src/workflows.ts)
 ```ts
-export async function streamingAgent(prompt: string): Promise<string> {
+type StreamingAgentInput = { prompt: string };
+type StreamingAgentResult = { text: string };
+
+export async function streamingAgent({ prompt }: StreamingAgentInput): Promise<StreamingAgentResult> {
   // Host the WorkflowStream as the first statement of the workflow so its
   // publish-signal handler is registered before the streaming activity starts
   // publishing deltas to it.
@@ -351,7 +355,7 @@ export async function streamingAgent(prompt: string): Promise<string> {
   // delta. The timeout is a fallback for when nothing is subscribed, so the run
   // can't hang forever.
   await condition(() => consumerDone, '10 seconds');
-  return text;
+  return { text };
 }
 ```
 <!--SNIPEND-->

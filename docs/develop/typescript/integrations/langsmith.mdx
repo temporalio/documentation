@@ -138,8 +138,12 @@ const callModel = traceable(
   { name: 'inner_llm_call' },
 );
 
-export async function answer(prompt: string): Promise<string> {
-  return callModel(prompt);
+type AnswerInput = { prompt: string };
+
+export type AnswerResult = { answer: string };
+
+export async function answer({ prompt }: AnswerInput): Promise<AnswerResult> {
+  return { answer: await callModel(prompt) };
 }
 ```
 <!--SNIPEND-->
@@ -162,9 +166,12 @@ const summarize = traceable(async (points: string): Promise<string> => `summary:
   name: 'summarize',
 });
 
-export async function SummarizeWorkflow(text: string): Promise<string> {
+type SummarizeWorkflowInput = { text: string };
+type SummarizeWorkflowResult = { summary: string };
+
+export async function SummarizeWorkflow({ text }: SummarizeWorkflowInput): Promise<SummarizeWorkflowResult> {
   const points = await extractKeyPoints(text);
-  return summarize(points);
+  return { summary: await summarize(points) };
 }
 ```
 <!--SNIPEND-->
@@ -188,22 +195,27 @@ const draftReply = traceable(async (text: string): Promise<string> => `reply:${t
   name: 'draft_reply',
 });
 
-export const handleMessage = defineSignal<[string]>('handle_message');
-export const composeReply = defineUpdate<string, [string]>('compose_reply');
+type HandleMessageInput = { text: string };
+type ComposeReplyInput = { text: string };
+type ComposeReplyResult = { reply: string };
+type ConversationWorkflowResult = { log: string[] };
+
+export const handleMessage = defineSignal<[HandleMessageInput]>('handle_message');
+export const composeReply = defineUpdate<ComposeReplyResult, [ComposeReplyInput]>('compose_reply');
 export const complete = defineSignal('complete');
 
-export async function ConversationWorkflow(): Promise<string[]> {
+export async function ConversationWorkflow(): Promise<ConversationWorkflowResult> {
   const log: string[] = [];
   let done = false;
 
-  setHandler(handleMessage, async (text: string) => {
+  setHandler(handleMessage, async ({ text }) => {
     log.push(await classifyMessage(text));
   });
 
-  setHandler(composeReply, async (text: string) => {
+  setHandler(composeReply, async ({ text }) => {
     const reply = await draftReply(text);
     log.push(reply);
-    return reply;
+    return { reply };
   });
 
   setHandler(complete, () => {
@@ -211,7 +223,7 @@ export async function ConversationWorkflow(): Promise<string[]> {
   });
 
   await condition(() => done && allHandlersFinished());
-  return log;
+  return { log };
 }
 ```
 <!--SNIPEND-->
@@ -232,15 +244,18 @@ const { gatherFacts, writeReport, reviewReport } = proxyActivities<typeof activi
   startToCloseTimeout: '1 minute',
 });
 
-export async function ReviewWorkflow(report: string): Promise<string> {
-  return reviewReport(report);
+type ReviewWorkflowInput = { report: string };
+type ResearchWorkflowInput = { topic: string };
+
+export async function ReviewWorkflow(input: ReviewWorkflowInput): Promise<activities.ReviewReportResult> {
+  return reviewReport(input);
 }
 
-export async function ResearchWorkflow(topic: string): Promise<string> {
-  const facts = await gatherFacts(topic);
-  const report = await writeReport(facts);
+export async function ResearchWorkflow(input: ResearchWorkflowInput): Promise<activities.ReviewReportResult> {
+  const { facts } = await gatherFacts(input);
+  const { report } = await writeReport({ facts });
   return executeChild(ReviewWorkflow, {
-    args: [report],
+    args: [{ report }],
     workflowId: `${workflowInfo().workflowId}-review`,
   });
 }

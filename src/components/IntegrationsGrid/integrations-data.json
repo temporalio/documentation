@@ -252,6 +252,16 @@
     "href": "https://docs.newrelic.com/docs/infrastructure/host-integrations/host-integrations-list/temporal-cloud-integration/"
   },
   {
+    "name": "NVIDIA NeMo Relay",
+    "description": "Record a Temporal Workflow Execution as one NVIDIA NeMo Relay trace, and wait for a person's approval when a Relay guardrail asks for one.",
+    "tags": [
+      "Agent observability",
+      "Governance"
+    ],
+    "sdk": "Python",
+    "href": "/develop/python/integrations/nemo-relay"
+  },
+  {
     "name": "OpenAI Agents SDK",
     "description": "Run OpenAI Agents with Durable Execution using Temporal.",
     "tags": [
@@ -404,6 +414,15 @@
       "Temporal Cloud"
     ],
     "href": "https://docs.vantage.sh/connecting_temporal/"
+  },
+  {
+    "name": "You.com",
+    "description": "Run You.com web search, research, and webpage content extraction as durable Temporal Activities with retry and error mapping.",
+    "tags": [
+      "Data source"
+    ],
+    "sdk": "Python",
+    "href": "https://github.com/youdotcom-oss/youdotcom-temporal/blob/main/README.md"
   },
   {
     "name": "xMemory",

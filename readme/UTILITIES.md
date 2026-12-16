@@ -165,7 +165,7 @@ yarn report:callouts --base origin/main                      # what this branch 
 yarn report:callouts --where 'caution[Currently in: Pre-release]'   # file:line of every match
 ```
 
-Add `--json` to any of them. `--where` takes a keyword (`note`), a keyword and title (`info[TLDR]`, matched without
+Add `--json` to any of them. `--where` takes a keyword (`note`), a keyword and title (`info[Summary]`, matched without
 regard to case), or `ReleaseNoteHeader`. It's a report, not a check: it always exits 0 unless it can't run, and nothing
 is stored.
 
@@ -264,6 +264,28 @@ yarn check:snipsync-markers                       # report
 node ./bin/check-snipsync-markers.js --json       # machine-readable
 ```
 
+## generate-diagrams
+
+`bin/generate-diagrams.js` (run via `yarn generate:diagrams`) renders the architecture diagrams defined in
+`bin/diagrams/definitions/` to `static/diagrams/`. Each definition produces `<name>.svg` for the light theme and
+`<name>-dark.svg` for the dark theme. A page shows them with `<CaptionedImage src=... srcDark=...>`, and an MDX comment
+above the component names the definition file. Each SVG also has a comment naming its definition.
+
+Each definition file lays out one diagram with the helpers in `bin/diagrams/lib.js`: `panel`, `region`, `box`,
+`cylinder`, `connectors`, `note`, and `legendItem`. That module also holds the fonts and the light and dark color
+themes. To change a diagram, edit its definition and regenerate. Don't edit the SVGs by hand: the next run overwrites
+them. `--check` reports SVGs that don't match their definitions. It doesn't run in CI, so run it before you push a
+diagram change.
+
+The script renders labels as outlines with `satori`, because an SVG loaded through `<img>` can't use the site's web
+fonts. When a diagram's content changes, update the page's `alt` text, because screen readers read the diagram from it.
+
+```bash
+yarn generate:diagrams                      # render every diagram
+yarn generate:diagrams temporal-cluster     # render one, by definition file name
+yarn generate:diagrams --check              # fail if an SVG doesn't match its definition
+```
+
 ## visual-comparison
 
 The `visual-comparison` label triggers the visual comparison workflow on the PR. The workflow will do the following:
@@ -339,6 +361,11 @@ can't see another run's requests, so don't start two runs of the same pages at o
 
 ### Work
 
+- The Weekly Performance Check workflow (`.github/workflows/perf-weekly.yml`) runs the full sample against production
+  every Monday at 13:00 UTC, reads the real-user data, and opens a pull request that adds both to `perf/runs` and
+  `perf/field`. It compares each week with the previous weekly run, and the pull request title says how many metrics got
+  worse. Merge it to keep the record. A week that isn't merged stays on the `perf-weekly/results` branch with the next.
+  Run it on demand from the Actions tab.
 - Take a run with a descriptive label before a change that could affect performance, and another after it ships. Commit
   both run files with the change, or in a follow-up pull request.
 - Run `yarn perf:field --change <date>` about four weeks after a change ships to see its effect on real readers.

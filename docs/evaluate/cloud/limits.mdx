@@ -85,6 +85,16 @@ These limits apply when [Projects](/cloud/projects) are enabled.
 - The total number of Connectivity Rules, public and private, across all Projects is subject to the Account limit of 51.
 - How to increase: [Contact support](/evaluate/cloud/support#support-ticket)
 
+### Custom Roles {/* #project-custom-role-limits */}
+
+These limits apply when [Projects](/cloud/projects) and [Custom Roles](/cloud/manage-access/custom-roles) are enabled.
+
+- Scope: Project
+- Default: 5 Project-level Custom Roles
+- How to increase: [Contact support](/evaluate/cloud/support#support-ticket)
+
+For the Account limit and the per-principal limit, see [Custom Roles limits](#custom-role-limits).
+
 ## Namespace level
 
 The following limits apply at the Namespace level.
@@ -262,13 +272,17 @@ For more information on custom Search Attributes see [Custom Search Attributes l
 
 ### Custom Roles limits {/* #custom-role-limits */}
 
-Each account can create up to 25 [Custom Roles](/cloud/manage-access/custom-roles).
+Each Account can create up to 25 Account-level [Custom Roles](/cloud/manage-access/custom-roles). Project-level
+Custom Roles do not count against this limit.
+
+Each Project can have up to 5 Project-level Custom Roles. See [Project Custom Roles](#project-custom-role-limits).
 
 The UI can display up to 100 Custom Roles.
 
-A single principal (such as a user) can be assigned up to 10 Custom Roles.
+A User or Service Account can be assigned up to 10 Custom Roles. Account-level and Project-level Custom Roles count
+toward the same limit. User Groups do not have this cap.
 
-A Custom Role can contain up 20 permissions. Each permission is a pair of
+A Custom Role can contain up to 20 permissions. Each permission is a pair of
 - A list of resource IDs of a single type (for example, specific Namespace IDs)
 - A list of actions that apply to those resources (for example, cloud.namespace.get, cloud.namespace.update)
 For example, 

@@ -1,0 +1,53 @@
+{
+  "guide": ".claude/skills/docs-guide-test/fixtures/typescript-order-approval.mdx",
+  "_notes": "Harness self-test. Runtime claims are proved by the guide's starter and by manifests/drivers/fixture-typescript-order-approval/check.ts.",
+  "claims": [
+    {
+      "id": "order-1-third-attempt",
+      "where": "Step 6: Start three orders",
+      "quote": "`ORDER-1` ships on the third attempt, and `ORDER-2` fails on the declined card",
+      "method": "runtime",
+      "expect": "ORDER-1 shipped after 3 attempts"
+    },
+    {
+      "id": "declined-card-not-retried",
+      "where": "Intro",
+      "quote": "a declined card fails the order without retrying the charge",
+      "method": "runtime",
+      "expect": "ORDER-2 failure type=CardDeclined nonRetryable=true"
+    },
+    {
+      "id": "order-3-waits",
+      "where": "Step 7: Approve the large order",
+      "quote": "so it reports `AWAITING_APPROVAL` until someone approves it",
+      "method": "runtime",
+      "expect": "ORDER-3 waiting status=AWAITING_APPROVAL"
+    },
+    {
+      "id": "validator-rejects-non-approver",
+      "where": "Step 7: Approve the large order",
+      "quote": "An Update from anyone outside `APPROVERS` is rejected, and the order keeps waiting.",
+      "method": "runtime",
+      "expect": "ORDER-3 update from intern rejected=true status=AWAITING_APPROVAL"
+    },
+    {
+      "id": "order-3-ships-after-approval",
+      "where": "Step 7: Approve the large order",
+      "quote": "The order then charges the card and ships: `ORDER-3 shipped after 3 attempts`.",
+      "method": "runtime",
+      "expect": "ORDER-3 result message=ORDER-3 shipped after 3 attempts status=SHIPPED"
+    },
+    {
+      "id": "retry-policy",
+      "where": "Step 4: Write the Workflow",
+      "quote": "a Retry Policy of at most three attempts, one second apart",
+      "method": "code",
+      "verdict": "true",
+      "reason": "proxyActivities sets retry { initialInterval: '1 second', backoffCoefficient: 1, maximumAttempts: 3 }. maximumAttempts counts the first attempt, and a coefficient of 1 keeps every wait at 1 second.",
+      "code_files": [
+        "src/workflows/order.ts"
+      ],
+      "code_hash": "c358c3a8b4f8"
+    }
+  ]
+}

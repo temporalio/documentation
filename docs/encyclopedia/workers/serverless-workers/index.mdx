@@ -14,10 +14,10 @@ tags:
 import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
 
 <ReleaseNoteHeader type="publicPreview">
-  AWS Lambda and GCP Cloud Run support are in Public Preview. Amazon Bedrock AgentCore Runtime support is in
-  Pre-release. To request AgentCore Runtime access on Temporal Cloud, create a
+  AWS Lambda and GCP Cloud Run support are in Public Preview. Amazon Bedrock AgentCore Runtime and Modal support are in
+  Pre-release. To request Pre-release access on Temporal Cloud, create a
   [support ticket](/evaluate/cloud/support#support-ticket) or contact your account team. You can also
-  [sign up for updates](https://temporal.io/pages/serverless-workers-updates) or try them through self-hosting.
+  [sign up for updates](https://temporal.io/pages/serverless-workers-updates) or try AgentCore Runtime through self-hosting.
 </ReleaseNoteHeader>
 
 This page covers the following:
@@ -34,14 +34,11 @@ This page covers the following:
 ## What is a Serverless Worker? {/* #serverless-worker */}
 
 A Serverless Worker is a Temporal Worker that runs on serverless compute instead of a long-lived process. There is no
-always-on infrastructure to provision or scale. You configure a compute provider, and Temporal starts and stops Workers
-in response to work on a Task Queue.
+always-on infrastructure to provision or scale. You configure a compute provider, and Temporal starts Workers when
+Tasks are waiting for Worker capacity. See how each provider starts and stops Workers in [Worker lifecycle](#worker-lifecycle).
 
 A Serverless Worker uses the same Temporal SDKs as a traditional long-lived Worker, and registers Workflows and
-Activities the same way. What differs is that Temporal manages the Worker's lifecycle rather than you running a Worker
-process. How that lifecycle works depends on the compute provider: AWS Lambda runs short-lived invocations, Amazon
-Bedrock AgentCore Runtime runs sessions with idle and maximum-lifetime limits, and GCP Cloud Run runs a pool of
-long-lived instances. See [Worker lifecycle](#worker-lifecycle).
+Activities the same way.
 
 Serverless Workers require [Worker Versioning](/worker-versioning). Each Serverless Worker must be associated with a
 [Worker Deployment Version](/worker-versioning#deployment-versions) that has a compute provider configured.
@@ -70,13 +67,14 @@ Temporal impersonates to scale it.
 Compute providers are only needed for Serverless Workers. Traditional long-lived Workers do not require a compute
 provider because the Worker process lifecycle is not managed by the Temporal server.
 
-Temporal supports three compute providers:
+Temporal supports the following compute providers.
 
 | Provider                       | Description |
 | ------------------------------ | ----------- |
 | AWS Lambda                     | Temporal assumes an IAM role in your AWS account to invoke a Lambda function. |
 | Amazon Bedrock AgentCore Runtime | Temporal assumes an IAM role in your AWS account to invoke an AgentCore Runtime endpoint. |
 | GCP Cloud Run                  | Temporal scales a Cloud Run [Worker Pool](https://cloud.google.com/run/docs/resource-model#worker-pools) through the Cloud Run admin API. A Worker Pool is its own Cloud Run resource type, distinct from a Service or a Job. |
+| [Modal](/serverless-workers/modal) | Temporal Cloud uses an authorized Modal workspace connection to invoke a deployed function that runs a Python Worker. |
 
 ## How Serverless invocation works {/* #how-invocation-works */}
 
@@ -157,6 +155,7 @@ Refer to the autoscaling section for your compute provider:
 
 - [AWS Lambda autoscaling](/serverless-workers/aws-lambda#autoscaling)
 - [GCP Cloud Run autoscaling](/serverless-workers/cloud-run#autoscaling)
+- [Modal autoscaling](/serverless-workers/modal#autoscaling)
 
 For how Task Queue rate limits affect Lambda Worker starts, see
 [Scale-up pauses on AWS Lambda](/serverless-workers/aws-lambda#rate-limited-task-queues).
@@ -172,13 +171,13 @@ compute provider:
 
 ## Worker lifecycle {/* #worker-lifecycle */}
 
-How a Serverless Worker starts, processes Tasks, and shuts down depends on the compute provider's execution model:
-short-lived invocations on AWS Lambda, or long-lived pool instances on GCP Cloud Run.
-Refer to the lifecycle section for your compute provider:
+AWS Lambda and Modal run Workers in function invocations, Amazon Bedrock AgentCore Runtime runs Workers in sessions,
+and GCP Cloud Run runs Workers in a pool of long-lived instances. See how Workers start and shut down on each provider.
 
 - [AWS Lambda lifecycle](/serverless-workers/aws-lambda#lifecycle)
 - [Amazon Bedrock AgentCore Runtime lifecycle](/serverless-workers/agentcore#lifecycle)
 - [GCP Cloud Run lifecycle](/serverless-workers/cloud-run#lifecycle)
+- [Modal lifecycle](/serverless-workers/modal#lifecycle)
 
 ## Failure handling {/* #failure-handling */}
 
@@ -218,12 +217,12 @@ With single-slot configuration, each Activity gets a dedicated execution environ
 
 | Constraint        | Detail                                                                                                                                                                                                                                                          |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Activity duration | Depends on the compute provider. On AWS Lambda, an Activity must finish within the invocation limit (15 minutes maximum), minus the shutdown deadline buffer. On Amazon Bedrock AgentCore Runtime, a microVM session has a maximum lifetime of 8 hours. On GCP Cloud Run, instances are long-lived, so no per-invocation limit applies. See [Worker lifecycle](#worker-lifecycle). |
+| Activity duration | Depends on the compute provider. On AWS Lambda, an Activity must finish within the invocation limit (15 minutes maximum), minus the shutdown deadline buffer. On Modal, the configured function timeout limits each invocation. On Amazon Bedrock AgentCore Runtime, a microVM session has a maximum lifetime of 8 hours. On GCP Cloud Run, instances are long-lived, so no per-invocation limit applies. See [Worker lifecycle](#worker-lifecycle). |
 | Workflow duration | No limit. Workflows of any duration work. A Workflow runs across as many Workers as needed.                                                                                                                           |
-| Worker code       | Depends on the compute provider. AWS Lambda uses a serverless Worker package for your SDK. Amazon Bedrock AgentCore Runtime and GCP Cloud Run run standard long-lived Temporal Workers inside provider-specific runtime infrastructure. |
+| Worker code       | Depends on the compute provider. AWS Lambda uses a serverless Worker package for your SDK. Modal uses a Python integration. Amazon Bedrock AgentCore Runtime and GCP Cloud Run run standard long-lived Temporal Workers inside provider-specific runtime infrastructure. |
 | Versioning        | [Worker Versioning](/worker-versioning) is required. Each Workflow must have an `AutoUpgrade` or `Pinned` behavior, set per-Workflow or as a Worker-level default. See [Worker Versioning](/worker-versioning) for rollout strategies such as ramping, and [Worker Versioning with Serverless Workers](#worker-versioning-with-serverless-workers) for how Worker Deployment Versions map to compute provider primitives. |
-| Multi-cloud Replication | Serverless Workers do not support [Multi-cloud Replication](/cloud/high-availability#multi-cloud-replication). They must be invoked from the same cloud provider where the Namespace is currently active. After a failover to a different cloud provider, Serverless Workers can no longer be invoked. This is a temporary restriction during Public Preview. |
-| Multi-region Replication | On failover of a Namespace with [Multi-region Replication](/cloud/high-availability) within the same cloud provider, the WCI keeps invoking Workers in the original region unless you manually repoint the compute provider. Compute provider configuration, such as a Lambda ARN or a Cloud Run Worker Pool, is scoped to a single region. See [Serverless Workers and High Availability](/cloud/high-availability#serverless-workers). |
+| Multi-cloud Replication | After a failover to another cloud provider, Temporal Cloud cannot start new Workers on the original AWS or GCP compute provider. Modal failover behavior is unverified during Pre-release. See [Serverless Workers and High Availability](/cloud/high-availability#serverless-workers). |
+| Multi-region Replication | After a failover within the same cloud provider, Temporal Cloud continues using the original AWS or GCP compute region until you reconfigure the Worker Deployment Version. See [Serverless Workers and High Availability](/cloud/high-availability#serverless-workers). |
 
 ## Worker Versioning with Serverless Workers {/* #worker-versioning-with-serverless-workers */}
 
@@ -235,3 +234,4 @@ Refer to the versioning section for your compute provider:
 - [AWS Lambda versioning](/serverless-workers/aws-lambda#worker-versioning)
 - [Amazon Bedrock AgentCore Runtime versioning](/serverless-workers/agentcore#worker-versioning)
 - [GCP Cloud Run versioning](/serverless-workers/cloud-run#worker-versioning)
+- [Modal versioning](/serverless-workers/modal#worker-versioning)
