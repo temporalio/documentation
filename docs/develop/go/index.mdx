@@ -3,9 +3,7 @@ id: index
 title: Go SDK developer guide
 slug: /develop/go
 sidebar_label: Go SDK
-description:
-  Explore the Temporal Go SDK feature guides to seamlessly develop and manage Temporal Applications with core
-  components, Temporal Client connections, testing, debugging, versioning, and more.
+description: Temporal Go SDK essentials, including Workflows and Activities as functions, Workflow-safe replacements for goroutines and channels, and workflowcheck.
 toc_max_heading_level: 4
 tags:
   - Go SDK
@@ -20,83 +18,82 @@ import * as Components from '@site/src/components';
 
 </NoZoom>
 
+The Temporal Go SDK, published as the `go.temporal.io/sdk` module, lets you write Workflows and Activities as Go
+functions.
+
 ## Install and get started
 
-You can find detailed installation instructions for the Go SDK in the [Quickstart](/develop/go/set-up-your-local-go).
+The [Quickstart](/develop/go/set-up-your-local-go) installs the SDK, starts a local Temporal Service, and runs a
+Workflow that calls an Activity. Then continue with these pages:
 
-There's also a short walkthrough of how to use the Temporal primitives (Activities, Workflows, and Workers) to build and run a Temporal application to get you up and running.
-
-Once your local Temporal Service is set up, continue building with the following resources:
-
-- [Workflow basics](/develop/go/workflows/basics)
 - [Activity basics](/develop/go/activities/basics)
+- [Workflow basics](/develop/go/workflows/basics)
 - [Start an Activity Execution](/develop/go/activities/execution)
 - [Run a Worker](/develop/go/workers/run-worker-process)
 
-From there, you can dive deeper into any of the Temporal primitives to start building Workflows that fit your use cases.
+## Temporal code in Go
 
-## [Workflows](/develop/go/workflows)
+An Activity is a Go function that takes a `context.Context` and returns a result and an `error`. An Activity can do
+anything a regular function can, such as call an API or write to a database:
 
-- [Workflow basics](/develop/go/workflows/basics)
-- [Child Workflows](/develop/go/workflows/child-workflows)
-- [Continue-As-New](/develop/go/workflows/continue-as-new)
-- [Cancellation](/develop/go/workflows/cancellation)
-- [Timeouts](/develop/go/workflows/timeouts)
-- [Message passing](/develop/go/workflows/message-passing)
-- [Selectors](/develop/go/workflows/selectors)
-- [Side effects](/develop/go/workflows/side-effects)
-- [Schedules](/develop/go/workflows/schedules)
-- [Timers](/develop/go/workflows/timers)
-- [Dynamic Workflow](/develop/go/workflows/dynamic-workflow)
-- [Versioning](/develop/go/workflows/versioning)
-- [Workflow Streams](/develop/go/workflows/workflow-streams)
+<!--SNIPSTART go-quickstart-activity-->
+[go-sandbox/activity.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/activity.go)
+```go
+package quickstart
 
-## [Activities](/develop/go/activities)
+import (
+	"context"
+	"fmt"
+)
 
-- [Activity basics](/develop/go/activities/basics)
-- [Activity Execution](/develop/go/activities/execution)
-- [Standalone Activities](/develop/go/activities/standalone-activities-quickstart)
-- [Timeouts](/develop/go/activities/timeouts)
-- [Asynchronous Activity Completion](/develop/go/activities/asynchronous-activity)
-- [Dynamic Activity](/develop/go/activities/dynamic-activity)
-- [Benign exceptions](/develop/go/activities/benign-exceptions)
+func Greet(ctx context.Context, name string) (string, error) {
+	return fmt.Sprintf("Hello %s", name), nil
+}
+```
+<!--SNIPEND-->
 
-## [Workers](/develop/go/workers)
+A Workflow is a Go function that takes a `workflow.Context`. The Workflow calls the Activity with
+`workflow.ExecuteActivity()` and sets a timeout in its Activity options:
 
-- [Run a Worker](/develop/go/workers/run-worker-process)
-- [Sessions](/develop/go/workers/sessions)
-- [Serverless Workers](/develop/go/workers/serverless-workers)
+<!--SNIPSTART go-quickstart-workflow-->
+[go-sandbox/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/workflow.go)
+```go
+package quickstart
 
-## [Temporal Client](/develop/go/client)
+import (
+	"time"
 
-- [Temporal Client](/develop/go/client/temporal-client)
-- [Namespaces](/develop/go/client/namespaces)
+	"go.temporal.io/sdk/workflow"
+)
 
-## [Temporal Nexus](/develop/go/nexus)
+func SayHelloWorkflow(ctx workflow.Context, name string) (string, error) {
+	ao := workflow.ActivityOptions{
+		StartToCloseTimeout: time.Second * 10,
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-- [Quickstart](/develop/go/nexus/quickstart)
-- [Feature guide](/develop/go/nexus/feature-guide)
-- [Standalone Operations](/develop/go/nexus/standalone-operations)
+	var result string
+	err := workflow.ExecuteActivity(ctx, Greet, name).Get(ctx, &result)
+	if err != nil {
+		return "", err
+	}
 
-## [Platform](/develop/go/platform)
+	return result, nil
+}
+```
+<!--SNIPEND-->
 
-- [Observability](/develop/go/platform/observability)
-- [Enriching the UI](/develop/go/platform/enriching-ui)
+A Worker registers the Workflow and the Activity, then polls a Task Queue for work.
 
-## [Best practices](/develop/go/best-practices)
+## Features of Temporal in Go
 
-- [Multithreading](/develop/go/best-practices/multithreading)
-- [Context propagation](/develop/go/best-practices/context-propagation)
-- [Error handling](/develop/go/best-practices/error-handling)
-- [Debugging](/develop/go/best-practices/debugging)
-- [Testing](/develop/go/best-practices/testing-suite)
-- [Data handling](/develop/go/data-handling)
+In Workflow code, use the SDK's replacements for Go concurrency and time, such as `workflow.Go()` instead of the `go`
+statement and `workflow.Now()` instead of `time.Now()`, and don't iterate over a map with `range`. See [Develop Workflow
+logic](/develop/go/workflows/basics#workflow-logic-requirements).
 
-## [Integrations](/develop/go/integrations)
-
-- [Braintrust integration](https://www.braintrust.dev/docs/integrations/sdk-integrations/temporal#go)
-- [Google ADK integration](/develop/go/integrations/google-adk)
-- [OpenTelemetry v2 integration](/develop/go/integrations/opentelemetry-v2)
+The SDK runs the goroutines a Workflow starts with `workflow.Go()` one at a time in a deterministic order, so shared
+data in a Workflow doesn't need a mutex. The `workflowcheck` command-line tool analyzes Workflow Definitions for code
+that can cause non-determinism. See [Multithreading](/develop/go/best-practices/multithreading).
 
 ## Temporal Go technical resources
 
@@ -104,10 +101,11 @@ From there, you can dive deeper into any of the Temporal primitives to start bui
 - [Go API Documentation](https://pkg.go.dev/go.temporal.io/sdk)
 - [Go SDK Code Samples](https://github.com/temporalio/samples-go)
 - [Go SDK GitHub](https://github.com/temporalio/sdk-go)
+- [Go SDK integrations](/develop/go/integrations)
 - [Temporal 101 in Go Free Course](https://learn.temporal.io/courses/temporal_101/go/)
 - [Build a Job Queue with Standalone Activities Tutorial](https://learn.temporal.io/tutorials/go/standalone-activities/)
 
-### Where are SDK-specific code examples? {/* #code-samples */}
+### Example applications {/* #code-samples */}
 
 - [Background Check application](https://github.com/temporalio/background-checks): Provides a non-trivial Temporal
   Application implementation in conjunction with
