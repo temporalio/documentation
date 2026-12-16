@@ -1,7 +1,13 @@
 import { rewrite, next } from '@vercel/functions';
-import { experimentCookies } from './src/experiments/experiments.js';
+import { experimentCookies, isBot, unavailableFlagState } from './src/experiments/experiments.js';
+import { loadFlagStates } from './src/experiments/amplitude.js';
 
-export default function middleware(request) {
+// How long a page load may wait for the first download of Amplitude flag
+// configs on a new middleware instance. Past it, the reader isn't assigned on
+// this load and the download continues for later requests.
+const FLAG_LOAD_TIMEOUT_MS = 500;
+
+export default async function middleware(request) {
   const accept = request.headers.get('accept') || '';
   const headers = new Headers({ Vary: 'Accept, Accept-Encoding' });
 
@@ -16,10 +22,18 @@ export default function middleware(request) {
   // See readme/EXPERIMENTS.md.
   if (request.method === 'GET' && accept.includes('text/html')) {
     try {
+      const userAgent = request.headers.get('user-agent');
+      const flagState = isBot(userAgent)
+        ? null
+        : await loadFlagStates({
+            deploymentKey: process.env.AMPLITUDE_EXPERIMENT_SERVER_KEY,
+            timeoutMs: FLAG_LOAD_TIMEOUT_MS,
+          });
       const setCookies = experimentCookies({
         cookieHeader: request.headers.get('cookie'),
         url: request.url,
-        userAgent: request.headers.get('user-agent'),
+        userAgent,
+        flagState: flagState || unavailableFlagState,
       });
       for (const cookie of setCookies) headers.append('Set-Cookie', cookie);
     } catch {
@@ -31,7 +45,7 @@ export default function middleware(request) {
 }
 
 export const config = {
-  matcher: [
-    '/((?!_next/static|_next/image|api/|\\.well-known/|assets|img|scripts|favicon\\.ico|llms|.*\\.md$).*)',
-  ],
+  // The Amplitude Experiment SDK needs Node.js APIs.
+  runtime: 'nodejs',
+  matcher: ['/((?!_next/static|_next/image|api/|\\.well-known/|assets|img|scripts|favicon\\.ico|llms|.*\\.md$).*)'],
 };

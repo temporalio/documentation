@@ -1,8 +1,9 @@
 // A/B experiments on docs.temporal.io. See readme/EXPERIMENTS.md.
 //
 // One registry drives every part of an experiment:
-// - middleware.js assigns each new visitor a variant and stores it in a
-//   first-party cookie (experimentCookies below).
+// - middleware.js assigns each new reader a variant and stores it in a
+//   first-party cookie (experimentCookies below). Amplitude Experiment owns
+//   the split and the on/off switch (src/experiments/amplitude.js).
 // - docusaurus.config.js injects headScript() as a synchronous inline <head>
 //   script. It copies the cookie onto <html> as a data attribute before the
 //   body is parsed, so CSS keyed off that attribute applies at first paint.
@@ -17,6 +18,11 @@
 const NAME_PREFIX = 'docs-exp-';
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
 
+// Cookie value for a reader the flag evaluated but didn't allocate to any
+// variant. It keeps them out of the experiment, and seeing control, until the
+// flag is turned off. The head script ignores it, so no exposure is sent.
+const NOT_ALLOCATED = 'none';
+
 /**
  * @typedef {object} Experiment
  * @property {string} key Lowercase letters, digits, and hyphens. The cookie,
@@ -24,8 +30,11 @@ const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
  *   `docs-exp-<key>`.
  * @property {string} description
  * @property {boolean} enabled When false, no one is assigned and middleware
- *   removes existing cookies on the reader's next full page load.
- * @property {{name: string, weight: number}[]} variants The first is control.
+ *   removes existing cookies on the reader's next full page load, whatever
+ *   the Amplitude flag says.
+ * @property {string[]} variants Variant keys, the same as in the Amplitude
+ *   flag. The first is control. A variant Amplitude serves that isn't listed
+ *   here is treated as not allocated.
  * @property {string} exposureSelector CSS selector for the element whose first
  *   appearance in the viewport counts as exposure.
  */
@@ -36,10 +45,7 @@ const EXPERIMENTS = [
     key: 'sidebar-concepts',
     description: 'Label of the Encyclopedia sidebar category: "Encyclopedia" (control) or "Concepts".',
     enabled: true,
-    variants: [
-      { name: 'encyclopedia', weight: 50 },
-      { name: 'concepts', weight: 50 },
-    ],
+    variants: ['encyclopedia', 'concepts'],
     exposureSelector: '.docs-exp-sidebar-concepts > .menu__list-item-collapsible > .menu__link',
   },
 ];
@@ -48,7 +54,7 @@ const KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 for (const experiment of EXPERIMENTS) {
   if (!KEY_PATTERN.test(experiment.key)) throw new Error(`Invalid experiment key: ${experiment.key}`);
   for (const variant of experiment.variants) {
-    if (!KEY_PATTERN.test(variant.name)) throw new Error(`Invalid variant name: ${variant.name}`);
+    if (!KEY_PATTERN.test(variant) || variant === NOT_ALLOCATED) throw new Error(`Invalid variant name: ${variant}`);
   }
 }
 
@@ -58,20 +64,6 @@ function experimentName(experiment) {
 
 function activeExperiments(experiments = EXPERIMENTS) {
   return experiments.filter((experiment) => experiment.enabled);
-}
-
-function variantNames(experiment) {
-  return experiment.variants.map((variant) => variant.name);
-}
-
-function pickVariant(experiment, random = Math.random) {
-  const total = experiment.variants.reduce((sum, variant) => sum + variant.weight, 0);
-  let point = random() * total;
-  for (const variant of experiment.variants) {
-    point -= variant.weight;
-    if (point < 0) return variant.name;
-  }
-  return experiment.variants[experiment.variants.length - 1].name;
 }
 
 function parseCookies(header) {
@@ -99,15 +91,34 @@ function isBot(userAgent) {
 }
 
 /**
- * The Set-Cookie values middleware adds to an HTML response.
+ * @typedef {object} FlagState
+ * @property {boolean} available False when the flag configs couldn't be loaded.
+ * @property {string[]} [variants] The variants the flag can serve now. Empty
+ *   when the flag is off.
+ * @property {() => (string | null)} [assign] Evaluates the flag once and
+ *   returns a variant, or null when the reader isn't allocated.
+ */
+
+/**
+ * The Set-Cookie values middleware adds to an HTML response. Runs on every
+ * full page load, so a change to the Amplitude flag reaches readers who were
+ * already assigned.
  *
  * - A valid `?docs-exp-<key>=<variant>` query parameter wins, so anyone can
- *   force a variant for testing.
- * - A valid existing cookie is kept as it is.
- * - Otherwise a visitor who isn't a bot gets a weighted random variant.
- * - A `docs-exp-` cookie for an experiment that's no longer enabled is removed.
+ *   force a variant for testing. While the flag is off, the forced variant
+ *   lasts until the next full page load.
+ * - When the flag configs aren't available, existing cookies stay and nobody
+ *   new is assigned, so new readers see control.
+ * - When the flag is off, the cookie is removed.
+ * - A cookie that holds a variant the flag still serves, or `none`, is kept.
+ * - Otherwise a reader who isn't a bot is evaluated and gets the variant, or
+ *   `none` when the flag doesn't allocate them.
+ * - A `docs-exp-` cookie for an experiment that isn't enabled is removed.
+ *
+ * @param {object} options
+ * @param {(experiment: Experiment) => FlagState} options.flagState
  */
-function experimentCookies({ cookieHeader, url, userAgent, random = Math.random, experiments = EXPERIMENTS }) {
+function experimentCookies({ cookieHeader, url, userAgent, flagState, experiments = EXPERIMENTS }) {
   const cookies = parseCookies(cookieHeader);
   const params = new URL(url).searchParams;
   const setCookies = [];
@@ -115,17 +126,27 @@ function experimentCookies({ cookieHeader, url, userAgent, random = Math.random,
 
   for (const experiment of activeExperiments(experiments)) {
     const name = experimentName(experiment);
-    const names = variantNames(experiment);
+    const current = cookies[name];
     active.add(name);
 
     const forced = params.get(name);
-    if (forced && names.includes(forced)) {
-      if (cookies[name] !== forced) setCookies.push(serializeCookie(name, forced, COOKIE_MAX_AGE_SECONDS));
+    if (forced && experiment.variants.includes(forced)) {
+      if (current !== forced) setCookies.push(serializeCookie(name, forced, COOKIE_MAX_AGE_SECONDS));
       continue;
     }
-    if (names.includes(cookies[name])) continue;
+
+    const state = flagState(experiment);
+    if (!state.available) continue;
+    if (state.variants.length === 0) {
+      if (current !== undefined) setCookies.push(serializeCookie(name, '', 0));
+      continue;
+    }
+    if (current === NOT_ALLOCATED || state.variants.includes(current)) continue;
     if (isBot(userAgent)) continue;
-    setCookies.push(serializeCookie(name, pickVariant(experiment, random), COOKIE_MAX_AGE_SECONDS));
+
+    const variant = state.assign();
+    const value = variant && state.variants.includes(variant) ? variant : NOT_ALLOCATED;
+    setCookies.push(serializeCookie(name, value, COOKIE_MAX_AGE_SECONDS));
   }
 
   for (const name of Object.keys(cookies)) {
@@ -133,6 +154,11 @@ function experimentCookies({ cookieHeader, url, userAgent, random = Math.random,
   }
 
   return setCookies;
+}
+
+/** For when flag configs can't be loaded. */
+function unavailableFlagState() {
+  return { available: false };
 }
 
 // Runs in the browser as a synchronous inline <head> script, so it is plain
@@ -169,7 +195,7 @@ function applyAssignments(experiments, maxAge) {
 function headScript(experiments = EXPERIMENTS) {
   const config = {};
   for (const experiment of activeExperiments(experiments)) {
-    config[experimentName(experiment)] = variantNames(experiment);
+    config[experimentName(experiment)] = experiment.variants;
   }
   return `(${applyAssignments.toString()})(${JSON.stringify(config)}, ${COOKIE_MAX_AGE_SECONDS});`;
 }
@@ -177,11 +203,12 @@ function headScript(experiments = EXPERIMENTS) {
 module.exports = {
   EXPERIMENTS,
   NAME_PREFIX,
+  NOT_ALLOCATED,
   activeExperiments,
   experimentCookies,
   experimentName,
   headScript,
   isBot,
   parseCookies,
-  pickVariant,
+  unavailableFlagState,
 };

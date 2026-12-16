@@ -2,61 +2,41 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 
-const { experimentCookies, headScript, isBot, parseCookies, pickVariant } = require('./experiments');
+const { experimentCookies, headScript, isBot, parseCookies, unavailableFlagState } = require('./experiments');
 
 const BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const URL_PLAIN = 'https://docs.temporal.io/workflows';
+const COOKIE = 'docs-exp-label-test';
 
 const EXPERIMENT = {
   key: 'label-test',
   description: 'test',
   enabled: true,
-  variants: [
-    { name: 'control', weight: 50 },
-    { name: 'treatment', weight: 50 },
-  ],
+  variants: ['control', 'treatment'],
   exposureSelector: '.x',
 };
 
-function cookies(options) {
-  return experimentCookies({ url: URL_PLAIN, userAgent: BROWSER, experiments: [EXPERIMENT], ...options });
+function set(value) {
+  return `${COOKIE}=${value}; Path=/; Max-Age=7776000; SameSite=Lax; Secure`;
 }
+const EXPIRE = `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`;
 
-describe('pickVariant', () => {
-  it('splits by weight', () => {
-    assert.strictEqual(
-      pickVariant(EXPERIMENT, () => 0),
-      'control'
-    );
-    assert.strictEqual(
-      pickVariant(EXPERIMENT, () => 0.49),
-      'control'
-    );
-    assert.strictEqual(
-      pickVariant(EXPERIMENT, () => 0.5),
-      'treatment'
-    );
-    assert.strictEqual(
-      pickVariant(EXPERIMENT, () => 0.999),
-      'treatment'
-    );
-  });
+// A flag that serves both variants and assigns `assigned` on evaluation.
+function flagOn(assigned, variants = ['control', 'treatment']) {
+  return () => ({ available: true, variants, assign: () => assigned });
+}
+const flagOff = () => ({ available: true, variants: [], assign: () => null });
 
-  it('never picks a zero-weight variant', () => {
-    const experiment = {
-      ...EXPERIMENT,
-      variants: [
-        { name: 'control', weight: 100 },
-        { name: 'treatment', weight: 0 },
-      ],
-    };
-    assert.strictEqual(
-      pickVariant(experiment, () => 0.999),
-      'control'
-    );
+function cookies(options) {
+  return experimentCookies({
+    url: URL_PLAIN,
+    userAgent: BROWSER,
+    flagState: flagOn('treatment'),
+    experiments: [EXPERIMENT],
+    ...options,
   });
-});
+}
 
 describe('parseCookies', () => {
   it('reads names and values and keeps the first duplicate', () => {
@@ -66,58 +46,81 @@ describe('parseCookies', () => {
 });
 
 describe('experimentCookies', () => {
-  it('assigns a new visitor', () => {
-    assert.deepStrictEqual(cookies({ random: () => 0.7 }), [
-      'docs-exp-label-test=treatment; Path=/; Max-Age=7776000; SameSite=Lax; Secure',
-    ]);
+  describe('flag on', () => {
+    it('assigns a new reader the evaluated variant', () => {
+      assert.deepStrictEqual(cookies({}), [set('treatment')]);
+    });
+
+    it('marks a reader the flag does not allocate', () => {
+      assert.deepStrictEqual(cookies({ flagState: flagOn(null) }), [set('none')]);
+    });
+
+    it('marks a reader given a variant the flag state does not list', () => {
+      assert.deepStrictEqual(cookies({ flagState: flagOn('surprise') }), [set('none')]);
+    });
+
+    it('keeps a variant the flag still serves, and the none marker', () => {
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=control`, flagState: flagOn('treatment') }), []);
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=none` }), []);
+    });
+
+    it('reassigns a variant the flag no longer serves', () => {
+      assert.deepStrictEqual(
+        cookies({ cookieHeader: `${COOKIE}=treatment`, flagState: flagOn('control', ['control']) }),
+        [set('control')]
+      );
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=gone` }), [set('treatment')]);
+    });
+
+    it('does not assign bots', () => {
+      assert.deepStrictEqual(cookies({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }), []);
+      assert.deepStrictEqual(cookies({ userAgent: null }), []);
+    });
   });
 
-  it('keeps a valid existing assignment', () => {
-    assert.deepStrictEqual(cookies({ cookieHeader: 'docs-exp-label-test=control', random: () => 0.7 }), []);
+  describe('flag off', () => {
+    it('removes an existing cookie and assigns nobody', () => {
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=treatment`, flagState: flagOff }), [EXPIRE]);
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=none`, flagState: flagOff }), [EXPIRE]);
+      assert.deepStrictEqual(cookies({ flagState: flagOff }), []);
+    });
   });
 
-  it('reassigns an invalid value', () => {
-    assert.deepStrictEqual(cookies({ cookieHeader: 'docs-exp-label-test=gone', random: () => 0 }), [
-      'docs-exp-label-test=control; Path=/; Max-Age=7776000; SameSite=Lax; Secure',
-    ]);
+  describe('flag configs unavailable', () => {
+    it('keeps existing cookies and assigns nobody', () => {
+      assert.deepStrictEqual(cookies({ cookieHeader: `${COOKIE}=treatment`, flagState: unavailableFlagState }), []);
+      assert.deepStrictEqual(cookies({ flagState: unavailableFlagState }), []);
+    });
   });
 
-  it('lets a query parameter force a variant', () => {
-    assert.deepStrictEqual(
-      cookies({ cookieHeader: 'docs-exp-label-test=control', url: `${URL_PLAIN}?docs-exp-label-test=treatment` }),
-      ['docs-exp-label-test=treatment; Path=/; Max-Age=7776000; SameSite=Lax; Secure']
-    );
-    assert.deepStrictEqual(
-      cookies({ cookieHeader: 'docs-exp-label-test=treatment', url: `${URL_PLAIN}?docs-exp-label-test=treatment` }),
-      []
-    );
-  });
+  describe('query parameter override', () => {
+    it('forces a variant whatever the flag says', () => {
+      const url = `${URL_PLAIN}?${COOKIE}=treatment`;
+      for (const flagState of [flagOn('control'), flagOff, unavailableFlagState]) {
+        assert.deepStrictEqual(cookies({ url, cookieHeader: `${COOKIE}=control`, flagState }), [set('treatment')]);
+      }
+      assert.deepStrictEqual(cookies({ url, cookieHeader: `${COOKIE}=treatment` }), []);
+    });
 
-  it('ignores a query parameter that names no variant', () => {
-    assert.deepStrictEqual(
-      cookies({ cookieHeader: 'docs-exp-label-test=control', url: `${URL_PLAIN}?docs-exp-label-test=nope` }),
-      []
-    );
-  });
-
-  it('does not assign bots', () => {
-    assert.deepStrictEqual(cookies({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' }), []);
-    assert.deepStrictEqual(cookies({ userAgent: null }), []);
+    it('ignores a value that names no variant', () => {
+      assert.deepStrictEqual(
+        cookies({
+          url: `${URL_PLAIN}?${COOKIE}=nope`,
+          cookieHeader: `${COOKIE}=control`,
+          flagState: flagOn('treatment'),
+        }),
+        []
+      );
+    });
   });
 
   it('removes cookies for experiments that are not enabled', () => {
-    const disabled = { ...EXPERIMENT, enabled: false };
     assert.deepStrictEqual(
-      experimentCookies({
-        url: URL_PLAIN,
-        userAgent: BROWSER,
-        cookieHeader: 'docs-exp-label-test=treatment; docs-exp-old=x; other=1',
-        experiments: [disabled],
+      cookies({
+        cookieHeader: `${COOKIE}=treatment; docs-exp-old=x; other=1`,
+        experiments: [{ ...EXPERIMENT, enabled: false }],
       }),
-      [
-        'docs-exp-label-test=; Path=/; Max-Age=0; SameSite=Lax; Secure',
-        'docs-exp-old=; Path=/; Max-Age=0; SameSite=Lax; Secure',
-      ]
+      [EXPIRE, 'docs-exp-old=; Path=/; Max-Age=0; SameSite=Lax; Secure']
     );
   });
 });
