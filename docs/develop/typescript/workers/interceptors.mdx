@@ -42,9 +42,9 @@ sample.
   Intercept workflow-related methods of [`Client`](https://typescript.temporal.io/api/classes/client.Client/) and
   [`WorkflowHandle`](https://typescript.temporal.io/api/interfaces/client.WorkflowHandle) like starting or signaling a
   Workflow.
-- [NexusInboundCallsInterceptor](https://typescript.temporal.io/api/interfaces/worker.NexusInboundCallsInterceptor):
+- [NexusInboundCallsInterceptor](https://typescript.temporal.io/api/namespaces/worker#nexusinboundcallsinterceptor):
   Intercept inbound Nexus Operation calls like `startOperation` and `cancelOperation`.
-- [NexusOutboundCallsInterceptor](https://typescript.temporal.io/api/interfaces/worker.NexusOutboundCallsInterceptor):
+- [NexusOutboundCallsInterceptor](https://typescript.temporal.io/api/namespaces/worker#nexusoutboundcallsinterceptor):
   Intercept outbound calls from Nexus Operations, such as enriching log attributes and metric tags.
 
 All interceptor methods are optional—it's up to the implementor to choose which methods to intercept.

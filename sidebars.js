@@ -1399,6 +1399,7 @@ module.exports = {
           },
           items: [
             'cloud/billing-and-usage/billing',
+            'cloud/billing-and-usage/marketplace',
             'cloud/billing-and-usage/billing-api',
             'cloud/billing-and-usage/actions-usage',
           ],
@@ -2252,6 +2253,7 @@ module.exports = {
             'encyclopedia/nexus/temporal-operation-handler',
             'encyclopedia/nexus/nexgen',
             'encyclopedia/nexus/standalone-nexus-operation',
+            'encyclopedia/nexus/standalone-nexus-operation-callbacks',
             'encyclopedia/nexus/nexus-standalone-activity',
           ],
         },

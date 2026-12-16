@@ -216,6 +216,16 @@ module.exports = function markdownPagesPlugin(context, options = {}) {
       } else {
         otherPages.push(page);
       }
+      // A section's `alsoList` prefixes add pages that belong to another
+      // section to this one's index as well, without moving them. Temporal
+      // Cloud lists the `temporal cloud` CLI reference this way, so an agent
+      // reading cloud/llms.txt finds it next to the tcld pages.
+      for (const other of sections) {
+        if (!other.alsoList || other === section) continue;
+        if (other.alsoList.some(p => page.urlPath === p || page.urlPath.startsWith(p + '/'))) {
+          sectionBuckets.get(sectionKey(other)).push(page);
+        }
+      }
     }
 
     for (const section of sections) {

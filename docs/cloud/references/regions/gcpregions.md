@@ -13,6 +13,7 @@
   - `gcp-us-east4` _(same country)_
 - **Multi-Cloud Replication**:
   - `azure-centralus` _(same country)_
+  - `azure-westus2` _(same country)_
   - `aws-us-east-1` _(same country)_
   - `aws-us-east-2` _(same country)_
   - `aws-us-west-2` _(same country)_
@@ -29,6 +30,7 @@
   - `gcp-us-east4` _(same country)_
 - **Multi-Cloud Replication**:
   - `azure-centralus` _(same country)_
+  - `azure-westus2` _(same country)_
   - `aws-us-east-1` _(same country)_
   - `aws-us-east-2` _(same country)_
   - `aws-us-west-2` _(same country)_
@@ -45,6 +47,7 @@
   - `gcp-us-west1` _(same country)_
 - **Multi-Cloud Replication**:
   - `azure-centralus` _(same country)_
+  - `azure-westus2` _(same country)_
   - `aws-us-east-1` _(same country)_
   - `aws-us-east-2` _(same country)_
   - `aws-us-west-2` _(same country)_
