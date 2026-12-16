@@ -128,7 +128,7 @@ Use the injected Client for anything that starts or messages an Execution. It pr
 ```java
 @TemporalOperation
 public TemporalOperationResult<RequestApprovalOutput> requestApproval(
-    TemporalOperationStartContext ctx, TemporalNexusClient client, RequestApprovalInput input) {
+    TemporalNexusClient client, RequestApprovalInput input) {
   return client.startWorkflow(
       ApprovalWorkflow.class,
       ApprovalWorkflow::runApproval,
