@@ -87,19 +87,18 @@ The partition count on the topic still limits how many of them do useful work.
 
 ### Reserve Worker slots for consumers
 
+Run consumer Activities on a dedicated Worker and Task Queue, and set its maximum concurrent Activity executions above your consumer count.
 A long-running Activity never completes, so it never releases its execution slot.
-If consumers occupy every configured Activity slot, every other Activity on that Worker queues forever, which produces a Worker that looks healthy and does nothing.
-The default limits are generous (200 concurrent Activity executions in the Java SDK), so this mostly affects Workers with a low limit or many consumers.
-Use a dedicated Worker and Task Queue for consumer Activities, and set the maximum concurrent Activity executors comfortably above your consumer count.
+If consumers occupy every configured Activity slot, every other Activity on that Worker queues forever, and the Worker looks healthy while doing nothing.
+The Java SDK defaults to [200 concurrent Activity executions](/develop/worker-tuning-reference), so this mostly affects Workers with a low limit or many consumers.
 
 ### Stop a consumer
 
-Killing the process doesn't stop the consumer.
-The consumer's lifecycle belongs to Temporal.
+To stop a consumer, terminate or cancel its Workflow.
+Killing the process doesn't stop it, because Temporal owns the consumer's lifecycle.
 The Workflow survives, the Activity stops heartbeating, and the next Worker to poll that Task Queue picks it up and resumes consuming under its original settings.
 
-To stop a consumer, terminate or cancel its Workflow.
-Orphaned consumers accumulate across restarts until they exhaust the Worker's Activity slots, which shows up not as "too many consumers" but as a consumer that silently never starts.
+Orphaned consumers accumulate across restarts until they exhaust the Worker's Activity slots, which shows up not as "too many consumers" but as a consumer that never starts.
 
 ## When to use
 
@@ -111,13 +110,13 @@ It is not a good fit when you need per-message history, or when you can't dedica
 
 - **Set unlimited Activity retry attempts.** A broker outage should pause consumption, not end it.
 - **Give consumer Activities their own Worker and Task Queue.** This keeps consumers that never release slots away from ordinary Activity traffic.
-- **Heartbeat on every loop iteration.** The SDK throttles Heartbeats, so don't add your own throttling.
+- **Heartbeat on every loop iteration.** Each iteration blocks on `poll()` for up to the poll timeout, so this isn't a tight loop, and the SDK [throttles Heartbeats](/encyclopedia/detecting-activity-failures#throttling). Don't add your own throttling.
 
 ## Common pitfalls
 
 - **Sizing Activity slots without counting consumers.** If consumers fill every configured slot, every other Activity queues forever on a Worker that still reports healthy.
 - **Killing the process to stop a consumer.** The Workflow survives and another Worker resumes consumption. Terminate or cancel the Workflow instead.
-- **Letting orphaned consumers accumulate.** Unmanaged consumers build up across restarts and present as a new consumer that silently never starts.
+- **Letting orphaned consumers accumulate.** Unmanaged consumers build up across restarts and present as a new consumer that never starts.
 - **Assuming Heartbeat details drive recovery.** Recovery comes from Kafka's committed offsets. Heartbeat details are for visibility.
 
 ## Related

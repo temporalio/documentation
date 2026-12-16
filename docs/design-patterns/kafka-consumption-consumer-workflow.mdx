@@ -65,18 +65,18 @@ private boolean shouldContinueAsNew() {
 }
 ```
 
-The loop has no try/catch, no retry bookkeeping, and no reconnection logic.
-Activity Retry Policies cover everything, and the loop's position is durable, which is why the loop can live in a Workflow.
+The loop has no try/catch, retry bookkeeping, or reconnection logic.
+Activity Retry Policies retry failed polls, starts, and commits, and the loop's position is durable, which is why the loop can live in a Workflow.
 
 ### Keep the consumer out of Workflow state
 
-A Workflow's state has to be reconstructible by replaying its Event History.
-Everything a Workflow holds is either an argument or a result recorded in that history.
+Keep the live Kafka consumer in the Worker process, and pass only plain data between the Workflow and its Activities.
+A Workflow's state has to be reconstructible by replaying its Event History, so everything a Workflow holds is either an argument or a result recorded in that history.
 A Kafka consumer is neither.
 It is a live network connection, a position in each partition it has been assigned, and a membership in a consumer group.
 Making it serializable wouldn't help, because a replay would then have to re-establish the connection and rejoin the group, and Event History has no way to describe either.
 
-The consumer stays in the Worker process, and only plain data travels between the Workflow and its Activities:
+The Workflow and its Activities share the consumer through an identifier:
 
 - The Workflow holds an instance identifier, along with the topic, consumer group, and other settings.
 - The Worker holds an in-memory map from that identifier to the live consumer.
@@ -85,14 +85,11 @@ The consumer stays in the Worker process, and only plain data travels between th
 
 ### Use one Task Queue per consumer instance
 
-Because the map exists in a single Worker's memory, an Activity that runs in another process won't find it.
-Poll, start, and commit must all run in the process that holds the consumer.
+Give each consumer instance its own Task Queue, Worker, and Consumer Workflow.
+The consumer map exists in a single Worker's memory, so poll, start, and commit must all run in the process that holds the consumer.
+A Task Queue is how Temporal [routes tasks to a specific process](/task-routing): a Worker runs only what it polls from the queues it is registered on, and Activities inherit their Workflow's Task Queue unless you set another one.
 
-Temporal routes tasks to a specific process through a Task Queue.
-A Worker runs only what it polls from the queues it is registered on, and Activities inherit their Workflow's Task Queue unless you set another one.
-You can't address a particular process directly.
-
-This option therefore needs a Task Queue for each consumer process instance:
+Set up each instance as follows:
 
 - Derive the Task Queue name from the instance identifier, such as `kafka-consumer-1`. Give the Consumer Workflow the same identifier, so one instance is one queue, one Worker, and one Workflow Execution.
 - Register both the Consumer Workflow type and its Activity implementations on that queue from that instance's Worker, and register nothing else there.
@@ -102,7 +99,7 @@ This option therefore needs a Task Queue for each consumer process instance:
 To add a consumer, start another instance with a new identifier, a new queue, a new Worker, and a new Workflow Execution.
 Don't add replicas of an existing one.
 Each consumer instance is a separate deployable unit with its own identifier, not one deployment scaled to N replicas.
-This is the part of the pattern that costs the most operationally, so weigh it before choosing this option.
+You deploy, monitor, and upgrade each consumer instance as its own unit, so weigh that operational cost before choosing this option.
 
 The Workflows that the consumer starts run on their own shared Task Queue and scale normally, with as many Workers and replicas as you need.
 Only the consumer loop is bound to a single process.
@@ -116,15 +113,13 @@ Because offsets are committed only after the target Workflows have started, the 
 
 ### Size batches
 
-Batch size is the most consequential setting in this option.
-With one record per poll and three Activities per cycle, a single consumer is limited to a few messages per second, regardless of how fast Kafka or the target Workflow is.
 Batch the poll for anything beyond the lowest volumes.
+With one record per poll and three Activities per cycle, a single consumer is limited to a few messages per second, regardless of how fast Kafka or the target Workflow is.
 
 For a batch of N messages, one poll cycle starts N Workflows and schedules 3 Activities, so the cost is 3 + N Actions, or 1 + 3/N Actions per message.
-Counting only the three Activities makes this option look cheaper than it is, and you can't then compare it fairly with the other two options, which each cost one Action per message.
 
 An empty poll still costs one Action.
-An idle consumer therefore carries a standing cost of roughly 60,000 divided by the poll timeout in milliseconds, in Actions per minute.
+An idle consumer therefore carries a standing cost of up to 60,000 divided by the poll timeout in milliseconds, in Actions per minute.
 
 ## When to use
 
@@ -134,13 +129,12 @@ It is not a good fit when Action cost is a primary concern, when you can't batch
 
 ## Best practices
 
-- **Batch the poll.** Batching is the difference between a few messages per second and many times that.
-- **Let the service decide on Continue-As-New.** Use the Continue-As-New suggestion instead of a hardcoded history threshold that goes stale as limits change.
+- **Batch the poll.** One record per poll caps a consumer at a few messages per second. See [Size batches](#size-batches).
+- **Let the service decide on Continue-As-New.** Use the [Continue-As-New suggestion](/design-patterns/continue-as-new#use-the-continue-as-new-suggestion) instead of a hardcoded history threshold that goes stale as limits change.
 - **Dead-letter undecodable records.** Send poison records to a dead-letter topic in the same cycle, before committing offsets.
 
 ## Common pitfalls
 
-- **Polling one record at a time.** This caps a single consumer near a few messages per second regardless of downstream capacity.
 - **Scaling with replicas.** A second Worker on an instance's Task Queue lets Activities land on a process with no consumer. Add instances, each with its own identifier and queue.
 - **Forgetting the cost of an idle consumer.** An empty poll costs one Action, so a short poll timeout on a quiet topic carries a standing charge.
 

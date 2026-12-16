@@ -22,7 +22,6 @@ Consider an eCommerce system that publishes an `OrderCompleted` event to a Kafka
 That consumer has to look up the order, fetch shipping details, and attach an invoice before it can send anything.
 When the email provider is unavailable or the order database is slow to respond, the consumer fails partway through, and the customer never receives the email.
 
-This is the general shape of the problem.
 Message brokers deliver events reliably, but they say nothing about the work those events trigger.
 You are left to implement retries, backoff, and partial-failure recovery in the consumer, where a process restart discards whatever progress was in memory.
 
@@ -30,7 +29,7 @@ Kafka's default delivery semantics compound this.
 Delivery is at-least-once, so any consumer restart or partition rebalance can replay records whose offsets were not yet committed.
 A consumer that starts work on every record it sees will send some customers a second email.
 
-You need consumption that starts durable work per event, survives restarts on both sides, and does the right thing when the same message arrives twice.
+You need consumption that starts durable work per event, survives restarts on both sides, and starts the work only once when the same message arrives twice.
 
 ## Solution
 
@@ -60,10 +59,10 @@ The following describes each path in the diagram:
 
 ### Make at-least-once delivery safe
 
-All three options depend on the same three-part arrangement, and none of them is correct without it.
+Every option needs all three of these steps.
 
 1. Derive the Workflow ID from the message itself, such as the order ID, so a redelivered message resolves to the same Workflow Execution rather than starting a new one.
-2. Set a Workflow ID reuse policy that rejects duplicates of successful runs while allowing a failed run to be retried. The policy only checks Closed Workflow Executions that are still retained, so set the Namespace retention period to cover how far back Kafka can replay, or deduplicate in your application.
+2. Set the [Workflow ID Reuse Policy](/workflow-execution/workflowid-runid#workflow-id-reuse-policy) to `ALLOW_DUPLICATE_FAILED_ONLY`, which rejects duplicates of successful runs while allowing a failed run to be retried. The policy only checks Closed Workflow Executions that are still retained, so set the Namespace retention period to cover how far back Kafka can replay, or deduplicate in your application.
 3. Commit the Kafka offset only after the Workflow start has been durably accepted.
 
 ```mermaid
@@ -93,10 +92,6 @@ The following describes each step in the diagram:
 4. On a redelivery of an order that already ran successfully, the reuse policy rejects the start. The consumer treats that rejection as success, because the work is already accounted for.
 5. Only after every record in the batch is handed off does the consumer commit its offsets. A failure before that point leaves the offsets uncommitted, so Kafka redelivers.
 
-This ordering protects you on both sides.
-If something goes wrong after the poll, Kafka replays the event.
-If an event is replayed after it was already handled, the reuse policy prevents a second execution, as long as the earlier execution is still within the retention period.
-
 ### Scale and the partition ceiling
 
 All three options share one throughput ceiling, which is the number of partitions on the Kafka topic.
@@ -105,7 +100,7 @@ Adding a seventh consumer of any kind to a six-partition topic yields an idle co
 If throughput is the problem, add partitions.
 
 Because the ceiling is shared, choose between the options based on visibility requirements, Action cost, and your preferred deployment model, not on throughput.
-Before you tune consumption, measure where your own environment binds first, because consumption is rarely the part that repays the effort.
+Load-test the whole pipeline before you tune consumption, because the target Workflows and downstream services usually limit throughput before consumption does.
 
 ## When to use
 
@@ -114,22 +109,23 @@ Each option page lists when that option fits and when it doesn't.
 
 It is not a good fit when an event only needs a fast, idempotent write that a plain consumer already handles reliably.
 
+It is also not a good fit when several independent processes must each receive every event.
+[Temporal Task Queues](/task-queue) implement the competing consumers pattern, where one Worker handles each message.
+[Workflow Streams](/workflow-streams) (Public Preview) lets multiple subscribers follow one Workflow, each with its own offset, but it targets modest fan-out per Workflow, not a broker-scale event bus.
+To fan an event out to several independent processes, start one Workflow per process, or keep Kafka as the fan-out layer.
+
 Before adopting any of these options, look at the business process the topic supports and ask whether the whole process could run as a Temporal Workflow.
 Topics and queues are often an implementation detail of a process that Temporal can model directly, and once you do, the consumption problem described here no longer applies.
 
 ## Benefits and trade-offs
 
-All three options absorb redelivery, because the deterministic Workflow ID deduplicates Workflow starts. Activities that cause side effects, such as sending an email, can still run more than once if a completion isn't recorded, so make them idempotent.
+All three options absorb redelivery, because the deterministic Workflow ID deduplicates Workflow starts. Activities that cause side effects, such as sending an email, can still run more than once if a completion isn't recorded, so [make them idempotent](/best-practices/error-handling#idempotence).
 All three decouple consumption from downstream latency, because the consumer starts a Workflow instead of waiting for the work to finish.
 All three leave retries, backoff, and recovery to Temporal instead of consumer code.
 
 The external application is the least expensive and the most familiar to operate, and it gives you nothing inside Temporal between the poll and the Workflow start.
 The Consumer Workflow gives you a durable record of every step and pays for it in Actions and in a deployment model of one unit per consumer instance.
 The long-running Activity sits between the two. It gives you liveness and progress through Heartbeat details at roughly the external application's cost, in exchange for permanently occupied Worker slots.
-
-Temporal Task Queues implement the competing consumers pattern, where one Worker handles each message. They don't deliver every message to several independent subscribers.
-[Workflow Streams](/workflow-streams) (Public Preview) lets multiple subscribers follow one Workflow, each with its own offset, but it targets modest fan-out per Workflow, not a broker-scale event bus.
-To fan an event out to several independent processes, start one Workflow per process, or keep Kafka as the fan-out layer.
 
 ## Comparison with alternatives
 
@@ -148,9 +144,7 @@ The sample repository includes load-test scripts and results that compare the th
 
 ## Best practices
 
-- **Derive the Workflow ID from the message.** An ID built from the order or entity in the payload is what makes redelivery safe.
-- **Commit offsets last.** Advance the offset only after every record in the batch has been handed off, so a failure causes redelivery rather than a lost event.
-- **Choose a reuse policy deliberately.** `ALLOW_DUPLICATE_FAILED_ONLY` rejects replays of successful runs while letting a failed run recover.
+- **Apply all three delivery steps.** Derive the Workflow ID from the message, set the reuse policy, and commit offsets last, as described in [Make at-least-once delivery safe](#make-at-least-once-delivery-safe).
 - **Count your deduplications.** Treating the already-started exception as success is correct, but record it as a metric so duplicate handling stays measurable.
 - **Dead-letter undecodable records.** Route poison records to a dead-letter topic so a single malformed message can't block its partition indefinitely.
 - **Monitor for rate limiting.** Watch `temporal_cloud_v0_resource_exhausted_error_count` in Temporal Cloud, or `temporal_request_failure` and `temporal_long_request_failure` with `status_code="RESOURCE_EXHAUSTED"` from SDK metrics.
@@ -159,7 +153,7 @@ The sample repository includes load-test scripts and results that compare the th
 ## Common pitfalls
 
 - **Committing the offset before the Workflow start returns.** This creates a window in which a crash loses the message permanently.
-- **Adding consumers past the partition count.** Beyond one consumer per partition you gain idle consumers, not throughput. Add partitions instead.
+- **Adding consumers past the partition count.** The extra consumers sit idle. See [Scale and the partition ceiling](#scale-and-the-partition-ceiling).
 
 ## Related
 
