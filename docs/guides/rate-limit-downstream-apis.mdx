@@ -39,7 +39,7 @@ This guide requires Python, the Temporal Python SDK, a Temporal Server, and API 
 
 - Temporal Server v1.17+ (for `max_task_queue_activities_per_second` support)
 - Python 3.8 or later
-- Temporal Python SDK v1.0.0 or later (`pip install temporalio`)
+- Temporal Python SDK v1.0.0 or later, and the `httpx` HTTP client the Activities use (`pip install temporalio httpx`)
 - API keys and documentation for external services
 
 ### Resources and access privileges
@@ -56,7 +56,7 @@ You should be familiar with the following before proceeding:
 - [Temporal Activities](/activities): The functions that perform side effects, such as calls to external APIs
 - [Temporal Task Queues](/task-queue): The named queues that route work from the Temporal Server to Workers
 - [Retry Policies](/encyclopedia/retry-policies): How Temporal retries failed Activities, including exponential backoff
-- HTTP client libraries (httpx, requests)
+- Async HTTP requests with `httpx`
 - API authentication (API keys, OAuth)
 
 ### Operational considerations
