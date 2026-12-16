@@ -54,9 +54,10 @@ On each full page load, the middleware compares the reader's cookie with the fla
 
 ## Run an experiment
 
-1. In Amplitude Experiment, create a local evaluation flag or experiment with the key `docs-exp-<key>` on the
-   `docs-server` deployment. Give it the variant keys you'll list in the registry. Bucketing by user ID or device ID
-   both work. Leave it off until you've tested the preview.
+1. In Amplitude Experiment, create a flag or experiment with the key `docs-exp-<key>` on the `docs-server`
+   deployment, and set Evaluation Mode to Local. The dialog defaults to Remote, and a remote flag isn't in the configs
+   the middleware downloads, so the middleware treats it as deleted and assigns nobody. Give it the variant keys you'll
+   list in the registry. Bucketing by user ID or device ID both work. Leave it off until you've tested the preview.
 2. Add an entry to `EXPERIMENTS` in `src/experiments/experiments.js` with the same variant keys, control first. Set
    `exposureSelector` to the element whose appearance on screen counts as seeing the variant.
 3. Give the target element a class if it doesn't have a stable one. A sidebar item takes `className` in `sidebars.js`.
