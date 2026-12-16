@@ -5,6 +5,7 @@ const { prismDarkTheme, prismLightTheme } = require('./src/prismThemes');
 const { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } = require('./src/constants/algolia');
 const { AEONIK_LIGHT_FILENAME, AEONIK_REGULAR_FILENAME } = require('./src/constants/preloadFonts');
 const { createDocsVcs } = require('./plugins/shared/lastModified');
+const { headScript: experimentsHeadScript } = require('./src/experiments/experiments');
 
 // Google Consent Mode bootstrap. Injected as a synchronous inline <head> script
 // (below) so it registers the denied consent default before the GTM container
@@ -29,6 +30,14 @@ module.exports = async function createConfigAsync() {
     // come from src/constants/preloadFonts.js — see that file and
     // bin/check-font-preload-hash.js for why they're hardcoded.
     headTags: [
+      // A/B experiments: copies the reader's variant cookie onto <html> before
+      // the body is parsed, so variant CSS applies at first paint. Must stay a
+      // synchronous inline script. See readme/EXPERIMENTS.md.
+      {
+        tagName: 'script',
+        attributes: {},
+        innerHTML: experimentsHeadScript(),
+      },
       {
         tagName: 'script',
         attributes: {},
@@ -75,6 +84,7 @@ module.exports = async function createConfigAsync() {
     // every page, which is exactly the drift risk the JSON-LD audit flagged.
     clientModules: [
       './src/client/remote-amplitude-analytics.js',
+      './src/client/experiments.js',
       './src/client/scrollSidebarToActivePage.ts',
       './src/client/detectOs.js',
       './src/client/botid.ts',
@@ -314,7 +324,7 @@ module.exports = async function createConfigAsync() {
             beforeDefaultRemarkPlugins: [require('./plugins/pele/remarkPlugin')],
           },
           theme: {
-            customCss: require.resolve('./src/css/custom.css'),
+            customCss: [require.resolve('./src/css/custom.css'), require.resolve('./src/css/experiments.css')],
           },
           // Will be passed to @docusaurus/plugin-content-blog
           // options: https://docusaurus.io/docs/api/plugins/@docusaurus/plugin-content-blog
