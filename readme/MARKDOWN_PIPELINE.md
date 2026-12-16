@@ -283,8 +283,9 @@ looks at page content, which is what most agent pipelines do. Automated audits o
 readiness check body content specifically.
 
 `AgentDirective` is hidden with the clip-rect pattern rather than `display: none`, which some
-scrapers strip along with the text. It carries `aria-hidden="true"` to stay out of screen
-reader output and `data-nosnippet` to stay out of search result snippets.
+scrapers strip along with the text. It carries `inert`, which keeps it out of screen reader
+output and takes its links out of the keyboard tab order, and `data-nosnippet` to stay out of
+search result snippets. The text stays in the HTML and the DOM, so scrapers still read it.
 
 **Algolia:** the DocSearch crawler config is managed in the Algolia Crawler dashboard, not in
 this repo. If directive text ever shows up in search results, add `.agentDirective` to the

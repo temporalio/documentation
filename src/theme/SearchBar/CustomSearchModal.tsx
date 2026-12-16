@@ -8,6 +8,7 @@ import { LanguageFilter } from './LanguageFilter';
 import { SearchResults } from './SearchResults';
 import { SearchFooter } from './SearchFooter';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
+import { SearchAnalyticsProvider } from './SearchAnalytics';
 
 // Stable references: an inline object literal would be a new object on every
 // render, which resets the insights middleware's dedup cache and re-fires
@@ -40,7 +41,7 @@ export function CustomSearchModal({
   // fires (no insightsClient), so no "Hits Viewed"/click events reach Algolia.
   const hasAnalyticsConsent = useAnalyticsConsent();
   const insightsConfig = hasAnalyticsConsent ? INSIGHTS_CONFIG_ENABLED : INSIGHTS_CONFIG_DISABLED;
-  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [selectedHitId, setSelectedHitId] = useState<string | null>(null);
   const [resultCount, setResultCount] = useState(0);
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -55,9 +56,9 @@ export function CustomSearchModal({
     };
   }, []);
 
-  // Reset selected index when search changes
+  // Reset the selection when SDK filters change
   useEffect(() => {
-    setSelectedIndex(-1);
+    setSelectedHitId(null);
   }, [selectedLanguages]);
 
   // Handle results change - only reset selection when count actually changes
@@ -65,7 +66,7 @@ export function CustomSearchModal({
     setResultCount((prevCount) => {
       // Only reset selection if the result count changed
       if (prevCount !== count) {
-        setSelectedIndex(-1);
+        setSelectedHitId(null);
       }
       return count;
     });
@@ -108,9 +109,8 @@ export function CustomSearchModal({
       // Only handle if the modal is mounted
       if (!modalRef.current) return;
 
-      // Get all hits dynamically
-      const hitElements = modalRef.current.querySelectorAll('.custom-search-hit');
-      const totalHits = hitElements?.length || 0;
+      const hits = Array.from(modalRef.current.querySelectorAll<HTMLAnchorElement>('[data-search-hit-id]'));
+      const selectedIndex = hits.findIndex((hit) => hit.dataset.searchHitId === selectedHitId);
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -119,36 +119,31 @@ export function CustomSearchModal({
         return;
       }
 
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
-        if (totalHits > 0) {
-          setSelectedIndex((prev) => (prev < totalHits - 1 ? prev + 1 : prev));
-        }
-        return;
-      }
-
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1));
+        const nextIndex =
+          e.key === 'ArrowDown' ? Math.min(selectedIndex + 1, hits.length - 1) : selectedIndex - 1;
+        setSelectedHitId(hits[nextIndex]?.dataset.searchHitId ?? null);
         return;
       }
 
       if (e.key === 'Enter') {
         // Only handle Enter for navigation if a result is selected
-        if (selectedIndex >= 0 && hitElements) {
+        if (selectedIndex >= 0) {
           e.preventDefault();
           e.stopPropagation();
-          const selectedHit = hitElements[selectedIndex] as HTMLAnchorElement;
-          selectedHit?.click();
+          hits[selectedIndex].click();
         }
         return;
       }
 
       if (e.key === 'Tab') {
+        setSelectedHitId(null);
         // Focus trap logic
-        const focusableElements = modalRef.current.querySelectorAll('input, button, [tabindex]:not([tabindex="-1"])');
+        const focusableElements = modalRef.current.querySelectorAll(
+          'input, button, a[href]:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'
+        );
         const firstElement = focusableElements[0] as HTMLElement;
         const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement;
 
@@ -171,7 +166,7 @@ export function CustomSearchModal({
     // Add event listener in capture phase to intercept before child elements
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onClose, selectedIndex]);
+  }, [onClose, selectedHitId]);
 
   // Build facet filters based on selected languages
   // Uses negative filters to exclude unselected languages
@@ -225,13 +220,20 @@ export function CustomSearchModal({
               </svg>
             </button>
           </div>
-          <LanguageFilter
-            selectedLanguages={selectedLanguages}
-            onLanguageChange={onLanguageChange}
-            isCollapsed={isFilterCollapsed}
-            onToggleCollapse={handleToggleCollapse}
-          />
-          <SearchResults onClose={onClose} selectedIndex={selectedIndex} onResultsChange={handleResultsChange} />
+          <SearchAnalyticsProvider surface="modal" enabled={hasAnalyticsConsent} root={modalRef}>
+            <LanguageFilter
+              selectedLanguages={selectedLanguages}
+              onLanguageChange={onLanguageChange}
+              isCollapsed={isFilterCollapsed}
+              onToggleCollapse={handleToggleCollapse}
+            />
+            <SearchResults
+              onClose={onClose}
+              selectedHitId={selectedHitId}
+              selectedLanguages={selectedLanguages}
+              onResultsChange={handleResultsChange}
+            />
+          </SearchAnalyticsProvider>
           <SearchFooter />
           {/* Screen reader announcements */}
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
