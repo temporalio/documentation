@@ -3,9 +3,7 @@ id: index
 title: .NET SDK developer guide
 slug: /develop/dotnet
 sidebar_label: .NET SDK
-description:
-  Use the Temporal .NET SDK to develop Temporal Applications, connect to the Temporal Service, test Workflows and
-  Activities, handle failures, send messages, and more.
+description: Temporal .NET SDK essentials, including Workflow and Activity classes marked with attributes, the deterministic Task scheduler, and analyzer settings.
 toc_max_heading_level: 4
 tags:
   - .NET SDK
@@ -20,71 +18,83 @@ import * as Components from '@site/src/components';
 
 </NoZoom>
 
+The Temporal .NET SDK, published on NuGet as `Temporalio`, lets you write Workflows and Activities as C# classes and
+methods marked with attributes.
+
 ## Install and get started
 
-You can find detailed installation instructions for the .NET SDK in the [Quickstart](/develop/dotnet/set-up-your-local-dotnet).
+The [Quickstart](/develop/dotnet/set-up-your-local-dotnet) installs the SDK, starts a local Temporal Service, and runs a
+Workflow that calls an Activity. Then continue with these pages:
 
-There's also a short walkthrough of how to use the Temporal primitives (Activities, Workflows, and Workers) to build and run a Temporal application to get you up and running.
-
-Once your local Temporal Service is set up, continue building with the following resources:
-
-- [Workflow basics](/develop/dotnet/workflows/basics)
 - [Activity basics](/develop/dotnet/activities/basics)
+- [Workflow basics](/develop/dotnet/workflows/basics)
 - [Start an Activity Execution](/develop/dotnet/activities/execution)
 - [Run a Worker](/develop/dotnet/workers/run-worker-process)
 
-From there, you can dive deeper into any of the Temporal primitives to start building Workflows that fit your use cases.
+## Temporal code in .NET
 
-## [Workflows](/develop/dotnet/workflows)
+To define an Activity, mark a method with `[Activity]`. The method can be an instance or static method, synchronous or
+async. An Activity can do anything a regular method can, such as call an API or write to a database:
 
-- [Workflow basics](/develop/dotnet/workflows/basics)
-- [Child Workflows](/develop/dotnet/workflows/child-workflows)
-- [Continue-As-New](/develop/dotnet/workflows/continue-as-new)
-- [Cancellation](/develop/dotnet/workflows/cancellation)
-- [Timeouts](/develop/dotnet/workflows/timeouts)
-- [Message passing](/develop/dotnet/workflows/message-passing)
-- [Schedules](/develop/dotnet/workflows/schedules)
-- [Timers](/develop/dotnet/workflows/timers)
-- [Dynamic Workflow](/develop/dotnet/workflows/dynamic-workflow)
-- [Versioning](/develop/dotnet/workflows/versioning)
-- [Workflow Streams](/develop/dotnet/workflows/workflow-streams)
+<!--SNIPSTART dotnet-quickstart-activity-->
+[dotnet-sandbox/Workflow/MyActivities.cs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/dotnet-sandbox/Workflow/MyActivities.cs)
+```cs
+namespace MyNamespace;
 
-## [Activities](/develop/dotnet/activities)
+using Temporalio.Activities;
 
-- [Activity basics](/develop/dotnet/activities/basics)
-- [Activity Execution](/develop/dotnet/activities/execution)
-- [Standalone Activities](/develop/dotnet/activities/standalone-activities-quickstart)
-- [Timeouts](/develop/dotnet/activities/timeouts)
-- [Asynchronous Activity Completion](/develop/dotnet/activities/asynchronous-activity)
-- [Dynamic Activity](/develop/dotnet/activities/dynamic-activity)
-- [Benign exceptions](/develop/dotnet/activities/benign-exceptions)
+public class MyActivities
+{
+    // Activities can be async and/or static too! We just demonstrate instance
+    // methods since many will use them that way.
+    [Activity]
+    public string SayHello(string name) => $"Hello, {name}!";
+}
+```
+<!--SNIPEND-->
 
-## [Workers](/develop/dotnet/workers)
+To define a Workflow, mark a class with `[Workflow]` and its entry point method with `[WorkflowRun]`. The Workflow
+calls the Activity with `Workflow.ExecuteActivityAsync()` and sets a timeout on it:
 
-- [Run a Worker](/develop/dotnet/workers/run-worker-process)
-- [Interceptors](/develop/dotnet/workers/interceptors)
-- [Serverless Workers](/develop/dotnet/workers/serverless-workers)
+<!--SNIPSTART dotnet-quickstart-workflow-->
+[dotnet-sandbox/Workflow/SayHelloWorkflow.cs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/dotnet-sandbox/Workflow/SayHelloWorkflow.cs)
+```cs
+namespace MyNamespace;
 
-## [Temporal Client](/develop/dotnet/client)
+using Temporalio.Workflows;
 
-- [Temporal Client](/develop/dotnet/client/temporal-client)
+[Workflow]
+public class SayHelloWorkflow
+{
+    [WorkflowRun]
+    public async Task<string> RunAsync(string name)
+    {
+        // This workflow just runs a simple activity to completion.
+        // StartActivityAsync could be used to just start and there are many
+        // other things that you can do inside a workflow.
+        return await Workflow.ExecuteActivityAsync(
+            // This is a lambda expression where the instance is typed. If this
+            // were static, you wouldn't need a parameter.
+            (MyActivities act) => act.SayHello(name),
+            new() { StartToCloseTimeout = TimeSpan.FromMinutes(5) }
+        );
+    }
+}
+```
+<!--SNIPEND-->
 
-## [Temporal Nexus](/develop/dotnet/nexus)
+A Worker registers the Workflow and the Activity, then polls a Task Queue for work.
 
-- [Quickstart](/develop/dotnet/nexus/quickstart)
-- [Feature guide](/develop/dotnet/nexus/feature-guide)
+## Features of Temporal in .NET
 
-## [Platform](/develop/dotnet/platform)
+Workflows run on a deterministic `TaskScheduler`, but many .NET async APIs use the default scheduler instead. In
+Workflow code, use `Workflow.RunTaskAsync()` instead of `Task.Run()`, `Workflow.DelayAsync()` instead of
+`Task.Delay()`, and `Workflow.WhenAnyAsync()` instead of `Task.WhenAny()`. If you call `ConfigureAwait()`, pass `true`.
+See [.NET Task determinism](/develop/dotnet/workflows/basics#net-task-determinism).
 
-- [Observability](/develop/dotnet/platform/observability)
-- [Enriching the UI](/develop/dotnet/platform/enriching-ui)
-
-## [Best practices](/develop/dotnet/best-practices)
-
-- [Error handling](/develop/dotnet/best-practices/error-handling)
-- [Testing](/develop/dotnet/best-practices/testing-suite)
-- [Debugging](/develop/dotnet/best-practices/debugging)
-- [Data handling](/develop/dotnet/best-practices/data-handling)
+Some common analyzer rules, such as CA2007, push you toward code that doesn't belong in a Workflow. See
+[Workflow .editorconfig](/develop/dotnet/workflows/basics#workflow-editorconfig) for settings that turn them off for
+Workflow files.
 
 ## Temporal .NET technical resources
 
@@ -92,9 +102,10 @@ From there, you can dive deeper into any of the Temporal primitives to start bui
 - [.NET API Documentation](https://dotnet.temporal.io/api/)
 - [.NET SDK Code Samples](https://github.com/temporalio/samples-dotnet)
 - [.NET SDK GitHub](https://github.com/temporalio/sdk-dotnet)
+- [.NET SDK integrations](/develop/dotnet/integrations)
 - [Temporal 101 in .NET Free Course](https://learn.temporal.io/courses/temporal_101/dotnet/)
 
-Get Connected with the Temporal .NET Community
+## Get connected with the Temporal .NET community
 
 - [Temporal .NET Community Slack](https://temporalio.slack.com/archives/C012SHMPDDZ)
-- [.NET SDK Forum](https://community.temporal.io/tag/dotnet-sdk) 
+- [.NET SDK Forum](https://community.temporal.io/tag/dotnet-sdk)

@@ -29,7 +29,8 @@ A Global Namespace has a failover version.
 Because a failover can be triggered from any Cluster, the failover version prevents certain conflicts from occurring if a failover is mistakenly triggered simultaneously on two Clusters.
 
 Only the active Cluster dispatches [Tasks](/tasks#task); however, certain conflicts are possible.
-Unlike regular Namespaces, which provide at-most-once semantics for an Activity Execution, Global Namespaces can support only at-least-once semantics (see [Conflict resolution](/temporal-service/multi-cluster-replication#conflict-resolution)).
+A Namespace that isn't replicated can provide at-most-once semantics for an Activity Execution when the Activity's Retry Policy sets [Maximum Attempts](/encyclopedia/retry-policies#maximum-attempts) to 1.
+Global Namespaces support only at-least-once semantics, because a failover can dispatch an Activity again after it completed (see [Prevent duplicate Activity effects](/self-hosted-guide/multi-cluster-replication#prevent-duplicate-activity-effects)).
 Worker Processes on the standby Clusters are idle until a failover occurs and their Cluster becomes active.
 
 Temporal Application API calls made to a non-active Cluster are rejected with a **NamespaceNotActiveError** which contains the name of the current active Cluster.

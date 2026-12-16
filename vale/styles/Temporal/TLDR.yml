@@ -1,0 +1,10 @@
+# Flags "TLDR" and its spellings (TL;DR, TL DR, tl;dr). Title a summary
+# callout ":::info[Summary]" instead. In prose, state the point directly
+# rather than labeling it as a short version.
+extends: existence
+message: "Use 'Summary' instead of '%s'."
+link: https://github.com/temporalio/documentation/blob/main/AGENTS.md#word-choice
+level: warning
+ignorecase: true
+tokens:
+  - '\bTL;?\s?DR\b'

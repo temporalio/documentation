@@ -32,7 +32,8 @@ The Temporal Server consists of four independently scalable services:
 For example, a real-life production deployment can have 5 Frontend, 15 History, 17 Matching, and 3 Worker Services per Temporal Service.
 
 The Temporal Server services can run independently or be grouped together into shared processes on one or more physical or virtual machines.
-For live (production) environments, we recommend that each service runs independently, because each one has different scaling requirements and troubleshooting becomes easier.
+For high-throughput production environments, we recommend that each service runs independently, because each one has different scaling requirements and troubleshooting becomes easier.
+A small deployment can run all four services in one process. See [Run a small self-hosted Temporal Service](/self-hosted-guide/small-deployment).
 The History, Matching, and Worker Services can scale horizontally within a Temporal Service.
 The Frontend Service scales differently than the others because it has no sharding or partitioning; it is just stateless.
 
@@ -54,13 +55,17 @@ All Temporal Server releases abide by the [Semantic Versioning Specification](ht
 We support upgrade paths from every version beginning with Temporal v1.7.0.
 For details on upgrading your Temporal Service, see [Upgrade Server](/self-hosted-guide/upgrade-server#upgrade-server).
 
-We provide maintenance support for previously published minor and major versions by continuing to release critical bug fixes related to security, the prevention of data loss, and reliability, whenever they are found.
-
 We aim to publish incremental upgrade guides for each minor and major version, which include specifics about dependency upgrades that we have tested for (such as Cassandra 3.0 -> 3.11).
 
-We offer maintenance support of the last three **minor** versions after a release and do not plan to "backport" patches beyond that.
+We provide maintenance support for the three most recent **minor** versions, including the latest release.
+Maintenance support means we release patches for critical bugs, such as security, data-loss, or reliability bugs.
+We don't backport fixes to older minor versions.
 
-We offer maintenance support of **major** versions for at least 12 months after a GA release, and we provide at least 6 months' notice before EOL/deprecating support.
+When we release a new minor version, the oldest supported minor version leaves maintenance support.
+For example, while v1.32 is the latest minor version, v1.30, v1.31, and v1.32 receive patches and v1.29 doesn't.
+Minor versions don't ship on a fixed schedule, so support for a minor version doesn't end on a fixed date.
+
+We provide maintenance support for **major** versions for at least 12 months after a GA release, and we give at least 6 months' notice before support ends.
 
 **Dependencies**
 
@@ -72,9 +77,12 @@ Temporal offers official support for, and is tested against, dependencies with t
 The Frontend Service is a stateless gateway service that exposes a strongly typed [Proto API](https://github.com/temporalio/api/blob/main/temporal/api/workflowservice/v1/service.proto).
 The Frontend Service is responsible for rate limiting, authorizing, validating, and routing all inbound calls.
 
+{/* Generated from bin/diagrams/definitions/temporal-frontend-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-frontend-service.svg"
+    srcDark="/diagrams/temporal-frontend-service-dark.svg"
     title="Frontend Service"
+    alt="The Temporal CLI, the Web UI, Worker Processes, and SDK Client instances call the Frontend Service. The Frontend Service connects to the Matching, Worker, and History Services, the Database, and Elasticsearch, which is optional."
 />
 
 Types of inbound calls include the following:
@@ -104,9 +112,12 @@ The History Service is responsible for persisting Workflow Execution state to th
 When the Workflow Execution is able to progress, the History Service adds a Task with the Workflow's updated history to the Task Queue.
 From there, a Worker can poll for work, receive this updated history, and resume execution.
 
+{/* Generated from bin/diagrams/definitions/temporal-history-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-history-service.svg"
+    srcDark="/diagrams/temporal-history-service-dark.svg"
     title="Block diagram of how the History Service relates to the other services of the Temporal Server and to the Temporal Service"
+    alt="The History Service, which scales horizontally, connects to the Frontend Service, the Matching Service, and Elasticsearch. It also connects to three stores in the Database: Workflow Execution Event History, Workflow Execution Mutable State, and Tasks Store."
 />
 
 The total number of History Service processes can be between 1 and the total number of [History Shards](#history-shard).
@@ -115,7 +126,7 @@ Temporal recommends starting at a ratio of 1 History Service process for every 5
 
 Although the total number of History Shards remains static for the life of the Temporal Service, the number of History Service processes can change.
 
-The History Service talks to the Matching Service and the database.
+The History Service talks to the Frontend Service, the Matching Service, the database, and Elasticsearch (if in use).
 
 - It uses grpcPort 7234 to host the service handler.
 - It uses port 6934 for membership-related communication.
@@ -156,9 +167,12 @@ Each History Shard maintains the Workflow Execution Event History, Workflow Exec
 
 The Matching Service is responsible for hosting user-facing [Task Queues](/task-queue) for Task dispatching.
 
+{/* Generated from bin/diagrams/definitions/temporal-matching-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <CaptionedImage
     src="/diagrams/temporal-matching-service.svg"
+    srcDark="/diagrams/temporal-matching-service-dark.svg"
     title="Matching Service"
+    alt="The Matching Service, which scales horizontally, connects to the Frontend Service, the History Service, and the Tasks Store in the Database."
 />
 
 It is responsible for matching Workers to Tasks and routing new Tasks to the appropriate queue.
@@ -175,18 +189,13 @@ Ports are configurable in the Temporal Service configuration.
 
 The Worker Service runs background processing for the replication queue, system Workflows, and (in versions older than 1.5.0) the Kafka visibility processor.
 
-<div className="tdiw">
-  <div className="tditw">
-    <p className="tdit">Worker Service</p>
-  </div>
-  <div className="tdiiw" height="740">
-    <img
-      className="img_ev3q"
-      src="/diagrams/temporal-worker-service.svg"
-      alt="Worker Service"
-    />
-  </div>
-</div>
+{/* Generated from bin/diagrams/definitions/temporal-worker-service.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
+<CaptionedImage
+    src="/diagrams/temporal-worker-service.svg"
+    srcDark="/diagrams/temporal-worker-service-dark.svg"
+    title="Worker Service"
+    alt="Inside the Temporal Server, the Worker Service, which scales horizontally, connects to the Frontend Service."
+/>
 
 It talks to the Frontend Service.
 
@@ -196,15 +205,16 @@ Ports are configurable in the Temporal Service configuration.
 
 ## What is a Retention Period? {/* #retention-period */}
 
-Retention Period is the duration for which the Temporal Service stores data associated with closed Workflow Executions on a Namespace in the Persistence store.
+Retention Period is the duration for which the Temporal Service stores data for closed Executions on a Namespace in the Persistence store.
+Closed Executions include Workflow Executions, [Standalone Activity](/standalone-activity) Executions, and [Standalone Nexus Operation](/standalone-nexus-operation) Executions.
 
 - [How to set the Retention Period for a Namespace](/cli/command-reference/operator#create)
 - [How to set the Retention Period for a Namespace using the Go SDK](/develop/go/client/namespaces)
 - [How to set the Retention Period for a Namespace using the Java SDK](/develop/java/client/namespaces)
 
-A Retention Period applies to all closed Workflow Executions within a [Namespace](/namespaces) and is set when the Namespace is registered.
+A Retention Period is set when the [Namespace](/namespaces) is registered.
 
-The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Workflow Execution on that Namespace.
+The Temporal Service triggers a Timer task at the end of the Retention Period that cleans up the data associated with the closed Execution on that Namespace.
 
 The minimum Retention Period is 1 hour for a local Namespace and 1 day for a global Namespace that replicates across clusters.
 On Temporal Service version 1.18 and later, the maximum Retention Period value for Namespaces can be set to anything over the minimum requirement of 1 day. Ensure that your Persistence store has enough capacity for the storage.
@@ -214,15 +224,20 @@ Setting the Retention Period to 0 results in the error _A valid retention period
 If you don't set the Retention Period value when using the [`temporal operator namespace create`](/cli/command-reference/operator#create) command, it defaults to 3 days.
 If you don't set the Retention Period value when using the Register Namespace Request API, it returns an error.
 
-When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Workflow Executions that close after the change is saved.
+When changing the Retention Period (with [`temporal operator namespace update`](/cli/command-reference/operator#update) or the `UpdateNamespace` API), the new duration applies to Executions that close after the change is saved.
 
 :::info
 
-Changing the Retention Period does NOT affect existing closed Workflow Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
+Changing the Retention Period does NOT affect existing closed Executions: they retain their original cleanup timers based on the Retention Period that was in effect when they closed.
 
 ::: 
 
-### Manual cleanup of closed Workflow Executions
+### Delete closed Executions before the Retention Period ends {/* #manual-cleanup-of-closed-workflow-executions */}
 
-For cases where you need to remove closed Workflow Executions before their retention timer expires, you can use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
-This is particularly useful along with reducing the Retention Period to clean up previously closed Workflow Executions to reduce storage costs.
+To remove a closed Execution before its Retention Period ends, use the delete command for its type:
+
+- For a Workflow Execution, use [`temporal workflow delete`](/cli/command-reference/workflow#delete) or the `DeleteWorkflowExecution` command.
+- For a Standalone Activity Execution, use [`temporal activity delete`](/cli/command-reference/activity#delete).
+- For a Standalone Nexus Operation Execution, use [`temporal nexus operation delete`](/cli/command-reference/nexus#delete).
+
+After you shorten the Retention Period, delete previously closed Executions this way to reduce storage costs.

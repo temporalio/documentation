@@ -765,7 +765,7 @@ When working with Updates, in addition to the `RPCError`s described above, you m
     Once the Workflow is healthy again after a code deploy, use an [`UpdateHandle`](https://python.temporal.io/temporalio.client.WorkflowUpdateHandle.html) to fetch the Update result.
 
 - **The Workflow finished while the Update handler execution was in progress**:
-  You'll receive a [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) exception with a `status` attribute of [`RPCStatusCode`](https://python.temporal.io/temporalio.service.RPCStatusCode.html) `NOT_FOUND`.
+  You'll receive a [`temporalio.client.WorkflowUpdateFailedError`](https://python.temporal.io/temporalio.client.WorkflowUpdateFailedError.html) whose `cause` is an `ApplicationError` of type `AcceptedUpdateCompletedWorkflow`.
   This happens if the Workflow finished while the Update handler execution was in progress, for example because
 
   - The Workflow was canceled or failed.

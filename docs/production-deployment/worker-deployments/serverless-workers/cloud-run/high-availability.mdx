@@ -24,6 +24,8 @@ For details about compute selection and Worker behavior during failover, see
 Prepare the Namespace and the resources your Workers need in both GCP regions.
 
 - A Temporal Cloud Namespace with [Multi-region Replication](/cloud/high-availability/enable) between two GCP regions.
+- For the CLI steps, a [Temporal CLI](/cli) build with the `--region-id` flag. The flag is available in the
+  [v1.10.5-nexus-handler-callbacks pre-release](https://github.com/temporalio/cli/releases/tag/v1.10.5-nexus-handler-callbacks).
 - Credentials, databases, external storage, and any Codec Server or network proxy available to Workers in both
   regions. Check that both pools can reach the Namespace after failover. If you use private connectivity, review
   [GCP Private Service Connect failover requirements](/cloud/high-availability/ha-connectivity#single-cloud-ha-on-gcp-private-service-connect).
@@ -159,9 +161,8 @@ GCP region.
    ```
 
 2. Add a scaling group for the replica region using the Worker Pool you deployed there. The group uses the default
-   Cloud Run scaling settings unless you pass scaling options. To customize them, pass `--min-instances`,
-   `--max-instances`, `--initial-instances`, `--utilization-target`, `--scale-down-stabilization-ms`,
-   `--scale-up-cooldown-ms`, and `--scale-down-cooldown-ms` together.
+   Cloud Run scaling settings. To customize them, pass the individual
+   [scaling flags](/cli/command-reference/worker#gcp-cloud-run) you need. Omitted scaling settings use their defaults.
 
    ```bash
    temporal worker deployment version compute-config gcp-cloud-run update \

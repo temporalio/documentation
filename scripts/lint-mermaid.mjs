@@ -1,11 +1,11 @@
-// Set up a browser-like DOM before loading mermaid. mermaid.parse() uses DOM
-// APIs for some diagram syntaxes (for example a sequence diagram `box`) and
-// otherwise fails headless with "window is not defined".
-import 'global-jsdom/register';
-
+// Checks every ```mermaid block in docs/ by rendering it the way the build
+// does (plugins/pele/remarkPlugin.js), so a diagram that passes here also
+// builds. Faster than a full build for catching a broken diagram.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import mermaid from 'mermaid';
+import { createRequire } from 'node:module';
+
+const { renderDiagram } = createRequire(import.meta.url)('../plugins/pele/remarkPlugin.js');
 const DOCS_ROOT = path.resolve('docs');
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx']);
 
@@ -69,11 +69,6 @@ function extractMermaidBlocks(content) {
   return blocks;
 }
 
-function extractRelativeLineFromError(errorMessage) {
-  const match = errorMessage.match(/line\s+(\d+)/i);
-  return match ? Number(match[1]) : null;
-}
-
 async function lintFile(filePath) {
   const content = await fs.readFile(filePath, 'utf8');
   const blocks = extractMermaidBlocks(content);
@@ -94,10 +89,11 @@ async function lintFile(filePath) {
     }
 
     try {
-      await mermaid.parse(block.content);
+      renderDiagram(block.content, 'lint-');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const relativeLine = extractRelativeLineFromError(message);
+      // Pele's PeleError carries the line within the diagram, counted from 1.
+      const relativeLine = error && Number.isInteger(error.line) && error.line > 0 ? error.line : null;
       const absoluteLine = relativeLine ? block.startLine + relativeLine - 1 : block.startLine;
       errors.push({
         filePath,
@@ -111,8 +107,6 @@ async function lintFile(filePath) {
 }
 
 async function main() {
-  mermaid.initialize({ startOnLoad: false });
-
   const markdownFiles = await walk(DOCS_ROOT);
   const allErrors = [];
 

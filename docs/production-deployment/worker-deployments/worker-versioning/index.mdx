@@ -186,9 +186,12 @@ You also want to make sure you understand how your Activities are going to work 
 Versions. Refer to the [Worker Versioning Activity behavior docs](/worker-versioning#activity-behavior-across-versions)
 for more details.
 
-For [Serverless Workers on AWS Lambda](/serverless-workers/aws-lambda), configure each
-[scaling group's](/serverless-workers#scaling-groups) compute provider with a qualified versioned function ARN. All
-regional targets for a Worker Deployment Version must contain the same immutable Worker build, so Pinned Workflows
-keep running the code they started with. See
-[Worker Versioning with Serverless Workers](/serverless-workers#worker-versioning-with-serverless-workers) for other
-compute providers.
+When you deploy Serverless Workers on AWS Lambda, configure each [scaling group](/serverless-workers#scaling-groups)
+with a qualified ARN that includes the Lambda function version. Use the same immutable Worker build for every
+regional target on a Worker Deployment Version so Pinned Workflows keep running the code they started with. See
+[Worker Versioning on AWS Lambda](/serverless-workers/aws-lambda#worker-versioning).
+
+For other providers, see the Worker Versioning sections for
+[Amazon Bedrock AgentCore Runtime](/serverless-workers/agentcore#worker-versioning),
+[GCP Cloud Run](/serverless-workers/cloud-run#worker-versioning), and
+[Modal](/serverless-workers/modal#worker-versioning).

@@ -25,7 +25,7 @@ There's no second system to deploy, monitor, and reconcile with your Workers, an
 - **[Catchup Window](/schedule#catchup-window).** Which missed Actions to take when the Temporal Service was unavailable at the scheduled time. The default is one year; the minimum is ten seconds.
 - **[Pause-on-failure](/schedule#pause-on-failure).** Pause the Schedule automatically when a scheduled Execution ends in failure or timeout.
 - **[Backfill](/schedule#backfill).** Run every Action for a past time range now, including a range from before the Schedule existed.
-- **[Action limit](/schedule#limit-number-of-actions).** Stop after a set number of scheduled Actions, after which the Schedule behaves as paused.
+- **[Action limit](/schedule#limit-number-of-actions).** Take only a set number of scheduled Actions, after which the Schedule is eventually [deleted automatically](/schedule#automatic-deletion).
 
 Every Execution a Schedule starts carries the `TemporalScheduledStartTime` and `TemporalScheduledById` [Search Attributes](/search-attribute), so you can query scheduled runs with a [List Filter](/list-filter) the same way you query anything else.
 
