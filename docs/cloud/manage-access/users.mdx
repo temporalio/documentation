@@ -427,6 +427,6 @@ Temporal Support can update your account to use your new email address.
 :::tip Use SAML for enterprise identity management
 
 If your organization frequently changes email domains or wants centralized control over user authentication, consider using [SAML authentication](/cloud/manage-access/saml).
-With SAML, your identity provider (IdP) manages user identities, and email domain changes can be handled within your IdP without affecting Temporal Cloud access.
+With SAML, your identity provider (IdP) manages user identities. Temporal Cloud matches SAML sign-ins by email address, so update users' email addresses through [SCIM](/cloud/manage-access/scim) before you change them in your IdP.
 
 :::
