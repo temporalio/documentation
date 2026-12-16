@@ -25,8 +25,6 @@ For details about compute selection and Worker behavior during failover, see
 Prepare the Namespace and the resources your Workers need in both AWS regions.
 
 - A Temporal Cloud Namespace with [Multi-region Replication](/cloud/high-availability/enable) between two AWS regions.
-- For the CLI steps, a [Temporal CLI](/cli) build with the `--region-id` flag. The flag is available in the
-  [v1.10.5-nexus-handler-callbacks pre-release](https://github.com/temporalio/cli/releases/tag/v1.10.5-nexus-handler-callbacks).
 - Credentials, databases, external storage, and any Codec Server or network proxy available to Workers in both
   regions. Check that both functions can reach the Namespace after failover.
 
