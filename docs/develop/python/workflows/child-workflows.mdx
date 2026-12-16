@@ -26,8 +26,8 @@ The [ChildWorkflowExecutionStarted](/references/events#childworkflowexecutionsta
 In Python, awaiting `start_child_workflow()` or `execute_child_workflow()` internally waits for this Event before returning, so the Child Workflow is guaranteed to have started once the call resolves.
 If you start a Child Workflow from a non-main coroutine (for example, a Signal or Update handler), make sure the Parent Workflow doesn't complete before that call resolves.
 
-To spawn a Child Workflow Execution in Python, use the [`execute_child_workflow()`](https://python.temporal.io/temporalio.workflow.html#execute_child_workflow) function which starts the Child Workflow and waits for completion or
-use the [`start_child_workflow()`](https://python.temporal.io/temporalio.workflow.html#start_child_workflow) function to start a Child Workflow and return its handle.
+To spawn a Child Workflow Execution in Python, use the [`execute_child_workflow()`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#execute_child_workflow) function which starts the Child Workflow and waits for completion or
+use the [`start_child_workflow()`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#start_child_workflow) function to start a Child Workflow and return its handle.
 This is useful if you want to do something after it has only started, or to get the Workflow/Run ID, or to be able to signal it while running.
 
 :::note
@@ -71,7 +71,7 @@ A [Parent Close Policy](/parent-close-policy) determines what happens to a Child
 
 The default Parent Close Policy option is set to terminate the Child Workflow Execution.
 
-Set the `parent_close_policy` parameter inside the [`start_child_workflow`](https://python.temporal.io/temporalio.workflow.html#start_child_workflow) function or the [`execute_child_workflow()`](https://python.temporal.io/temporalio.workflow.html#execute_child_workflow) function to specify the behavior of the Child Workflow when the Parent Workflow closes.
+Set the `parent_close_policy` parameter inside the [`start_child_workflow`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#start_child_workflow) function or the [`execute_child_workflow()`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#execute_child_workflow) function to specify the behavior of the Child Workflow when the Parent Workflow closes.
 
 <!--SNIPSTART python-child-workflows-execute {"highlightedLines": "2,22"}-->
 [python-sandbox/workflows/child_workflows/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/child_workflows/workflows.py)

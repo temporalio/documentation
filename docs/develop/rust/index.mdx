@@ -3,8 +3,7 @@ id: index
 title: Rust SDK developer guide
 slug: /develop/rust
 sidebar_label: Rust SDK
-description:
-  This guide offers a thorough overview of structures, features, and best practices for developing with Temporal's Rust SDK, including Workflows, Client, Activities, and more.
+description: Temporal Rust SDK essentials, including macro-annotated Workflow structs and Activities, deterministic Workflow concurrency, and experimental features.
 toc_max_heading_level: 4
 tags:
   - Rust SDK
@@ -19,50 +18,94 @@ import * as Components from '@site/src/components';
 
 </NoZoom>
 
+The Temporal Rust SDK, published on crates.io as `temporalio-sdk`, lets you write Workflows and Activities as async Rust
+code. Workers run on the Tokio runtime.
+
 ## Install and get started
 
-You can find detailed installation instructions for the Rust SDK in the [Quickstart](/develop/rust/quickstart).
+The [Quickstart](/develop/rust/quickstart) adds the SDK to a Cargo project, starts a local Temporal Service, and runs a
+Workflow that calls an Activity. Then continue with these pages:
 
-Once your local Temporal Service is set up, continue building with the following resources:
-
-- [Develop a Workflow](/develop/rust/workflows/basics)
-- [Develop an Activity](/develop/rust/activities/basics)
+- [Activity basics](/develop/rust/activities/basics)
+- [Workflow basics](/develop/rust/workflows/basics)
 - [Start an Activity Execution](/develop/rust/activities/execution)
 - [Run a Worker](/develop/rust/workers/worker-process)
 
-## [Workflows](/develop/rust/workflows)
+## Temporal code in Rust
 
-- [Workflow basics](/develop/rust/workflows/basics)
-- [Child Workflows](/develop/rust/workflows/child-workflows)
-- [Continue-As-New](/develop/rust/workflows/continue-as-new)
-- [Message passing](/develop/rust/workflows/message-passing)
-- [Cancellation](/develop/rust/workflows/cancellation)
-- [Timers](/develop/rust/workflows/timers)
-- [Timeouts](/develop/rust/workflows/timeouts)
+To define Activities, mark an `impl` block with `#[activities]` and each Activity method in it with `#[activity]`. An
+Activity receives an `ActivityContext` and returns a `Result`:
 
-## [Activities](/develop/rust/activities)
+<!--SNIPSTART rust-quickstart-activities-->
+[rust-sandbox/quickstart/src/activities.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/quickstart/src/activities.rs)
+```rs
+use temporalio_macros::activities;
+use temporalio_sdk::activities::{ActivityContext, ActivityError};
 
-- [Activity basics](/develop/rust/activities/basics)
-- [Activity Execution](/develop/rust/activities/execution)
-- [Standalone Activities](/develop/rust/activities/standalone-activities-quickstart)
-- [Timeouts](/develop/rust/activities/timeouts)
+pub struct MyActivities;
 
-## [Workers](/develop/rust/workers)
+#[activities]
+impl MyActivities {
+    #[activity]
+    pub async fn greet(_ctx: ActivityContext, name: String) -> Result<String, ActivityError> {
+        Ok(format!("Hello, {}!", name))
+    }
+}
+```
+<!--SNIPEND-->
 
-- [Run a Worker](/develop/rust/workers/worker-process)
-- [Serverless Workers](/develop/rust/workers/serverless-workers)
+To define a Workflow, mark a struct with `#[workflow]` and its `impl` block with `#[workflow_methods]`. The `#[init]`
+method builds the Workflow's state from its input, and the `#[run]` method is the entry point, which calls the Activity
+with `ctx.execute_activity()`:
 
-## [Temporal Client](/develop/rust/client)
+<!--SNIPSTART rust-quickstart-workflows {"selectedLines": ["7-35"]}-->
+[rust-sandbox/quickstart/src/workflows.rs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/rust-sandbox/quickstart/src/workflows.rs)
+```rs
+// ...
+#[workflow]
+pub struct GreetingWorkflow {
+    name: String,
+}
 
-- [Temporal Client](/develop/rust/client/temporal-client)
+#[workflow_methods]
+impl GreetingWorkflow {
+    #[init]
+    fn new(_ctx: &WorkflowContextView, name: String) -> Self {
+        Self { name }
+    }
 
-## [Temporal Nexus](/develop/rust/nexus)
+    #[run]
+    pub async fn run(ctx: &mut WorkflowContext<Self>) -> WorkflowResult<String> {
+        let name = ctx.state(|s| s.name.clone());
 
-- [Feature guide](/develop/rust/nexus/feature-guide)
+        // Execute an activity
+        let greeting = ctx
+            .execute_activity(
+                MyActivities::greet,
+                name,
+                ActivityOptions::start_to_close_timeout(Duration::from_secs(30)),
+            )
+            .await?;
 
-## [Best practices](/develop/rust/best-practices)
+        println!("{}", greeting);
+        Ok(greeting)
+    }
+}
+```
+<!--SNIPEND-->
 
-- [External Storage](/develop/rust/best-practices/data-handling/external-storage)
+A Worker registers the Workflow and the Activities, then polls a Task Queue for work.
+
+## Features of Temporal in Rust
+
+In Workflow code, use the deterministic `select!`, `join!`, and `join_all` from `temporalio_sdk::workflows` and the
+Workflow context's timer, random, and UUID methods instead of Tokio or `futures` primitives such as `tokio::spawn`,
+which break Workflow replay. Activities can use Tokio. See
+[Workflow basics](/develop/rust/workflows/basics).
+
+Some features, including [Nexus](/develop/rust/nexus/feature-guide) and
+[External Storage](/develop/rust/best-practices/data-handling/external-storage), require the SDK's `experimental` Cargo
+feature. Each feature's page gives the SDK version it needs.
 
 ## Temporal Rust technical resources
 
