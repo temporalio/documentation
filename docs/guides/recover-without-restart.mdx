@@ -152,6 +152,9 @@ temporal operator search-attribute create --name LoanStatus --type Keyword
 temporal operator search-attribute create --name FailedActivity --type Keyword
 ```
 
+On Temporal Cloud, add these attributes with the Cloud UI or `temporal cloud namespace search-attribute create` instead.
+See [Add custom Search Attributes to a Namespace in Temporal Cloud](/cloud/namespaces#custom-search-attributes).
+
 `LoanStatus` tracks the current pipeline stage: `STARTED`, `INCOME_VERIFIED`, `CREDIT_CHECKED`, `APPRAISAL_ORDERED`, `TITLE_SEARCHED`, `UNDERWRITTEN`, `CLOSED`, or `PENDING_FIX`.
 `FailedActivity` records the name of the Activity that caused the failure.
 Together, these two attributes allow you to write queries like `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to find every application blocked on a credit check.
