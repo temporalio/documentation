@@ -542,9 +542,10 @@ This results in loss of some progress made by the Workflow Execution in the prev
 During such conflict resolution, Temporal re-injects any external Events like Signals in the new Event History before discarding replication tasks.
 Even though some progress could roll back during failovers, Temporal provides the guarantee that Workflow Executions won't get stuck and will continue to make forward progress.
 
-With [all-APIs forwarding](#configure-api-forwarding), a passive frontend can forward Activity Task completions to
-the active Temporal Service. An outstanding Activity whose completion never reaches the active Temporal Service can
-time out. Configure Activity retries so another Worker can pick up the Activity after failover.
+Without [all-APIs forwarding](#configure-api-forwarding), a passive Temporal Service doesn't forward Activity Task
+completions to the active Temporal Service. An outstanding Activity whose completion never reaches the active Temporal
+Service times out according to its Activity timeouts. Configure Activity retries so that a Worker picks up the
+Activity again after the failover, as you would after a Worker restart.
 
 #### Zombie Workflows
 
