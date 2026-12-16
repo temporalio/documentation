@@ -63,7 +63,7 @@ The following describes each path in the diagram:
 All three options depend on the same three-part arrangement, and none of them is correct without it.
 
 1. Derive the Workflow ID from the message itself, such as the order ID, so a redelivered message resolves to the same Workflow Execution rather than starting a new one.
-2. Set a Workflow ID reuse policy that rejects duplicates of successful runs while allowing a failed run to be retried.
+2. Set a Workflow ID reuse policy that rejects duplicates of successful runs while allowing a failed run to be retried. The policy only checks Closed Workflow Executions that are still retained, so set the Namespace retention period to cover how far back Kafka can replay, or deduplicate in your application.
 3. Commit the Kafka offset only after the Workflow start has been durably accepted.
 
 ```mermaid
@@ -95,7 +95,7 @@ The following describes each step in the diagram:
 
 This ordering protects you on both sides.
 If something goes wrong after the poll, Kafka replays the event.
-If an event is replayed after it was already handled, the reuse policy prevents a second execution.
+If an event is replayed after it was already handled, the reuse policy prevents a second execution, as long as the earlier execution is still within the retention period.
 
 ### Scale and the partition ceiling
 
@@ -119,7 +119,7 @@ Topics and queues are often an implementation detail of a process that Temporal 
 
 ## Benefits and trade-offs
 
-All three options turn at-least-once delivery into exactly-once work, because the deterministic Workflow ID absorbs redelivery.
+All three options absorb redelivery, because the deterministic Workflow ID deduplicates Workflow starts. Activities that cause side effects, such as sending an email, can still run more than once if a completion isn't recorded, so make them idempotent.
 All three decouple consumption from downstream latency, because the consumer starts a Workflow instead of waiting for the work to finish.
 All three leave retries, backoff, and recovery to Temporal instead of consumer code.
 
@@ -127,9 +127,9 @@ The external application is the least expensive and the most familiar to operate
 The Consumer Workflow gives you a durable record of every step and pays for it in Actions and in a deployment model of one unit per consumer instance.
 The long-running Activity sits between the two. It gives you liveness and progress through Heartbeat details at roughly the external application's cost, in exchange for permanently occupied Worker slots.
 
-Temporal supports the competing consumers pattern, where one Worker handles each message.
-It doesn't directly support publish-subscribe, where several independent subscribers each receive every message.
-You can approximate publish-subscribe by starting several Workflows asynchronously from one consumer.
+Temporal Task Queues implement the competing consumers pattern, where one Worker handles each message. They don't deliver every message to several independent subscribers.
+[Workflow Streams](/workflow-streams) (Public Preview) lets multiple subscribers follow one Workflow, each with its own offset, but it targets modest fan-out per Workflow, not a broker-scale event bus.
+To fan an event out to several independent processes, start one Workflow per process, or keep Kafka as the fan-out layer.
 
 ## Comparison with alternatives
 

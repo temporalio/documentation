@@ -88,7 +88,8 @@ The partition count on the topic still limits how many of them do useful work.
 ### Reserve Worker slots for consumers
 
 A long-running Activity never completes, so it never releases its execution slot.
-With SDK defaults, a handful of consumers permanently occupy the Worker's Activity slots, and every other Activity on that Worker queues forever, which produces a Worker that looks healthy and does nothing.
+If consumers occupy every configured Activity slot, every other Activity on that Worker queues forever, which produces a Worker that looks healthy and does nothing.
+The default limits are generous (200 concurrent Activity executions in the Java SDK), so this mostly affects Workers with a low limit or many consumers.
 Use a dedicated Worker and Task Queue for consumer Activities, and set the maximum concurrent Activity executors comfortably above your consumer count.
 
 ### Stop a consumer
@@ -114,7 +115,7 @@ It is not a good fit when you need per-message history, or when you can't dedica
 
 ## Common pitfalls
 
-- **Leaving Activity slots at their defaults.** A few long-running consumers exhaust the Worker's slots, and every other Activity queues forever on a Worker that still reports healthy.
+- **Sizing Activity slots without counting consumers.** If consumers fill every configured slot, every other Activity queues forever on a Worker that still reports healthy.
 - **Killing the process to stop a consumer.** The Workflow survives and another Worker resumes consumption. Terminate or cancel the Workflow instead.
 - **Letting orphaned consumers accumulate.** Unmanaged consumers build up across restarts and present as a new consumer that silently never starts.
 - **Assuming Heartbeat details drive recovery.** Recovery comes from Kafka's committed offsets. Heartbeat details are for visibility.
