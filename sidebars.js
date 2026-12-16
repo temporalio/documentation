@@ -2202,6 +2202,7 @@ module.exports = {
             'encyclopedia/visibility/search-attribute',
           ],
         },
+        'encyclopedia/principal-attribution',
         {
           type: 'category',
           label: 'Temporal Service',
