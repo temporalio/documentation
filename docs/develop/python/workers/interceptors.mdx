@@ -16,7 +16,7 @@ Interceptors are SDK hooks that let you intercept inbound and outbound Temporal 
 behavior across many calls, such as tracing and context propagation. 
 This is similar to using middleware in web frameworks such as
 [Django](https://docs.djangoproject.com/en/5.2/topics/http/middleware/),
-[Starlette](https://www.starlette.io/middleware/), and
+[Starlette](https://www.starlette.dev/middleware/), and
 [Flask](https://flask.palletsprojects.com/en/stable/lifecycle/#middleware).
 
 There are two types of interceptors--inbound and outbound.

@@ -248,9 +248,10 @@ Use the following options to change the behavior of this command. You can also u
 
 ## set-custom-roles
 
-Set the custom roles assigned to a Temporal Cloud user. Replaces the
-user's current custom role list. Pass no --custom-role flags to remove
-all custom roles.
+Set the account-scoped custom roles assigned to a Temporal Cloud user,
+or with --project-id, the user's custom roles in that project. Replaces
+the current list in that scope. Pass no --custom-role flags to remove
+all custom roles in that scope.
 
 Specify the user with either --user-id or --user-email (not both).
 
@@ -259,6 +260,8 @@ Example:
 ```
 temporal cloud user set-custom-roles --user-email alice@example.com \
   --custom-role role-id-1 --custom-role role-id-2
+temporal cloud user set-custom-roles --user-email alice@example.com \
+  --project-id my-project-id --custom-role project-role-id
 ```
 
 Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
@@ -271,6 +274,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--custom-role` | No | **string[]** Custom role ID to assign. Repeat to assign multiple. When provided, replaces the existing custom role list. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
+| `--project-id` | No | **string** Set the custom roles in this project. If omitted, only the account-scoped custom roles are set. |
 | `--resource-version`, `-v` | No | **string** Resource version for optimistic concurrency control. If not provided, the current version is fetched automatically. |
 | `--server` | No | **string** Override the Temporal Cloud API server address. Used for connecting to non-production environments. |
 | `--user-email` | No | **string** The email address of the user. Mutually exclusive with --user-id. |

@@ -7,12 +7,13 @@
 - **The page feedback widget** records a reader's Yes or No answer to "Was this page helpful?", plus an optional
   reason and comment.
 
-Each accepted submission is stored as one Blob in a private Vercel Blob store used only for feedback. A daily digest posts a summary to Slack, where the
-docs team fixes docs problems and forwards product problems to the team that owns them.
+Each accepted submission is stored as one Blob in a private Vercel Blob store used only for feedback. The
+[digest](#digest) summarizes a day's records on request.
 
-Status: the endpoint is live, and the [daily digest](#daily-digest) posts to Slack. Agents are told about it in
+Status: the endpoint is live. The daily Slack post was turned off on 2026-12-07 because it wasn't actionable enough to
+read every day. Agents are told about it in
 `/llms.txt`, on every docs page and `.md` page, and on the `.md` 404 page (see [Where agents find it](#where-agents-find-it)).
-The widget ships in a later pull request.
+The widget sits at the bottom of every docs page.
 
 ## Agent reports
 
@@ -61,6 +62,9 @@ than that to say what happened.
 
 A stored report returns `202 { id, message }`. The message tells the agent it doesn't need to send the report again.
 
+The [MCP endpoint](./AGENT-RETRIEVE.md#mcp-endpoint-apimcp) has a `give_feedback` tool that stores the same report through
+`api/_feedback-core.js`, with `src` set to `mcp`.
+
 ### Where agents find it
 
 | Surface | `src` | Where it lives |
@@ -90,6 +94,22 @@ The amendment is stored as its own Blob next to the entry, not as an overwrite. 
 entry back first, and Blob's cache can return a stale copy for up to 60 seconds. Readers merge an entry with its
 amendments by `id`, and the latest amendment wins, so a reader can change their rating after a misclick.
 
+The widget shares a row with the "View this page on GitHub" link in the footer of every docs page
+(`src/theme/EditMetaRow`). After a rating, a panel under the buttons offers the reasons and a comment box, and **Skip**
+closes it without sending anything more. A `localStorage` entry, `docs-page-feedback:<path>`, then shows the reader a
+thank-you line instead of the question on that page. The entry holds `{ "rating", "at" }`, where `at` is when they rated
+the page. The thank-you line doesn't expire. Amplitude gets a `Docs Page Feedback` event with `rating` and `url` on the
+click, and `Docs Page Feedback Reason` with `rating`, `reason`, and `url` on submit, both only with analytics consent.
+Comments go only to `/api/feedback`.
+
+### Bot check
+
+Vercel BotID classifies each rating. `src/client/botid.ts` runs `initBotId()` on every page, which adds a
+classification header to `POST /api/feedback`, and the function calls `checkBotId()` for ratings only. A rating
+classified as a bot returns 403 and isn't stored. If the check itself fails, the rating is stored with
+`bot_verdict: 'error'`, so a BotID outage doesn't lose readers' answers. Amendments aren't checked again, since they
+need the `amend_token` returned for a checked rating. Agent reports aren't checked: agents don't run the BotID client.
+
 `amend_token` is an HMAC of the entry `id`, keyed with `FEEDBACK_LOG_SALT`. An amendment needs it and has to arrive
 within 30 minutes of the rating, so no one else can change an entry. A wrong token or a late amendment returns 403.
 
@@ -110,7 +130,7 @@ Errors are JSON `{ error }`. A 400, 405, or 413 also includes a `usage` string.
 | Status | Meaning |
 | --- | --- |
 | 400 | A missing or invalid field, or a body that isn't JSON |
-| 403 | A widget amendment with the wrong `amend_token`, or after its 30-minute window |
+| 403 | A widget rating that BotID classifies as a bot, or an amendment with the wrong `amend_token` or after its 30-minute window |
 | 405 | A method other than `GET`, `POST`, or `OPTIONS` |
 | 413 | A body over 8 KB |
 | 500 | `FEEDBACK_LOG_SALT` or `FEEDBACK_BLOB_READ_WRITE_TOKEN` is unset. Nothing is stored |
@@ -119,10 +139,11 @@ Errors are JSON `{ error }`. A 400, 405, or 413 also includes a `usage` string.
 The Blob write finishes before the response is sent, unlike `/api/retrieve`'s log. Feedback that isn't stored is
 lost, so the sender is told when that happens.
 
-## Daily digest
+## Digest
 
-`api/feedback-digest.js` posts the previous UTC day's feedback to Slack every day at 15:00 UTC, through Vercel Cron
-(`crons` in `vercel.json`). Vercel Cron runs only on the production deployment.
+`api/feedback-digest.js` summarizes one UTC day's feedback as a Slack message. It used to post to Slack every day at
+15:00 UTC through Vercel Cron. That schedule was removed on 2026-12-07, so the digest now runs only when someone calls
+it. To post daily again, add a `crons` entry for `/api/feedback-digest` to `vercel.json`.
 
 The message has:
 
@@ -132,7 +153,7 @@ The message has:
   retrying, not six people hitting the problem.
 - **Page ratings by page,** as Yes and No counts with a breakdown by reason, and comments listed under their reason.
   Each rating is merged with its amendments, and the latest amendment wins.
-- **A seven-day rollup on Mondays,** listing the 10 pages with the most No ratings and docs reports.
+- **A seven-day rollup when the day is a Sunday,** listing the 10 pages with the most No ratings and docs reports.
 
 Only records with `deployment: production` are counted, since preview deployments write to the same store. Records that
 match a [scanner probe rule](#scanner-probes), or reports with a message under 20 characters, are left out and counted
@@ -141,21 +162,17 @@ link to the site, and a page that isn't in the sitemap is marked `(not in sitema
 including a `page_url` on another host, is shown as inline code with Slack's `<`, `>`, and `&` escaped, so it can't
 mention a channel or render as a link.
 
-A message is posted even on a day with no feedback. Vercel Cron failures don't reach
-`notify-automation-failures.yml`, so a missing message is the sign that the digest failed. Check the function's
-runtime logs in Vercel.
-
 ### Triage
 
-Whoever reads the digest:
+Whoever reads a digest:
 
 - Opens a GitHub issue, or fixes the page, for a documentation or docs search problem.
 - Forwards a product report to the channel of the team that owns the feature.
 - Ignores spam. If spam keeps coming from one source, look up its `ip_hash` in the store and tighten the Firewall rule.
 
-### Running it by hand
+### Running it
 
-Call the function with the cron secret. `?dry_run=1` returns the Slack message as JSON instead of posting it:
+Call the function with `CRON_SECRET`. `?dry_run=1` returns the message as JSON instead of posting it to Slack:
 
 ```
 curl -sS -H "Authorization: Bearer $CRON_SECRET" \
@@ -165,7 +182,7 @@ curl -sS -H "Authorization: Bearer $CRON_SECRET" \
 | Parameter | Effect |
 | --- | --- |
 | `date` | Digest that UTC day instead of yesterday |
-| `dry_run=1` | Return the message without posting it |
+| `dry_run=1` | Return the message without posting it. Without it, the message is posted to `SLACK_FEEDBACK_WEBHOOK` |
 | `include_preview=1` | Count preview and development records too, for testing on a preview deployment |
 | `weekly=1` | Add the seven-day rollup on any day |
 
@@ -177,10 +194,14 @@ curl -sS -H "Authorization: Bearer $CRON_SECRET" \
 | `api/_feedback-lib.js` | Parsing, `page_url` normalization, entry IDs, and amend tokens, with no I/O. Tested in `api/_feedback-lib.test.js` |
 | `api/_feedback-probe.js` | The scanner probe rules, with no I/O. Tested in `api/_feedback-probe.test.js` |
 | `api/_log.js` | `header()`, `ipHash()`, and `putRecord()`, shared with `api/retrieve.js` |
-| `api/_feedback.test.js` | Handler tests with Blob stubbed |
-| `api/feedback-digest.js` | The daily digest: reading the day's records, the sitemap check, the Slack post |
+| `api/_feedback.test.js` | Handler tests with Blob and BotID stubbed |
+| `api/feedback-digest.js` | The digest: reading the day's records, the sitemap check, the Slack post |
 | `api/_feedback-digest-lib.js` | Grouping records and formatting the Slack message, with no I/O. Tested in `api/_feedback-digest-lib.test.js` |
 | `api/_feedback-digest.test.js` | Digest handler tests with Blob, the sitemap, and Slack stubbed |
+| `src/components/PageFeedback/` | The "Was this page helpful?" widget |
+| `src/theme/EditMetaRow/` | Ejected doc footer row that puts the widget and the GitHub link on one line |
+| `src/theme/EditThisPage/` | The "View this page on GitHub" link |
+| `src/client/botid.ts` | Starts the BotID client for the widget's `POST` |
 
 The `Test API Functions` workflow (`.github/workflows/test-api.yml`) runs `node --test 'api/*.test.js'` on pull
 requests that change `api/`, `vercel.json`, or `bin/redirect-utils.js`.
@@ -193,8 +214,12 @@ These are Vercel project environment variables, set for Production and Preview:
 | --- | --- |
 | `FEEDBACK_LOG_SALT` | **Required.** A random string used to hash caller IPs and to sign amend tokens. Use a different value from `RETRIEVE_LOG_SALT`. Rotating it invalidates amend tokens issued in the last 30 minutes |
 | `FEEDBACK_BLOB_READ_WRITE_TOKEN` | **Required.** Added by Vercel when the feedback Blob store is connected to the project with the `FEEDBACK` environment variable prefix. The function never falls back to `BLOB_READ_WRITE_TOKEN`, which belongs to the `/api/retrieve` log's store |
-| `CRON_SECRET` | **Required for the digest.** A random string. Vercel Cron sends it as `Authorization: Bearer <secret>`, and the digest refuses any request without it. Mark it Sensitive |
-| `SLACK_FEEDBACK_WEBHOOK` | **Required for the digest.** A Slack incoming webhook URL for the docs feedback channel. Mark it Sensitive |
+| `CRON_SECRET` | **Required for the digest.** A random string. Send it as `Authorization: Bearer <secret>`; the digest refuses any request without it. Mark it Sensitive |
+| `SLACK_FEEDBACK_WEBHOOK` | **Optional.** A Slack incoming webhook URL for the docs feedback channel, used only when the digest is called without `dry_run=1`. Mark it Sensitive |
+
+BotID also needs the project's Secure backend access with OIDC federation setting, because `checkBotId()`
+authenticates with the request's OIDC token. Without it, every rating is stored
+with `bot_verdict: 'error'`.
 
 ## Limits
 
@@ -250,10 +275,10 @@ in time order.
 | `ua`, `country` | All | `User-Agent` and `x-vercel-ip-country` |
 | `ip_hash` | All | First 16 hex characters of SHA-256 of the salt and IP. Raw IPs aren't stored |
 | `deployment` | All | `production`, `preview`, or `development` |
-| `bot_verdict` | Widget entries | `unchecked` until Vercel BotID is added |
+| `bot_verdict` | Widget ratings | `human`, `error` (the check failed), or `bypassed` (outside production, where BotID doesn't run). Ratings classified as bots aren't stored |
 
 Each request also writes one JSON line (`"event":"feedback"`) to the runtime logs, with the status, kind, channel,
-`id`, category, severity, agent, and `src`. Free text from the public goes only to the Blob store, never to the
+`id`, category, severity, agent, `src`, and, for ratings, `bot_verdict`. Free text from the public goes only to the Blob store, never to the
 runtime logs.
 
 To download the records, use the feedback store's Storage tab in the Vercel dashboard, or run
@@ -263,7 +288,7 @@ To download the records, use the feedback store's Storage tab in the Vercel dash
 ## Retention and privacy
 
 The store holds free text from the public. Treat it as sensitive, and don't copy records out of the store except into
-the Slack digest or as aggregate counts. Delete records older than 180 days. Duncan Mackenzie owns the store and the
+a digest or as aggregate counts. Delete records older than 180 days. Duncan Mackenzie owns the store and the
 deletion.
 
 Before the widget or the agent-facing copy ships, the owner of the docs privacy policy must confirm that it covers

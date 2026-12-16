@@ -10,7 +10,7 @@ account-level and within a Namespace. At the account-level, each access principa
 Some account-level roles, such as Account Owner and Global Admin, automatically have Namespace Admin permissions on all Namespaces in the account. 
 If [Projects](/cloud/projects) are enabled on your Account, you can also assign [Project-level roles](#project-level-roles) that grant access to the Namespaces and other resources in a Project.
 
-Each access principal, including users, groups, and Service Accounts, must have a predefined account-level role. For more granular access control, you can also use [Custom Roles](/cloud/manage-access/custom-roles) to define specific permissions for specific Temporal Cloud resources and assign them to any principal.
+Each access principal, including users, groups, and Service Accounts, must have a predefined account-level role. The exception is a [Project-scoped Service Account](/cloud/manage-access/service-accounts#project-scoped-service-accounts), which has a single predefined Project role instead. For more granular access control, you can also use [Custom Roles](/cloud/manage-access/custom-roles) to define specific permissions for specific Temporal Cloud resources and assign them to principals.
 
 ## Account-level roles {/* #account-level-roles */}
 

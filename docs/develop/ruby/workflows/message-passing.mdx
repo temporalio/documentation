@@ -688,8 +688,7 @@ When working with Updates, you may encounter these errors:
     Once the Workflow is healthy again after a code deploy, use an [`WorkflowUpdateHandle`](https://ruby.temporal.io/Temporalio/Client/WorkflowUpdateHandle.html) to fetch the Update result.
 
 - **The Workflow finished while the Update handler execution was in progress**:
-  You'll receive a [`Temporalio::Error::RPCError`](https://ruby.temporal.io/Temporalio/Error/RPCError.html) "workflow execution already completed".
-
+  You'll receive a [`WorkflowUpdateFailedError`](https://ruby.temporal.io/Temporalio/Error/WorkflowUpdateFailedError.html) whose `cause` is an `ApplicationError` of type `AcceptedUpdateCompletedWorkflow`.
   This will happen if the Workflow finished while the Update handler execution was in progress, for example because
 
   - The Workflow was canceled or failed.

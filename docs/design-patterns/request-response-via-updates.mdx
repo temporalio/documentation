@@ -58,19 +58,22 @@ The Update validator rejects requests when the task limit is reached, and the Up
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-import uuid
+<!--SNIPSTART python-pattern-request-response-via-updates-workflow-->
+[python-sandbox/design-patterns/request-response-via-updates/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/request-response-via-updates/workflows.py)
+```py
 from dataclasses import dataclass
+
 from temporalio import workflow
 
 MAX_TASKS = 10
+
 
 @dataclass
 class AssignmentResult:
     assignment_id: str
     task_name: str
     total_tasks: int
+
 
 @workflow.defn
 class TaskWorkflow:
@@ -83,7 +86,7 @@ class TaskWorkflow:
 
     @workflow.update
     async def assign_task(self, task_name: str) -> AssignmentResult:
-        assignment_id = str(uuid.uuid4())
+        assignment_id = str(workflow.uuid4())
         self.tasks.append(task_name)
         return AssignmentResult(
             assignment_id=assignment_id,
@@ -100,24 +103,44 @@ class TaskWorkflow:
     def get_tasks(self) -> list[str]:
         return list(self.tasks)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-request-response-via-updates-workflow-->
+[go-sandbox/design-patterns/request-response-via-updates/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/request-response-via-updates/workflow.go)
 ```go
-// workflow.go
-type TaskWorkflow struct{}
+import (
+	"fmt"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/workflow"
+)
 
 const MaxTasks = 10
 
-func (w *TaskWorkflow) Run(ctx workflow.Context) error {
+type AssignmentResult struct {
+	AssignmentID string
+	TaskName     string
+	TotalTasks   int
+}
+
+func TaskWorkflow(ctx workflow.Context) error {
 	tasks := []string{}
 
 	err := workflow.SetUpdateHandlerWithOptions(
 		ctx,
 		"AssignTask",
 		func(ctx workflow.Context, taskName string) (AssignmentResult, error) {
-			assignmentID := uuid.New().String()
+			// SideEffect records the random ID in history, so replays reuse it
+			var assignmentID string
+			err := workflow.SideEffect(ctx, func(ctx workflow.Context) interface{} {
+				return uuid.NewString()
+			}).Get(&assignmentID)
+			if err != nil {
+				return AssignmentResult{}, err
+			}
 			tasks = append(tasks, taskName)
 			return AssignmentResult{
 				AssignmentID: assignmentID,
@@ -145,16 +168,17 @@ func (w *TaskWorkflow) Run(ctx workflow.Context) error {
 		return err
 	}
 
-	workflow.GetSignalChannel(ctx, "").Receive(ctx, nil)
-	return nil
+	return workflow.Await(ctx, func() bool { return false })
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-request-response-via-updates-workflow-interface-->
+[java-sandbox/design-patterns/request-response-via-updates/src/main/java/io/temporal/docs/designpatterns/requestresponse/TaskWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/request-response-via-updates/src/main/java/io/temporal/docs/designpatterns/requestresponse/TaskWorkflow.java)
 ```java
-// TaskWorkflow.java
 @WorkflowInterface
 public interface TaskWorkflow {
   @WorkflowMethod
@@ -163,12 +187,20 @@ public interface TaskWorkflow {
   @UpdateMethod
   AssignmentResult assignTask(String taskName);
 
+  @UpdateValidatorMethod(updateName = "assignTask")
+  void validateAssignTask(String taskName);
+
   @QueryMethod
   List<String> getTasks();
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-request-response-via-updates-workflow-->
+[java-sandbox/design-patterns/request-response-via-updates/src/main/java/io/temporal/docs/designpatterns/requestresponse/TaskWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/request-response-via-updates/src/main/java/io/temporal/docs/designpatterns/requestresponse/TaskWorkflowImpl.java)
+```java
 public class TaskWorkflowImpl implements TaskWorkflow {
-  private static final int MAX_TASKS = 10;
+  public static final int MAX_TASKS = 10;
   private List<String> tasks = new ArrayList<>();
 
   @Override
@@ -176,8 +208,8 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     Workflow.await(() -> false);
   }
 
-  @UpdateValidatorMethod(updateName = "assignTask")
-  protected void validateAssignTask(String taskName) {
+  @Override
+  public void validateAssignTask(String taskName) {
     if (tasks.size() >= MAX_TASKS) {
       throw new IllegalStateException("Task limit reached");
     }
@@ -185,7 +217,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
 
   @Override
   public AssignmentResult assignTask(String taskName) {
-    String assignmentId = UUID.randomUUID().toString();
+    String assignmentId = Workflow.randomUUID().toString();
     tasks.add(taskName);
 
     return new AssignmentResult(assignmentId, taskName, tasks.size());
@@ -197,15 +229,17 @@ public class TaskWorkflowImpl implements TaskWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflow.ts
+<!--SNIPSTART typescript-pattern-request-response-via-updates-workflow-->
+[typescript-sandbox/src/design-patterns/request-response-via-updates/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/request-response-via-updates/workflows.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 
-interface AssignmentResult {
+export interface AssignmentResult {
   assignmentId: string;
   taskName: string;
   totalTasks: number;
@@ -214,7 +248,7 @@ interface AssignmentResult {
 export const assignTaskUpdate = wf.defineUpdate<AssignmentResult, [string]>('assignTask');
 export const getTasksQuery = wf.defineQuery<string[]>('getTasks');
 
-const MAX_TASKS = 10;
+export const MAX_TASKS = 10;
 
 export async function taskWorkflow(): Promise<void> {
   const tasks: string[] = [];
@@ -232,7 +266,7 @@ export async function taskWorkflow(): Promise<void> {
           throw new Error('Task limit reached');
         }
       },
-    }
+    },
   );
 
   wf.setHandler(getTasksQuery, (): string[] => tasks);
@@ -240,11 +274,13 @@ export async function taskWorkflow(): Promise<void> {
   await wf.condition(() => false);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 In all SDKs, the validator runs before the Update handler.
+In Java, declare the validator on the Workflow interface with `@UpdateValidatorMethod`. The SDK doesn't find a validator declared only on the implementation class, so the Update is accepted without validation.
 If the validator throws an exception, the Update is rejected and the client receives a typed error.
 If the validator passes, the Update handler modifies state and returns a typed result.
 The Update is recorded in Workflow history before the response is returned to the client.
