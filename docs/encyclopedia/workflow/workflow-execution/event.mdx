@@ -9,7 +9,7 @@ tags:
   - Workflows
 ---
 
-import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
+import { CaptionedImage } from '@site/src/components';
 
 This page discusses the following:
 
@@ -123,55 +123,5 @@ If there is any chance that the code provided to the Side Effect could fail, use
 
 ## What is Principal Attribution? {/* #principal-attribution */}
 
-<ReleaseNoteHeader type="prerelease">
-  Email addresses can be displayed, which may be considered Personally Identifiable information (PII data), and should be handled according to your organization’s privacy, access control, logging, and retention policies.
-</ReleaseNoteHeader>
-
-Principal Attribution lets you see who triggered each event in a Workflow's Event history. For example, you can determine which user or service started a Workflow, sent a Signal, or requested cancellation.
-
-These identity fields are set by the Temporal Service itself based on the authenticated caller, so they can't be forged by client code. To populate them, you need a custom Authorizer that sets the `Principal` field on the authorization result.
-
-This is especially valuable for:
-
-- compliance and audit use cases
-- incident investigation and root cause analysis
-- access governance and internal accountability
-
-Principal Attribution records who made the API call that created each event. API calls that create no events, such as Queries, aren't recorded.
-It's an audit record, not an authorization check on work that runs later.
-When an Authorizer is configured, the Temporal Service authorizes each API call with the credentials of the caller that made it, so when a Worker runs an Activity, the Temporal Service doesn't re-check the permissions of the user who started the Workflow.
-If a side effect requires that user to still be authorized, check their current permissions in your application, for example in the Activity.
-To make the user's identity available to the Activity, use [Context Propagation](/encyclopedia/context-propagation).
-
-### Temporal Cloud
-
-When enabled, Temporal Cloud populates the `Principal` value (with `Principal Type` and `Principal Name` fields).
-
-Possible values are as follows:
-
-| Type | Name |
-| ---- | ---- |
-| `users` | user email address |
-| `service-accounts` | service account name |
-| `mtls` | Common Name (CN) or Subject Domain Name (DN) if CN is not present |
-| `temporal` | Temporal internal services |
-
-Anyone who has permission to read Event history in the Namespace (ReadOnly access and above) can see the Principal (and the metadata such as email address).
-
-To enable Principal Attribution for a Namespace, contact [Temporal Cloud support](/evaluate/cloud/support#support-ticket).
-
-### Self-hosted Temporal
-
-In self-hosted Temporal, you can control Principal Attribution with a dynamic config flag scoped to the Namespace. 
-When enabled, the Principal returned by the `Authorizer` is stamped on Event history events.
-To enable, set `frontend.enablePrincipalPropagation` to `true` for the appropriate Namespace.
-
-When using the default `Authorizer` with the default JWT `ClaimMapper`, the following values are populated:
-
-| Type | Name |
-| ---- | ---- |
-| `jwt ` | value of the JWT `sub` claim |
-| `temporal` | `internal` (for internal frontend requests) |
-
-A custom `Authorizer` must set the Principal field on `authorization.Result` for the request to be attributed.
-Custom `ClaimMapper` implementations control the `AuthType` and `Subject` values that the default `Authorizer` then copies into the `Principal`.
+Principal Attribution records the authenticated user or service behind each Event, such as who started a Workflow, sent a Signal, or requested cancellation.
+For what it records and how to turn it on, see [Principal Attribution](/principal-attribution).

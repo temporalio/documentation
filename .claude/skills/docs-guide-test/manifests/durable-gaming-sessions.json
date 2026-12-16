@@ -2,7 +2,7 @@
   "guide": "docs/guides/durable-gaming-sessions.mdx",
   "language": "python",
   "python": "3.12",
-  "pip": ["temporalio>=1.7.0"],
+  "pip": ["temporalio>=1.9.0"],
   "extract": {
     "mode": "comment-header"
   },

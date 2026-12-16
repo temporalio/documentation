@@ -1399,6 +1399,7 @@ module.exports = {
           },
           items: [
             'cloud/billing-and-usage/billing',
+            'cloud/billing-and-usage/marketplace',
             'cloud/billing-and-usage/billing-api',
             'cloud/billing-and-usage/actions-usage',
           ],
@@ -2201,6 +2202,7 @@ module.exports = {
             'encyclopedia/visibility/search-attribute',
           ],
         },
+        'encyclopedia/principal-attribution',
         {
           type: 'category',
           label: 'Temporal Service',
