@@ -16,15 +16,16 @@ const CATALOG_URL = `${ORIGIN}/.well-known/ai-catalog.json`;
 const CARD_TYPE = 'application/mcp-server-card+json';
 const CATALOG_TYPE = 'application/ai-catalog+json';
 
-// The fields match the card temporal.io publishes for the Kapa-hosted server in
-// https://temporal.io/.well-known/ard.json. A card doesn't list tools and holds
-// no credentials. The no-auth remote has no auth fields.
+// temporal.io publishes this card in https://temporal.io/.well-known/ard.json
+// (src/lib/ard/manifest.ts in temporalio/website-redux), so keep the two in step.
+// A card doesn't list tools and holds no credentials. The no-auth remote has no
+// auth fields.
 function serverCard() {
   return {
     $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
-    name: 'io.temporal/docs-open',
+    name: 'io.temporal/docs',
     version: '1.0.0',
-    title: 'Temporal Docs MCP Server (no sign-in)',
+    title: 'Temporal Docs MCP Server',
     description:
       'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
       'report docs problems. Needs no sign-in.',
@@ -42,32 +43,31 @@ function aiCatalog() {
     host: { displayName: 'Temporal Documentation' },
     entries: [
       {
-        identifier: 'urn:air:docs.temporal.io:temporal-docs-open:mcp-server',
-        displayName: 'Temporal Docs MCP Server (no sign-in)',
+        identifier: 'urn:air:docs.temporal.io:temporal-docs:mcp-server',
+        displayName: 'Temporal Docs MCP Server',
         type: CARD_TYPE,
         url: CARD_URL,
         description:
           'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
-          'report docs problems over MCP, with no sign-in. The Kapa-hosted server at temporal.mcp.kapa.ai also searches ' +
-          'community Slack answers but needs a Google or GitHub sign-in.',
+          'report docs problems, with no sign-in.',
       },
     ],
   };
 }
 
-// The entry to add to the `entries` array of https://temporal.io/.well-known/ard.json,
-// which this repo doesn't publish. It carries the card inline, like the entry for
-// the Kapa-hosted server, and adds the ARD field `representativeQueries`.
+// The entry for this server in the `entries` array of
+// https://temporal.io/.well-known/ard.json, which this repo doesn't publish. It
+// carries the card inline and adds the ARD field `representativeQueries`. The
+// identifier is the one temporal.io used for the Kapa-hosted server it replaced.
 function ardEntry() {
   return {
-    identifier: 'urn:air:temporal.io:server:temporal-docs-open-mcp-server',
-    displayName: 'Temporal Docs MCP Server (no sign-in)',
+    identifier: 'urn:air:temporal.io:server:temporal-docs-mcp-server',
+    displayName: 'Temporal Docs MCP Server',
     type: CARD_TYPE,
     data: serverCard(),
     description:
       'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog, and ' +
-      'report docs problems, with no sign-in. The Kapa-hosted server above also searches community Slack answers but ' +
-      'needs a Google or GitHub sign-in.',
+      'report docs problems, with no sign-in.',
     representativeQueries: [
       'How do I retry an Activity with exponential backoff in Go?',
       'What does a non-determinism error mean and how do I fix it?',
