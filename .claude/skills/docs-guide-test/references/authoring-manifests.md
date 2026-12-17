@@ -40,9 +40,9 @@ skip manifest when the guide needs a non-default extraction mode:
 | `extract.lang` | no | Fenced-block tag to extract when it differs from `language` (for example `ts`). |
 | `extract.mode` | no | `"concat-header"` (default): a `# name.ext` header starts a file and following header-less blocks append to it (Code Sandwich guides). `"comment-header"`: a block whose first line is `# name.ext` is one complete file, header-less blocks ignored (guides not yet converted). `"prose-filename"`: the filename comes from the prose just above the block. See [Extraction notes](#extraction-notes). |
 | `extract.exclude` | no | Filenames to leave out of the run even though they carry a header (e.g. a determinism-replay helper that needs a saved history). |
-| `setup` | no | Shell-style commands run once after the server is ready and before the worker, for state the guide expects to exist but a fresh `temporal server start-dev` does not create: custom Search Attributes, extra Namespaces. A failing step fails the run (see [Setup steps](#setup-steps)). |
-| `worker` | yes | Command that starts the worker, relative to the reconstructed source dir. `python <file>` runs under the provisioned venv; for TypeScript, CLIs in `node_modules/.bin` (such as `ts-node`) are on PATH. |
-| `driver` | yes | Command that drives the scenario (the guide's "starter"), or a list of commands run in order. Output is concatenated, and the first non-zero exit stops the list. Its captured output is what assertions check. |
+| `setup` | no | Steps (see [Steps](#steps)) run once after the server is ready and before the worker, for state the guide expects to exist but a fresh `temporal server start-dev` does not create: custom Search Attributes, extra Namespaces. A failing step fails the run (see [Setup steps](#setup-steps)). |
+| `worker` | yes | Step that starts the worker (a command string, or `{"guide": ...}` to run the guide's own block), relative to the reconstructed source dir. `python <file>` runs under the provisioned venv; for TypeScript, CLIs in `node_modules/.bin` (such as `ts-node`) are on PATH. |
+| `driver` | yes | Step that drives the scenario (the guide's "starter"), or a list of steps run in order. Output of the foreground steps is concatenated, and the first non-zero exit stops the list. Its captured output is what assertions check. A step can run one of the guide's shell blocks, or start a background service; see [Steps](#steps). |
 | `driver_files` | no | Harness-owned files to add to the project, as `{"dest/in/project": "path/under/manifests/"}`. Use for a checker script when the guide's own program doesn't exercise the behavior it claims. Keep them in `manifests/drivers/<guide-id>/`. TypeScript checkers can add the shared helpers from `drivers/_shared/typescript/guide-check.ts`; see [Checkers](#checkers). |
 | `startup_wait_seconds` | no | Seconds to let the worker register before the driver runs (default 4). |
 | `driver_timeout_seconds` | no | Hard cap on the driver (default 120). |
@@ -53,7 +53,8 @@ skip manifest when the guide needs a non-default extraction mode:
 | `checks.undefined_names` | no | Static check: names defined nowhere in the reconstructed project. Default on; set `false` to skip. |
 | `checks.nondeterminism` | no | Static check: wall-clock/randomness/I/O in Workflow code. Default on; set `false` to skip. |
 | `checks.typecheck` | no | TypeScript only: run `tsc --noEmit --noUnusedLocals` as the static check. Default on. Unused-declaration diagnostics are reported as `unused_imports`, everything else as `typecheck`. The four Python checks above don't apply to TypeScript. |
-| `checks.fail_on_findings` | no | Make static findings fail the run (default false — findings are advisory). |
+| `checks.install` | no | Compare the guide's install commands with the code's imports and this manifest's dependencies. Default on; set `false` to skip (see [Install check](#install-check)). |
+| `checks.fail_on_findings` | no | Make static and install-check findings fail the run (default false — findings are advisory). |
 | `checks.exclude` | no | Filenames the static checks skip (e.g. a deliberately-minimal snippet). |
 | `_notes` | no | Free text: where the expected numbers come from, caveats, why anything is excluded. |
 
@@ -122,6 +123,28 @@ Omit `checks` entirely and both run advisory. A real finding is a note for the g
 assertion — don't silence it with `exclude` to make a page look clean; `exclude` is for a file where the check genuinely
 doesn't apply.
 
+## Install check
+
+The harness installs dependencies from the manifest (`pip`, or `npm` and `npm_dev`), not from the guide. If the two
+drift apart, the test can pass while a reader's build fails. The install check reads the install commands the guide
+shows the reader, in shell blocks and in inline code such as a prerequisite's `pip install temporalio`, and reports:
+
+| Finding | Meaning |
+| --- | --- |
+| `install_none` | The guide shows no install command at all. |
+| `install_missing` | The extracted code imports a package that no install command installs and no file in the guide defines. A reader's build fails here. |
+| `install_manifest_only` | The manifest installs a package the guide doesn't, so the test environment has something the reader's doesn't. |
+| `install_guide_only` | The guide installs a package the manifest doesn't, so the test runs without it. |
+| `install_version` | The guide and the manifest pin different versions. |
+
+It recognizes `npm install`, `npm i`, `yarn add`, and `pnpm add` for TypeScript, and `pip install`, `python -m pip
+install`, `uv add`, `uv pip install`, and `poetry add` for Python. Python import names are mapped to package names for
+the common cases where they differ, such as `yaml` and `pyyaml`. A skipped guide's manifest installs nothing, so for
+those the check reports only `install_none` and `install_missing`.
+
+Findings are advisory unless `checks.fail_on_findings` is set. Fix the guide when it's the guide that's wrong (a
+missing install command or package); fix the manifest when it has drifted from the guide.
+
 ## Setup steps
 
 Some guides depend on server state they tell the reader to create by hand before running the Worker: custom Search
@@ -137,8 +160,45 @@ in `setup`; the harness runs each one after the server is ready and before the w
 ]
 ```
 
-Each entry is split with `shlex` and run with a 60-second cap. A non-zero exit fails the whole run, because the guide's
+Each entry is a step (see [Steps](#steps)) run from the project directory with a 120-second cap. When the guide shows
+the command in a shell block, prefer `{"guide": "search-attribute create"}` so the test runs the guide's text. A non-zero exit fails the whole run, because the guide's
 code depends on the step. Keep steps to real setup the guide documents — don't use them to patch around a guide bug.
+
+## Steps
+
+`setup`, `worker`, and each `driver` entry is a step: a command string, or an object. An object runs either a command
+(`run`) or one of the guide's own shell blocks (`guide`):
+
+```json
+"driver": [
+  {"guide": "npm run web", "background": true, "wait_port": 3000},
+  {"guide": "npm run workflow"},
+  "ts-node src/check.ts",
+  {"guide": "--workflow-id LOAN-002 --name retry"},
+  {"guide": "LOAN-003/fix"}
+]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `guide` | Text that picks one `bash`, `sh`, `shell`, or `zsh` block in the guide. Matching ignores whitespace and `\` line continuations. The whole block runs as written with `bash -e`, from the project directory, so a block with several commands stops at the first failure. |
+| `run` | A command string, the same as a plain string step. |
+| `background` | Start the step and move on without waiting for it, like a reader's second terminal. The harness stops it at the end. Use it for a web service or a second Worker. |
+| `wait_port` | For a background step: wait until this localhost port accepts connections before the next step. |
+| `wait_seconds` | For a background step: then wait this long. Defaults to 2 seconds without `wait_port`, 0 with it. |
+
+Prefer `guide` whenever the guide shows the command the reader runs. The test then runs the guide's text, so a command
+the guide gets wrong fails the run, and a command copied into the manifest can't drift from the guide. A `guide` match
+that finds no block, or more than one, fails the run before the server starts: either the guide changed the command or
+the match is too loose. Blocks marked `excerpt` are never matched.
+
+Leave out the blocks the harness already does for the reader: installs (`npm install`, `pip install`), `temporal server
+start-dev`, and `cd` into the project. The worker step usually stays a `run` command unless the guide's block starts
+it exactly as the harness should. For Python guides, the venv's `python` is first on PATH, so a block that says `python
+worker.py` uses the guide's dependencies.
+
+Foreground output, from blocks and commands alike, goes into the driver output that assertions and runtime claims
+check. Output from background steps goes to a separate log, printed when the run fails.
 
 ## Extraction notes
 

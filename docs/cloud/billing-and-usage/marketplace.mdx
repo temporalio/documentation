@@ -1,0 +1,157 @@
+---
+id: marketplace
+title: AWS and Google Cloud Marketplace billing
+sidebar_label: Marketplace billing
+description: Subscribe to Temporal Cloud Pay-as-you-Go on AWS or Google Cloud Marketplace, return to Temporal to finish signup, or switch an existing account's billing.
+slug: /cloud/marketplace-billing
+tags:
+  - Temporal Cloud
+  - Billing
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+You can pay for Temporal Cloud through your AWS or Google Cloud account by subscribing to the **Temporal Cloud
+(Pay-as-you-Go)** listing in [AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-xx2x66m6fp2lo) or
+[Google Cloud Marketplace](https://console.cloud.google.com/marketplace/product/temporal-public/temporal-cloud-pay-as-you-go).
+Your Temporal Cloud usage then appears on your AWS or Google Cloud bill.
+
+Temporal has other listings in both marketplaces. This page covers the Pay-as-you-Go listing. To buy commitment credits
+through a marketplace private offer, contact [sales@temporal.io](mailto:sales@temporal.io).
+
+:::warning Return to Temporal and sign in after you subscribe
+
+After you subscribe, select **Set up your account** in AWS Marketplace, or **Sign up with Temporal Technologies Inc.**
+or **Manage on provider** in Google Cloud Marketplace. Then sign in to Temporal, or finish signing up if you're new.
+Temporal connects the purchase to the account you sign in to. Until you do, it can't bill through the purchase.
+
+:::
+
+## Sign up for a new account through a marketplace {/* #new-account */}
+
+Follow these steps when the Temporal Cloud account you want to pay for through a marketplace doesn't exist yet. If it
+already exists, see [Move an existing account to marketplace billing](#existing-account).
+
+<Tabs groupId="cloud-marketplace" queryString>
+<TabItem value="aws" label="AWS">
+
+You need an AWS account with permission to buy AWS Marketplace products, and the email address of the first Temporal
+Cloud user in your organization.
+
+1. Go to [temporal.io/get-cloud](https://temporal.io/get-cloud) and start signing up.
+1. On the payment information page, select **Try Free with AWS** instead of entering a credit card. The
+   [Temporal Cloud (Pay-as-you-Go) listing](https://aws.amazon.com/marketplace/pp/prodview-xx2x66m6fp2lo) opens in AWS
+   Marketplace.
+1. Select **View purchase options**, and sign in to AWS if prompted.
+1. Review the pricing, terms, and optional purchase order settings, then select **Subscribe**.
+1. When AWS shows that the subscription is in progress, select **Set up your account**. AWS returns you to Temporal.
+1. Keep the **Waiting for AWS to confirm your subscription** page open. AWS can take a few minutes to confirm.
+1. When the **Congratulations!** page appears, select **Sign in with an email** to sign in to your new account.
+
+If you start from the AWS Marketplace listing instead, subscribe there and select **Set up your account** before you
+close the AWS page. Then continue signing up in Temporal.
+
+</TabItem>
+<TabItem value="google-cloud" label="Google Cloud">
+
+You need a Google Cloud billing account that you can make Marketplace purchases through, and the email address of the
+first Temporal Cloud user in your organization.
+
+1. Go to [temporal.io/get-cloud](https://temporal.io/get-cloud) and start signing up.
+1. On the payment information page, select **Try Free with GCP** instead of entering a credit card. The
+   [Temporal Cloud (Pay-as-you-Go) listing](https://console.cloud.google.com/marketplace/product/temporal-public/temporal-cloud-pay-as-you-go)
+   opens in Google Cloud Marketplace.
+1. Select **Subscribe**.
+1. On the purchase page, select the billing account that pays for Temporal Cloud, choose the plan, review the purchase
+   details, and select **Subscribe** again.
+1. After the order request is submitted, select **Sign up with Temporal Technologies Inc.** If the billing account was
+   approved during an earlier subscription, the button is **Manage on provider** instead. Either button returns you to
+   Temporal.
+1. Keep the **Waiting for Google Cloud to confirm your subscription** page open. Google Cloud can take a few minutes to
+   confirm.
+1. After Temporal creates your account, sign in to Temporal Cloud.
+
+If you start from the Google Cloud Marketplace listing instead, subscribe there and select **Sign up with Temporal
+Technologies Inc.** or **Manage on provider** before you close the Google Cloud page. Then continue signing up in
+Temporal.
+
+</TabItem>
+</Tabs>
+
+## Move an existing account to marketplace billing {/* #existing-account */}
+
+Moving an existing account to marketplace billing isn't self-service. You subscribe in the marketplace and return to
+Temporal so it can register the purchase. Temporal Support then connects the purchase to your account and changes the
+billing provider.
+
+Keep your current billing method active until Temporal confirms the change, even if it's a subscription in another
+marketplace. If you pay Temporal directly, for example by credit card, the charges for the month Temporal makes the
+change go on your marketplace bill instead.
+
+Before you start, find your [Cloud Account ID](/cloud/namespaces#temporal-cloud-account-id). Temporal Support uses it
+to connect the purchase to your account.
+
+<Tabs groupId="cloud-marketplace" queryString>
+<TabItem value="aws" label="AWS">
+
+You need an AWS account with permission to buy AWS Marketplace products.
+
+1. Open the [Temporal Cloud (Pay-as-you-Go) listing](https://aws.amazon.com/marketplace/pp/prodview-xx2x66m6fp2lo),
+   select **View purchase options**, and sign in to AWS if prompted.
+1. Review the pricing, terms, and optional purchase order settings, then select **Subscribe**.
+1. When AWS shows that the subscription is in progress, select **Set up your account**.
+1. If Temporal asks you to sign in, use the same sign-in method and email address as your existing Temporal Cloud
+   account. Don't create a second account. Temporal shows **You've already signed up for Temporal Cloud**. Your billing
+   provider stays the same until Temporal Support changes it.
+1. Look for an email from Temporal Support, sent to the address you signed in with and copied to your account's Account
+   Owners, Global Admins, and Finance Admins. Have an Account Owner reply to confirm the change, with the details listed
+   in [Contact Temporal](#contact). If the email doesn't arrive,
+   [create a support ticket](/evaluate/cloud/support#support-ticket) with those details instead.
+1. Wait for Temporal to confirm that AWS Marketplace is your account's billing provider.
+
+</TabItem>
+<TabItem value="google-cloud" label="Google Cloud">
+
+You need a Google Cloud billing account that you can make Marketplace purchases through.
+
+1. Open the
+   [Temporal Cloud (Pay-as-you-Go) listing](https://console.cloud.google.com/marketplace/product/temporal-public/temporal-cloud-pay-as-you-go)
+   and select **Subscribe**.
+1. On the purchase page, select the billing account that pays for Temporal Cloud, choose the plan, review the purchase
+   details, and select **Subscribe** again.
+1. Select **Sign up with Temporal Technologies Inc.**, or **Manage on provider** if this billing account was approved
+   during an earlier subscription.
+1. If Temporal asks you to sign in, use the same sign-in method and email address as your existing Temporal Cloud
+   account. Don't create a second account. Temporal shows **You've already signed up for Temporal Cloud**. Your billing
+   provider stays the same until Temporal Support changes it.
+1. Look for an email from Temporal Support, sent to the address you signed in with and copied to your account's Account
+   Owners, Global Admins, and Finance Admins. Have an Account Owner reply to confirm the change, with the details listed
+   in [Contact Temporal](#contact). If the email doesn't arrive,
+   [create a support ticket](/evaluate/cloud/support#support-ticket) with those details instead.
+1. Wait for Temporal to confirm that Google Cloud Marketplace is your account's billing provider.
+
+</TabItem>
+</Tabs>
+
+## Troubleshoot marketplace signup {/* #troubleshooting */}
+
+| Problem                                                                       | What to do                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| You can't open the listing or subscribe.                                      | Check that you're signed in to the intended AWS account or Google Cloud billing account, and that your administrator allows Marketplace purchases.                                                                                                                     |
+| You subscribed, but you weren't returned to Temporal or Temporal can't find the purchase. | Go back to the subscription in the marketplace and select **Set up your account** (AWS), or **Sign up with Temporal Technologies Inc.** or **Manage on provider** (Google Cloud).                                                                          |
+| The page that waits for AWS or Google Cloud to confirm your subscription doesn't change. | Give the marketplace a few minutes. Don't unsubscribe and subscribe again. If the page still doesn't change, [contact Temporal](#contact).                                                                                                                  |
+| Temporal says the subscription failed or couldn't be confirmed.               | Use the retry option on the page. If you choose credit card billing instead, Temporal doesn't bill through the marketplace subscription, even if the marketplace finishes processing it. [Contact Temporal](#contact) if your billing provider isn't what you expected. |
+| Temporal says the Google Cloud Marketplace signup link is invalid.            | Go back to the order in Google Cloud Marketplace and select **Sign up with Temporal Technologies Inc.** or **Manage on provider** again.                                                                                                                                |
+| Temporal says the purchase belongs to another user or account.                | Don't subscribe again or sign up with a different email address. [Contact Temporal](#contact) so Support can check which account the purchase is connected to.                                                                                                         |
+| Temporal doesn't recognize your existing account.                             | Sign in with the same method and email address as your existing account, and don't create a new account. If Temporal still doesn't recognize it, [contact Temporal](#contact).                                                                                         |
+
+## Contact Temporal {/* #contact */}
+
+If you don't have a Temporal Cloud account yet, email [cloudonboarding@temporal.io](mailto:cloudonboarding@temporal.io).
+If you do, [create a support ticket](/evaluate/cloud/support#support-ticket).
+
+Include the email address you use for Temporal and the identifiers Support needs to find your purchase. For AWS
+Marketplace, that's your 12-digit AWS account ID and the AWS Marketplace agreement ID. For Google Cloud Marketplace,
+it's the order ID. For an existing account, also include your Cloud Account ID. If you're moving between marketplaces
+and already canceled the old subscription, say when you canceled it.
