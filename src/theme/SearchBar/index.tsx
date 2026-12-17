@@ -22,10 +22,9 @@ import type { AutocompleteState } from '@algolia/autocomplete-core';
 import type { FacetFilters } from 'algoliasearch/lite';
 import AskAIButton from './AskAIButton';
 import { getInitialLanguageFilter, SDK_LANGUAGE_STORAGE_KEY } from './SDKLanguageFilter';
-// Loaded on demand, so InstantSearch and the Algolia client stay out of the
-// bundle every page downloads. The search button starts the download when a
-// reader points at it or focuses it, so the modal is usually ready by the
-// click. Repeat calls reuse the same request.
+import { trackEvent } from '@site/src/utils/analytics';
+
+// Lazy-loaded to keep InstantSearch and the Algolia client out of the main bundle.
 const loadCustomSearchModal = () => import('./CustomSearchModal');
 const CustomSearchModal = lazy(() =>
   loadCustomSearchModal().then((module) => ({ default: module.CustomSearchModal }))
@@ -33,7 +32,6 @@ const CustomSearchModal = lazy(() =>
 const preloadCustomSearchModal = () => {
   void loadCustomSearchModal();
 };
-import { trackEvent } from '@site/src/utils/analytics';
 
 type DocSearchProps = Omit<DocSearchModalProps, 'onClose' | 'initialScrollY'> & {
   contextualSearch?: string;
