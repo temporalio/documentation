@@ -10,7 +10,9 @@ tags:
   - Serverless
 ---
 
-import { CaptionedImage } from '@site/src/components';
+import { CaptionedImage, ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader featureName="serverlessWorkersHighAvailability" />
 
 [Temporal Cloud High Availability](/cloud/high-availability) replicates a Namespace and manages its failover.
 By default, when a Namespace fails over to another region in the same cloud provider, Temporal still uses your original

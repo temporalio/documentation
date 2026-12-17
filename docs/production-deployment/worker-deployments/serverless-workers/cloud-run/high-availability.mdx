@@ -10,8 +10,11 @@ tags:
   - GCP Cloud Run
 ---
 
+import { ReleaseNoteHeader } from '@site/src/components';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+
+<ReleaseNoteHeader featureName="serverlessWorkersHighAvailability" />
 
 Deploy a Cloud Run Worker Pool in each of your Temporal Cloud Namespace's regions, then configure both pools on the same
 Worker Deployment Version. After Namespace failover, Temporal can scale the pool configured for the replica region.
