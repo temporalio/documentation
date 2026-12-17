@@ -65,7 +65,7 @@ A Retry Policy works in cooperation with the timeouts to provide fine controls t
 
 Activity Executions are automatically associated with a default [Retry Policy](/encyclopedia/retry-policies) if a custom one is not provided.
 
-To create an Activity Retry Policy in Python, set the [RetryPolicy](https://python.temporal.io/temporalio.common.RetryPolicy.html) class within the [`start_activity()`](https://python.temporal.io/temporalio.workflow.html#start_activity) or [`execute_activity()`](https://python.temporal.io/temporalio.workflow.html#execute_activity) function.
+To create an Activity Retry Policy in Python, set the [RetryPolicy](https://python.temporal.io/temporalio.common.RetryPolicy.html) class within the [`start_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#start_activity) or [`execute_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#execute_activity) function.
 
 <!--SNIPSTART python-activity-timeouts-retry-workflow {"highlightedLines": "13-25"}-->
 [python-sandbox/activities/activity_timeouts/retry_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/activities/activity_timeouts/retry_workflow.py)
@@ -161,7 +161,7 @@ If an Activity calls `heartbeat(123, 456)` and then fails and is retried, `heart
 
 A [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) works in conjunction with [Activity Heartbeats](/encyclopedia/detecting-activity-failures#activity-heartbeat).
 
-[`heartbeat_timeout`](https://python.temporal.io/temporalio.worker.StartActivityInput.html#heartbeat_timeout) is a class variable for the [`start_activity()`](https://python.temporal.io/temporalio.workflow.html#start_activity) function used to set the maximum time between Activity Heartbeats.
+[`heartbeat_timeout`](https://python.temporal.io/temporalio.worker.StartActivityInput.html#heartbeat_timeout) is a class variable for the [`start_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#start_activity) function used to set the maximum time between Activity Heartbeats.
 
 <!--SNIPSTART python-activity-timeouts-start-activity-heartbeat-timeout-->
 [python-sandbox/activities/activity_timeouts/heartbeat_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/activities/activity_timeouts/heartbeat_workflow.py)
@@ -174,7 +174,7 @@ handle = workflow.start_activity(
 ```
 <!--SNIPEND-->
 
-`execute_activity()` is a shortcut for [`start_activity()`](https://python.temporal.io/temporalio.workflow.html#start_activity) that waits on its result.
+`execute_activity()` is a shortcut for [`start_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#start_activity) that waits on its result.
 
 To get just the handle to wait and cancel separately, use `start_activity()`. `execute_activity()` should be used in most cases unless advanced task capabilities are needed.
 

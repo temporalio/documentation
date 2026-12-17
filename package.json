@@ -75,6 +75,7 @@
     ]
   },
   "dependencies": {
+    "@amplitude/experiment-node-server": "1.13.6",
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/faster": "^3.10.2",
     "@docusaurus/mdx-loader": "^3.10.2",

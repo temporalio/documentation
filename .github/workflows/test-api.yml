@@ -1,14 +1,16 @@
 name: Test API Functions
 
-# Runs the unit and handler tests for the Vercel Functions in api/. Blob and
-# Kapa are stubbed, so the tests need no secrets. vercel.json and
-# bin/redirect-utils.js are in the paths because the functions load the
-# redirect rules at runtime.
+# Runs the unit and handler tests for the Vercel Functions in api/ and for the
+# A/B experiment logic that middleware.js uses. Blob and Kapa are stubbed, so
+# the tests need no secrets. vercel.json and bin/redirect-utils.js are in the
+# paths because the functions load the redirect rules at runtime.
 
 on:
   pull_request:
     paths:
       - "api/**"
+      - "middleware.js"
+      - "src/experiments/**"
       - "bin/redirect-utils.js"
       - "vercel.json"
       - "package.json"
@@ -37,4 +39,4 @@ jobs:
 
       # A directory argument isn't expanded, so pass a glob.
       - name: Run tests
-        run: node --test 'api/*.test.js'
+        run: node --test 'api/*.test.js' 'src/experiments/*.test.js'

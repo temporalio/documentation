@@ -53,6 +53,7 @@ two don't mix in charts that don't filter by domain.
 | `Docs 404 Suggestion Followed` | `src/theme/Root.tsx` | `url`, `rank`, `referrer` |
 | `Docs Page Feedback`, `Docs Page Feedback Reason` | `src/components/PageFeedback/PageFeedback.tsx` | `rating`, `reason`, `url`. See [FEEDBACK.md](./FEEDBACK.md) |
 | `[Amplitude] Element Clicked` on footer social icons | `src/theme/Footer/Copyright/index.tsx` | `Element Attributes.platform` |
+| `$exposure` (stored as `[Experiment] Exposure`) | `src/client/experiments.js` | `flag_key`, `variant`. See [EXPERIMENTS.md](./EXPERIMENTS.md) |
 
 ### Search properties
 
