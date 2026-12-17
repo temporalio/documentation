@@ -170,7 +170,7 @@ If you need different time behaviors for different tests, run your tests in a se
 | `WorkflowEnvironment.start_time_skipping()` | Test Workflow logic against a lightweight test server that offers a subset of Temporal Service features. | Workflows share the test server's clock. Waiting for a Workflow result enables automatic skipping; use `env.sleep()` for manual advances. |
 | `WorkflowEnvironment.start_time_skipping_v2()` or `TimeSkipper` (prerelease) | Test against a full development server or an enabled Temporal Cloud test Namespace. | Each Workflow Execution has an independent virtual clock. Skipping is enabled at Workflow start by default; use `fast_forward(handle, duration)` for a bounded advance. |
 
-The next two sections describe the older time-skipping test server (V1), [Skip time automatically](#skip-time-automatically--automatic-method-) and [Skip time manually](#skip-time-manually--manual-method-).
+The next two sections describe the older time-skipping test server (V1), [Skip time automatically](#automatic-method) and [Skip time manually](#manual-method).
 For the prerelease of time skipping on a full Temporal server (V2), see [Skip time on a server](#skip-time-on-a-server).
 
 #### Skip time automatically {/* #automatic-method */}
