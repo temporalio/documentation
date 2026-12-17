@@ -175,7 +175,7 @@ const worker = await Worker.create({
 Nexus interceptors are registered on Worker creation via
 [WorkerOptions](https://typescript.temporal.io/api/interfaces/worker.WorkerOptions#interceptors).
 Pass an array of factory functions to `interceptors.nexus`.
-Each factory receives an [`OperationContext`](https://typescript.temporal.io/api/classes/nexus.OperationContext) and returns an object with optional `inbound` and `outbound` interceptors.
+Each factory receives an [`OperationContext`](https://nexus-rpc.github.io/sdk-typescript/interfaces/OperationContext.html) and returns an object with optional `inbound` and `outbound` interceptors.
 
 <!--SNIPSTART typescript-interceptors-register-nexus-->
 [typescript-sandbox/src/workers/interceptors/nexus-worker.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/workers/interceptors/nexus-worker.ts)

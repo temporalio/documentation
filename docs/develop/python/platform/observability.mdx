@@ -260,7 +260,7 @@ logging.basicConfig(level=logging.INFO)
 ```
 <!--SNIPEND-->
 
-Then in your Workflow, set your [`logger`](https://python.temporal.io/temporalio.workflow.html#logger) and level on the Workflow. The following example logs the Workflow.
+Then in your Workflow, set your [`logger`](https://python.temporal.io/temporalio.workflow._sandbox.html#logger) and level on the Workflow. The following example logs the Workflow.
 
 <!--SNIPSTART python-observability-logging-workflow {"highlightedLines": "11"}-->
 [python-sandbox/platform/observability/logging_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/platform/observability/logging_workflow.py)
@@ -398,7 +398,7 @@ These attributes are useful for querying Workflows based on the customer ID or t
 
 You can upsert Search Attributes to add or update Search Attributes from within Workflow code.
 
-To upsert custom Search Attributes, use the [`upsert_search_attributes()`](https://python.temporal.io/temporalio.workflow.html#upsert_search_attributes) method to pass a list of `SearchAttributeUpdate()`.
+To upsert custom Search Attributes, use the [`upsert_search_attributes()`](https://python.temporal.io/temporalio.workflow._context.html#upsert_search_attributes) method to pass a list of `SearchAttributeUpdate()`.
 These can be created via value_set calls on Search Attribute keys:
 
 <!--SNIPSTART python-observability-upsert-search-attributes-->

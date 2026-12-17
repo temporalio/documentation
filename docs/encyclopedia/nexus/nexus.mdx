@@ -1,7 +1,7 @@
 ---
 id: nexus
 title: Temporal Nexus
-description: Temporal Nexus connects Temporal Applications across isolated Namespaces with clean service contracts, built-in durability, observability, and security.
+description: Nexus lets teams call each other's Temporal Applications by Endpoint name, with durable calls across Namespaces and clouds and no exposed internals.
 toc_max_heading_level: 4
 slug: /nexus
 tags:
@@ -9,123 +9,103 @@ tags:
   - Concepts
 ---
 
-import { CaptionedImage, SdkGuideLinks } from '@site/src/components';
+import { CaptionedImage } from '@site/src/components';
 
-:::info NEW TO NEXUS?
+In a company with multiple engineering teams, no single team owns everything. One team might focus on ordering, another builds the payment app, and another manages inventory.
 
-This page explains what Nexus is and how it works. To evaluate whether Nexus fits your use case, see the [evaluation guide](/evaluate/features/nexus).
+But these applications still need to work together. Your team might build an order app that needs to charge a customer using the payment app another team owns. You don't need to know how payments work behind the scenes; you just need a way to use that functionality.
+
+Nexus gives Temporal Applications a standard way to use functionality in other applications, while each team stays in control of its own code and logic.
+
+## Nexus as durable microservices
+
+With Nexus, each team owns a service with a clear contract, runs it in its own Namespace, and lets other teams call it by name. A misbehaving Worker affects only its own team's Namespace, and other teams get access to one Endpoint instead of the whole Namespace.
+
+With an ordinary network call between microservices, the caller has to make the call reliable on its own. A Nexus call is durable instead: if the other team's service is down, the request waits and runs when the service is back, as long as that happens before the call's [timeout](/nexus/operations#schedule-to-close-timeout).
+
+## How does Nexus fit into an existing Temporal application?
+
+Building blocks such as Activities, Workflows, Signals and Queries are execution-level primitives. They do their work inside one team's system. Nexus is a platform-level primitive: it shares durable operations across teams and Namespaces without exposing Workflow IDs, Task Queues or other internals.
+
+## Why use Temporal Nexus?
+
+Nexus saves you from building and maintaining a separate connection for every pair of teams.
+
+Let's say Payments, Fraud, and Shipping need to talk to each other constantly. Teams often connect them in different ways: custom gateways, HTTP clients, and webhooks, or Child Workflows and Activity wrappers with Temporal.
+
+Each approach has gaps. Child Workflows can't cross a Namespace boundary, for example, and custom gateways aren't durable by default. See [Nexus, Child Workflows, or Activities?](/evaluate/features/nexus#nexus-child-workflows-or-activities) for the full comparison.
+
+These connections also depend on details the other team owns, such as its URL, Namespace, or Task Queue, and break when that team changes them.
+
+Nexus gives separate teams one shared way to connect, and each team shares only the specific things other teams can call.
+
+<CaptionedImage
+    src="/diagrams/nexus-share-only-what-you-choose.svg"
+    srcDark="/diagrams/nexus-share-only-what-you-choose-dark.svg"
+    title="Share only what you choose: other teams get access to one thing, not everything"
+    alt="Another team reaches only the Charge a customer Operation through Nexus. The payments team's customer records and internal systems stay private."
+/>
+
+## How many different ways can you connect with Nexus?
+
+Every boundary between systems is a place where things can break. Nexus works across these:
+
+- **Cross-Namespace:** Each team gets their own isolated environment with their own code, security, and infrastructure. Nexus connects them without either team having to expose their internals to the other.
+- **Cross-Team:** Teams agree only on the Service contract, so each can change its implementation and release on its own schedule.
+- **Cross-SDK:** The caller and handler can use different languages. Nexus is available in the [Go](/develop/go/nexus), [Java](/develop/java/nexus), [Python](/develop/python/nexus), [TypeScript](/develop/typescript/nexus), [.NET](/develop/dotnet/nexus), and [Rust](/develop/rust/nexus) ([Pre-release](/evaluate/product-release-stages#pre-release)) SDKs.
+- **Cross-Region (Temporal Cloud):** A team running infrastructure in one geographic region can call a team running in a different region over a secure, encrypted connection.
+- **Cross-Cloud (Temporal Cloud):** A team on AWS can call a team on GCP.
+- **Cross-Project (Temporal Cloud):** Namespaces are grouped into Projects. A caller Namespace in one Project can invoke a Nexus Endpoint owned by another Project, as long as it's on the Endpoint's allowlist.
+
+The same reliability holds across all of them.
+
+<CaptionedImage
+    src="/diagrams/nexus-connection-boundaries.svg"
+    srcDark="/diagrams/nexus-connection-boundaries-dark.svg"
+    alt="Nexus connects a caller and a handler across Namespaces, teams, SDKs, regions, clouds, and Projects. Cross-Region, Cross-Cloud, and Cross-Project are Temporal Cloud features."
+/>
+
+## The four parts of Nexus
+
+- **[Service](/nexus/services):** A team's list of what they offer to other teams. For example, a payments team offers a service to process payments.
+- **[Operation](/nexus/operations):** A specific task or functionality another team can request. A synchronous Operation finishes within a 10-second deadline. An asynchronous Operation can run for days, up to 60 days in Temporal Cloud, for example while a bank confirms a payment.
+- **[Endpoint](/nexus/endpoints):** The name you use to reach another team's Service. You don't need to know where the team hosts its system or how it is built.
+- **[Registry](/nexus/registry):** The Registry is where teams find available Endpoints. For example, a checkout team can find the existing payments service instead of building a new connection from scratch.
+
+The payments team creates a `PaymentService` that lists what it offers, such as processing a payment or issuing a refund. The checkout team finds the payments team's Endpoint, `payments-endpoint`, in the Registry, calls it by name, and requests the `processPayment` Operation.
+
+<CaptionedImage
+    src="/diagrams/nexus-caller-handler.svg"
+    srcDark="/diagrams/nexus-caller-handler-dark.svg"
+    alt="The checkout team, the caller, knows the contract: the Endpoint name payments-endpoint, the PaymentService Service, the processPayment Operation, and its input and output types. The Endpoint accepts calls only from Namespaces on its allowlist. The payments team, the handler, owns its Namespace, Task Queue, Workers, language, and the Workflow, Activity, or other code behind the Operation, and can change them while the contract stays the same."
+/>
+
+## Caller vs handler
+
+In Temporal Nexus, the caller is the application or Workflow that wants to use a capability, and the handler is the code on the other team's Worker that provides that capability. The caller starts a Nexus Operation through an Endpoint with the Service defining what's available.
+
+The caller doesn't need to know:
+
+- Which Namespace the handler runs in.
+- Which Task Queue it uses.
+- What language the handler team wrote its code in.
+- Whether the handler starts a Workflow or an Activity.
+- How the underlying implementation works.
+
+The handler is the implementation registered with the other team's Worker. It receives the request, decides what to do with it, and returns the result. The handler team can change its implementation, even rewrite it in another language, and callers keep working as long as the contract stays the same.
+
+The caller knows the contract. The handler owns the implementation.
+
+Underneath, Nexus retries requests automatically and runs each Operation [at least once](/nexus/operations#execution-semantics).
+
+:::tip NEXT STEPS
+
+- [How Nexus works](/nexus/how-nexus-works) - Architecture, delivery guarantees, and multi-level calls.
+- [Choosing a Nexus approach](/nexus/choosing-an-approach) - Compare calling a Nexus Operation from a Workflow, from a Client, or starting a Workflow directly.
+- Quickstarts: [Go](/develop/go/nexus/quickstart) | [Java](/develop/java/nexus/quickstart) | [Python](/develop/python/nexus/quickstart) | [TypeScript](/develop/typescript/nexus/quickstart) | [.NET](/develop/dotnet/nexus/quickstart)
+- [Nexus in Temporal Cloud](/cloud/nexus) - Global Registry, access controls, audit logging, and multi-region connectivity.
+- [Nexus on a self-hosted Temporal Service](/production-deployment/self-hosted-guide/nexus) - Enable Nexus on your own deployment.
 
 :::
 
-As a platform grows, coordinating work across teams and applications becomes increasingly difficult. 
-Nexus lets teams selectively expose functionality that other teams can discover and reuse, without exposing their internal implementation details.
-This approach makes it easier to build new applications by reusing what already exists, forming the foundation for a more modular and collaborative platform.
-
-## What is Nexus?
-
-Nexus connects Temporal Applications across (and within) isolated Namespaces.
-Each team gets their own Namespace for security and fault isolation, while exposing a clean service contract for others to use through a [Nexus Endpoint](/nexus/endpoints).
-
-Designed for Durable Execution, Nexus combines a familiar SDK programming model with reliable execution, built-in observability, and multi-region connectivity in Temporal Cloud.
-
-Nexus is peer-to-peer, not hierarchical.
-Caller and handler Workflows are siblings that communicate across Namespace boundaries.
-
-<CaptionedImage
-    src="/img/cloud/nexus/nexus-overview-short.png"
-    title="Nexus connects caller and handler Namespaces through a Nexus Endpoint"
-    width="100%"
-    zoom="true"
-/>
-
-## How Nexus works
-
-### Services and Operations
-
-A [Nexus Service](/nexus/services) is a named collection of [Nexus Operations](/nexus/operations) that a team exposes.
-Operations abstract the underlying implementation - callers don't need to know whether an Operation starts a Workflow, sends a Signal, runs a Query, or executes other reliable code.
-If you need to orchestrate multiple Nexus Operations, call them from a Workflow. But if you just need to execute a single Nexus Operation across Namespace boundaries, use a [Standalone Nexus Operation](/standalone-nexus-operation).
-For a side-by-side comparison of these options, including when to skip Nexus and start a Workflow directly, see [Choosing a Nexus approach](/nexus/choosing-an-approach).
-
-The [Operation lifecycle](/nexus/operations#operation-lifecycle) supports two modes:
-
-- **Asynchronous** - Starts a Workflow (on the same or a different Task Queue, with optional [Eager Start](/develop/worker-performance#eager-workflow-start)) or a Standalone Activity, or sends an Update to an existing Workflow (pre-release). The handler returns an Operation token, and the backing Execution delivers its result when it completes. The maximum Schedule-to-Close timeout is [60 days](/evaluate/cloud/limits#nexus-operation-duration-limits).
-- **Synchronous** - Completes within the [10-second handler deadline](/evaluate/cloud/limits#nexus-operation-request-timeout). Use for Signals, Queries, Updates, or other reliable low-latency calls using the [Temporal SDK Client](/nexus/operations#executing-arbitrary-code-from-a-sync-handler).
-
-Use a Synchronous Operation only when its complete execution path is highly reliable, has predictably low latency, and finishes well within the 10-second handler deadline; otherwise, use an Asynchronous Operation.
-
-Services and Operations are built with the Temporal SDK and typically [collocated](/nexus/patterns#collocated-pattern) in the same Worker as the Temporal primitives they abstract, or in a dedicated router Worker using the [router-queue pattern](/nexus/patterns#router-queue-pattern).
-
-See the SDK feature guides for your language:
-
-<SdkGuideLinks
-  path="nexus/feature-guide"
-  filter={['go', 'java', 'python', 'typescript', 'dotnet', 'rust']}
-  title="Nexus"
-/>
-
-:::tip QUICKSTART
-
-To get started with Nexus, follow a Quickstart:
-[Go](/develop/go/nexus/quickstart) |
-[Java](/develop/java/nexus/quickstart) |
-[Python](/develop/python/nexus/quickstart) |
-[TypeScript](/develop/typescript/nexus/quickstart) |
-[.NET](/develop/dotnet/nexus/quickstart)
-
-:::
-
-### Endpoints and Registry
-
-A [Nexus Endpoint](/nexus/endpoints) is a reverse proxy that decouples callers from handlers.
-Callers reference an Endpoint by name. The Endpoint routes requests to a target Namespace and Task Queue.
-Callers never need to know the handler's Namespace, Task Queue, or internal implementation.
-
-Endpoints are managed in the [Nexus Registry](/nexus/registry) using the UI, CLI, or Cloud Ops API.
-
-In Temporal Cloud, each Endpoint also belongs to a [Project](/cloud/projects#use-nexus-across-projects).
-The Project controls who can manage the Endpoint in the Cloud Ops API and UI.
-It does not restrict cross-Namespace Nexus calls. Runtime access remains the Endpoint allowlist of caller Namespaces.
-
-### Queue-based Worker architecture
-
-Nexus uses the same queue-based Worker architecture as the rest of Temporal.
-Handler Workers poll the Endpoint's target Task Queue for [Nexus Tasks](/tasks#nexus-task).
-If a Nexus Service is down, caller Workflows continue to schedule Operations - they process when the service is back up.
-No bespoke service deployments needed. Load balancing is automatic.
-
-<CaptionedImage
-    src="/img/cloud/nexus/nexus-workers-short.png"
-    title="Nexus Workers poll the Endpoint's target Task Queue"
-    width="100%"
-    zoom="true"
-/>
-
-See [system interactions](/nexus/operations#system-interactions) for the full request flow.
-
-### Built-in Nexus Machinery
-
-When a caller Workflow executes a Nexus Operation, the [Nexus Machinery](/glossary#nexus-machinery) handles delivery with [at-least-once](/nexus/operations#execution-semantics) execution:
-
-- Automatic retries with exponential backoff
-- Rate limiting and concurrency limiting
-- [Circuit breaking](/nexus/operations#circuit-breaking) (trips after 5 consecutive retryable errors)
-- Automatic load balancing
-
-The Machinery uses [Nexus RPC](/glossary#nexus-rpc) on the wire - a protocol supporting arbitrary-duration Operations.
-You interact only with the Temporal SDK, not Nexus RPC directly.
-
-### Multi-level calls
-
-Nexus Operations can be composed across multiple services and teams. A handler Workflow can call another Nexus Operation, forming a chain:
-
-- Workflow A -> Nexus Op 1 -> Workflow B -> Nexus Op 2 -> Workflow C
-
-Each step is a separate, durable Operation with its own retries and failure handling. This enables service composition across Namespaces without requiring direct connectivity or shared configuration between teams.
-
-## Operational reference
-
-- [Nexus security](/nexus/security) - Access controls, secure connectivity, and payload encryption.
-- [Nexus execution debugging](/nexus/execution-debugging) - Bi-directional linking, pending Operations, and tracing.
-- [Nexus error handling](/nexus/error-handling) - Error types and how they surface in caller Workflows.
-- [Nexus metrics](/nexus/metrics) - SDK, Cloud, and OSS cluster metrics.
+To decide whether Nexus fits your use case, see [Evaluate Temporal Nexus](/evaluate/features/nexus).
