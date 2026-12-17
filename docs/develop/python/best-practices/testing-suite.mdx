@@ -228,6 +228,38 @@ In-flight Activities and Workflow Tasks still need to complete before time can s
 Time skipping doesn't accelerate Activity code or external services.
 Standalone Activities are outside the prerelease scope.
 
+The following test starts a development server using [Temporal CLI v1.10.4](https://github.com/temporalio/cli/releases/tag/v1.10.4) and registers `SleepWorkflow` with a Worker.
+The Workflow sleeps for two hours using `workflow.sleep` and then returns `"done"`.
+Time skipping is enabled automatically, so the test waits for the Workflow to complete and checks the result:
+
+```py
+import asyncio
+import uuid
+
+import pytest
+from temporalio.testing import WorkflowEnvironment
+from temporalio.worker import Worker
+
+
+@pytest.mark.asyncio
+async def test_server_time_skipping():
+    async with await WorkflowEnvironment.start_time_skipping_v2(
+        dev_server_download_version="v1.10.4",
+        dev_server_extra_args=["--enable-time-skipping"],
+    ) as env:
+        async with Worker(
+            env.client, task_queue="time-skipping-test", workflows=[SleepWorkflow]
+        ):
+            handle = await env.client.start_workflow(
+                SleepWorkflow.run,
+                id=str(uuid.uuid4()),
+                task_queue="time-skipping-test",
+            )
+            assert await asyncio.wait_for(handle.result(), timeout=60) == "done"
+```
+
+For more scenarios, see the [time-skipping examples](https://github.com/feiyang3cat/timeskipping-examples/tree/main/v2).
+
 ## How to Replay a Workflow Execution {/* #replay */}
 
 Replay recreates the exact state of a Workflow Execution.

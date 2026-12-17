@@ -675,6 +675,47 @@ In-flight Activities and Workflow Tasks still need to complete before time can s
 Time skipping doesn't accelerate Activity code or external services.
 Standalone Activities are outside the prerelease scope.
 
+Like the automatic time-skipping example, this test runs `MyWorkflow` and checks that it completes without an error.
+It uses a development server with [Temporal CLI v1.10.4](https://github.com/temporalio/cli/releases/tag/v1.10.4) and enables time skipping when starting the Workflow:
+
+```go
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/timeskipping"
+	"go.temporal.io/sdk/worker"
+)
+
+func TestWorkflow_AutoTimeSkippingOnServer(t *testing.T) {
+	server, err := timeskipping.StartDevServer(context.Background(), testsuite.DevServerOptions{
+		CachedDownload: testsuite.CachedDownload{Version: "v1.10.4"},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, server.Stop()) })
+	c := server.Client()
+	w := worker.New(c, "time-skipping-test", worker.Options{})
+	w.RegisterWorkflow(MyWorkflow)
+	require.NoError(t, w.Start())
+	defer w.Stop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID:                 "server-time-skipping-example",
+		TaskQueue:          "time-skipping-test",
+		TimeSkippingConfig: &client.TimeSkippingConfig{Enabled: true},
+	}, MyWorkflow)
+	require.NoError(t, err)
+	require.NoError(t, run.Get(ctx, nil))
+}
+```
+
 ## How to Replay a Workflow Execution {/* #replay */}
 
 Replay recreates the exact state of a Workflow Execution.
