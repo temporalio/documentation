@@ -193,7 +193,7 @@ High values of this metric can be caused by several factors:
 
 - Network Issues: Problems with the network connection between the Temporal Client and the Temporal Server can cause requests to fail.
 - Client Errors: If there's an issue with the Temporal Client, such as misconfiguration or resource exhaustion, it may fail to make requests correctly.
-- Operation Errors: Specific operations like `SignalWorkflowExecution` or `TerminateWorkflowExecution` can fail if they are trying to act on a closed Workflow Execution that no longer exists (because it completed and was removed from persistence when it hit Namespace retention time).
+- Operation Errors: Specific operations like `SignalWorkflowExecution` or `TerminateWorkflowExecution` fail with `NOT_FOUND` if the Workflow Execution has already closed, as soon as it closes rather than when its Retention Period ends. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 - Rate Limiting: If the rate of requests exceeds the configured limits on the Temporal Server, additional requests may be rejected, increasing the counter. This is often indicated by a `ResourceExhausted` status code.
 - Request Size Limit: If the Worker tries to return an Activity response that is larger than the blob size limit (2MB), the service will reject it, causing a request failure.
 - Server Errors: If the Temporal Server is experiencing issues, it may fail to respond to requests correctly, leading to an increase in `temporal_request_failure_total`.

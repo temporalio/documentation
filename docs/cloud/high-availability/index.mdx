@@ -144,10 +144,14 @@ A few other Temporal features interact with High Availability in ways worth unde
 If a Namespace with [Multi-cloud Replication](#multi-cloud-replication) fails over to another cloud provider, Temporal
 Cloud cannot start new AWS Lambda, Amazon Bedrock AgentCore Runtime, or GCP Cloud Run Workers on the original provider.
 
-After a failover within the same cloud provider, Temporal Cloud continues to use the original compute region for those
-providers. To start Workers in the newly active region, reconfigure the Worker Deployment Version to use compute there.
+For Multi-region Replication within the same cloud provider, regional compute configurations let AWS Lambda and GCP
+Cloud Run Workers follow Namespace failover. Configure compute for both regions on each Worker Deployment Version
+that must continue serving work. A default configuration without regional mappings keeps targeting its original resource.
 
-Failover behavior for [Modal Serverless Workers](/serverless-workers/modal) is unverified during Pre-release.
+Automatic Serverless Worker failover follows Namespace failover. Existing Workers can continue processing if they can
+reach the active Namespace and their application dependencies. See
+[Serverless Workers and High Availability](/serverless-workers/high-availability) for compute selection and failover
+behavior, with links to provider setup guides.
 
 ### External Storage
 
