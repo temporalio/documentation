@@ -110,7 +110,7 @@ describe('protocol', () => {
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.result.protocolVersion, '2025-03-26');
     assert.ok(res.body.result.capabilities.tools);
-    assert.strictEqual(res.body.result.serverInfo.title, 'Temporal Docs (no sign-in)');
+    assert.strictEqual(res.body.result.serverInfo.title, 'Temporal Docs MCP Server');
     assert.strictEqual(res.headers['cache-control'], 'no-store');
   });
 
