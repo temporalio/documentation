@@ -40,6 +40,12 @@ place of a Temporal Service. See
 - Every Workflow must declare a [versioning behavior](/worker-versioning#versioning-behaviors), or the Worker must set a
   default versioning behavior.
 - An AWS account with permissions to create and invoke Lambda functions and create IAM roles.
+- For Temporal Cloud, an AWS account that lets Temporal assume an IAM role in it. Use an account created through
+  [Sign up for AWS (advanced)](https://docs.aws.amazon.com/accounts/latest/reference/getting-started.html). An account
+  created through
+  [Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options),
+  where you sign in with Google, GitHub, or an AWS Builder ID, blocks Temporal until you change one of its AWS-managed
+  policies. See [Use an account created through Sign up for AWS (new)](#new-signup-accounts).
 - The AWS-specific steps in this guide require the [`aws` CLI](https://aws.amazon.com/cli/) installed and configured
   with your AWS credentials. You may use other tools to perform the steps, such as the AWS Console or the AWS SDKs.
 
@@ -776,8 +782,48 @@ can block Temporal from assuming the role even when the trust policy allows it. 
 AssumeRole access-denied error. Before you create the Worker Deployment Version, ask your AWS Organizations
 administrator to confirm that no RCP denies `sts:AssumeRole` to the Temporal principals in the trust policy. See
 [Troubleshoot Serverless Workers on AWS Lambda](/troubleshooting/serverless-workers/aws-lambda#validate-connection).
+If you created the account through Sign up for AWS (new), see
+[Use an account created through Sign up for AWS (new)](#new-signup-accounts).
 
 :::
+
+### Use an account created through Sign up for AWS (new) {/* #new-signup-accounts */}
+
+An account created through
+[Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options)
+has an AWS-managed
+[resource control policy (RCP)](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html#rcps-for-projects)
+that denies `sts:AssumeRole` to principals outside your organization, so Temporal can't assume the invocation role. You
+can edit that policy only after you activate advanced features, and neither upgrading nor activating removes it.
+
+To allow Temporal, follow these steps:
+
+1. [Upgrade your account](https://docs.aws.amazon.com/accounts/latest/reference/upgrade-account.html) to the Paid
+   Plan.
+2. [Activate advanced features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html).
+   You can't undo the upgrade or the activation, and activation removes any spend limit.
+3. In [AWS Settings](https://settings.aws.com), choose **Projects**. Under **Manage this organization**, choose
+   **Manage policies**. The AWS Organizations console opens in your management account.
+4. On the **Resource control policies** page, open `ManagedAccountResourceControlPolicy` and choose **Edit policy**.
+5. In the `DenyAnyoneOutsideMyOrgAndAWS` statement, add the account IDs of the Temporal principals in the trust policy
+   to the `StringNotEqualsIfExists` condition. Leave the rest of the policy unchanged:
+
+   ```json
+   "StringNotEqualsIfExists": {
+     "aws:PrincipalOrgID": "${aws:ResourceOrgID}",
+     "aws:PrincipalAccount": [
+       "902542641901",
+       "160190466495",
+       "819232936619",
+       "829909441867",
+       "354116250941"
+     ]
+   }
+   ```
+
+6. Choose **Save changes**.
+
+The policy still denies every other principal outside your organization.
 
 ## 4. Create Worker Deployment Version {/* #create-worker-deployment-version */}
 
