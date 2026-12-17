@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DocSearchButton } from '@docsearch/react';
+import { DocSearchButton } from '@docsearch/react/button';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import { useHistory } from '@docusaurus/router';
@@ -22,8 +22,16 @@ import type { AutocompleteState } from '@algolia/autocomplete-core';
 import type { FacetFilters } from 'algoliasearch/lite';
 import AskAIButton from './AskAIButton';
 import { getInitialLanguageFilter, SDK_LANGUAGE_STORAGE_KEY } from './SDKLanguageFilter';
-import { CustomSearchModal } from './CustomSearchModal';
 import { trackEvent } from '@site/src/utils/analytics';
+
+// Lazy-loaded to keep InstantSearch and the Algolia client out of the main bundle.
+const loadCustomSearchModal = () => import('./CustomSearchModal');
+const CustomSearchModal = lazy(() =>
+  loadCustomSearchModal().then((module) => ({ default: module.CustomSearchModal }))
+);
+const preloadCustomSearchModal = () => {
+  void loadCustomSearchModal();
+};
 
 type DocSearchProps = Omit<DocSearchModalProps, 'onClose' | 'initialScrollY'> & {
   contextualSearch?: string;
@@ -219,20 +227,24 @@ function DocSearch({ externalUrlRegex, appId, apiKey, indexName, ...props }: Doc
 
       <DocSearchButton
         onClick={openModalFromButton}
+        onPointerEnter={preloadCustomSearchModal}
+        onFocus={preloadCustomSearchModal}
         ref={searchButtonRef}
         translations={props.translations?.button ?? translations.button}
       />
 
       {isOpen &&
         createPortal(
-          <CustomSearchModal
-            appId={appId}
-            apiKey={apiKey}
-            indexName={indexName}
-            onClose={closeModal}
-            selectedLanguages={selectedLanguages}
-            onLanguageChange={handleLanguageChange}
-          />,
+          <Suspense fallback={null}>
+            <CustomSearchModal
+              appId={appId}
+              apiKey={apiKey}
+              indexName={indexName}
+              onClose={closeModal}
+              selectedLanguages={selectedLanguages}
+              onLanguageChange={handleLanguageChange}
+            />
+          </Suspense>,
           document.body
         )}
     </>

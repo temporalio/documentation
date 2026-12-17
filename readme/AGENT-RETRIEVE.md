@@ -161,16 +161,17 @@ catalog has one entry of type `application/mcp-server-card+json` whose `url` is 
 
 These are the open points:
 
-- **temporal.io owns the main manifest.** `https://temporal.io/.well-known/ard.json` lists the Kapa-hosted server, and the
-  `rel="ard"` link on every docs page points at it. This repository can't change it. `ardEntry()` in
-  `api/_mcp-card-lib.js` builds the entry to add, with the card inline like the existing one. Until the temporal.io
-  owners confirm which manifest is authoritative for docs.temporal.io, the docs-side catalog is a second source.
+- **temporal.io owns the main manifest.** `https://temporal.io/.well-known/ard.json` is published from
+  `src/lib/ard/manifest.ts` in `temporalio/website-redux`, and the `rel="ard"` link on every docs page points at it.
+  [website-redux#1002](https://github.com/temporalio/website-redux/pull/1002) replaces its Kapa-hosted server entry
+  with the one `ardEntry()` in `api/_mcp-card-lib.js` builds. Both sides use the card name `io.temporal/docs`, the title
+  "Temporal Docs MCP Server", and the identifier `urn:air:temporal.io:server:temporal-docs-mcp-server`, and a test in
+  `api/_mcp-card.test.js` pins them. Change the card in both repositories together. The docs-side catalog is a second
+  source until the temporal.io owners confirm which manifest is authoritative for docs.temporal.io.
 - **Unverified field details.** The card JSON Schema URL that temporal.io's manifest references returned 404 when this was
   written, so how a server with no auth is expressed is unconfirmed. The card leaves the auth fields out. The catalog
   uses `specVersion` `0.9`, the release candidate of the AI Catalog spec, which the final spec replaces with `1.0`.
-- **No link on docs pages.** The endpoint isn't linked from any page. Add it to `llms.txt`, the hidden page text, or the
-  `.md` directive, or add a `rel="ai-catalog"` link, only after the same SEO and privacy sign-off the search endpoint's
-  surfaces needed.
+- **No `rel="ai-catalog"` link.** No docs page links the catalog.
 
 ## Health check
 

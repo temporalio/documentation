@@ -1657,6 +1657,7 @@ module.exports = {
                   items: [
                     'production-deployment/worker-deployments/serverless-workers/aws-lambda/local-development',
                     'production-deployment/worker-deployments/serverless-workers/aws-lambda/self-hosted-setup',
+                    'production-deployment/worker-deployments/serverless-workers/aws-lambda/high-availability',
                   ],
                 },
                 'production-deployment/worker-deployments/serverless-workers/modal',
@@ -1682,6 +1683,7 @@ module.exports = {
                   },
                   items: [
                     'production-deployment/worker-deployments/serverless-workers/cloud-run/self-hosted-setup',
+                    'production-deployment/worker-deployments/serverless-workers/cloud-run/high-availability',
                   ],
                 },
               ],
@@ -2006,6 +2008,8 @@ module.exports = {
     {
       type: 'category',
       label: 'Encyclopedia',
+      // A/B experiment target: see src/experiments/experiments.js.
+      className: 'docs-exp-sidebar-concepts',
       collapsed: true,
       link: {
         type: 'doc',
@@ -2144,6 +2148,7 @@ module.exports = {
                 'encyclopedia/workers/serverless-workers/serverless-workers-modal',
                 'encyclopedia/workers/serverless-workers/serverless-workers-agentcore',
                 'encyclopedia/workers/serverless-workers/serverless-workers-cloud-run',
+                'encyclopedia/workers/serverless-workers/serverless-workers-high-availability',
               ],
             },
           ],
@@ -2240,6 +2245,7 @@ module.exports = {
           },
           items: [
             'encyclopedia/nexus/choosing-a-nexus-approach',
+            'encyclopedia/nexus/how-nexus-works',
             'encyclopedia/nexus/nexus-services',
             'encyclopedia/nexus/nexus-operations',
             'encyclopedia/nexus/nexus-endpoints',
