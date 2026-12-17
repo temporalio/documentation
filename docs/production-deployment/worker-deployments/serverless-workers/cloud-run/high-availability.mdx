@@ -24,6 +24,7 @@ For details about compute selection and Worker behavior during failover, see
 Prepare the Namespace and the resources your Workers need in both GCP regions.
 
 - A Temporal Cloud Namespace with [Multi-region Replication](/cloud/high-availability/enable) between two GCP regions.
+- [Temporal CLI](/cli) v1.11.0 or later for the CLI steps.
 - Credentials, databases, external storage, and any Codec Server or network proxy available to Workers in both
   regions. Check that both pools can reach the Namespace after failover. If you use private connectivity, review
   [GCP Private Service Connect failover requirements](/cloud/high-availability/ha-connectivity#single-cloud-ha-on-gcp-private-service-connect).
