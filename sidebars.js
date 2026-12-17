@@ -1399,6 +1399,7 @@ module.exports = {
           },
           items: [
             'cloud/billing-and-usage/billing',
+            'cloud/billing-and-usage/marketplace',
             'cloud/billing-and-usage/billing-api',
             'cloud/billing-and-usage/actions-usage',
           ],
@@ -2007,6 +2008,8 @@ module.exports = {
     {
       type: 'category',
       label: 'Encyclopedia',
+      // A/B experiment target: see src/experiments/experiments.js.
+      className: 'docs-exp-sidebar-concepts',
       collapsed: true,
       link: {
         type: 'doc',
@@ -2204,6 +2207,7 @@ module.exports = {
             'encyclopedia/visibility/search-attribute',
           ],
         },
+        'encyclopedia/principal-attribution',
         {
           type: 'category',
           label: 'Temporal Service',
@@ -2241,6 +2245,7 @@ module.exports = {
           },
           items: [
             'encyclopedia/nexus/choosing-a-nexus-approach',
+            'encyclopedia/nexus/how-nexus-works',
             'encyclopedia/nexus/nexus-services',
             'encyclopedia/nexus/nexus-operations',
             'encyclopedia/nexus/nexus-endpoints',
