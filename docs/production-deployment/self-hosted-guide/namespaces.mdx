@@ -70,7 +70,9 @@ For SDK-based namespace management:
 ### Deprecate vs Delete
 
 - **Deprecate**: Prevents new Workflow Executions from starting, but existing Workflows continue to run.
-- **Delete**: Removes the Namespace and all Workflow Executions. This is irreversible.
+- **Delete**: Removes the Namespace and all Workflow Executions. This is irreversible. For a Global Namespace, deleting
+  it on the active Temporal Service leaves a copy on each passive Temporal Service. To remove every copy, see
+  [How to delete a Global Namespace](/self-hosted-guide/multi-cluster-replication#how-to-delete-a-global-namespace).
 
 ## Security
 
