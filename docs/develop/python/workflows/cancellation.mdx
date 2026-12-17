@@ -68,7 +68,7 @@ Worker process.
 
 To cancel an Activity from a Workflow Execution, call the
 [cancel()](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task.cancel) method on the Activity handle that
-is returned from [start_activity()](https://python.temporal.io/temporalio.workflow.html#start_activity).
+is returned from [start_activity()](https://python.temporal.io/temporalio.workflow._activities.html#start_activity).
 
 <!--SNIPSTART python-cancellation-activity-->
 [python-sandbox/workflows/cancellation/activity_cancellation.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/cancellation/activity_cancellation.py)
