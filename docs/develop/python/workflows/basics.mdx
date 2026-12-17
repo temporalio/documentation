@@ -81,7 +81,7 @@ methods.
 
 For performance and behavior reasons, users should pass through all modules, including Activities, Nexus services, and
 third-party plugins, whose calls will be deterministic using
-[`imports_passed_through`](https://python.temporal.io/temporalio.workflow.unsafe.html#imports_passed_through) or at
+[`imports_passed_through`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#imports_passed_through) or at
 Worker creation time by customizing the runner's restrictions with
 [`with_passthrough_modules`](https://python.temporal.io/temporalio.worker.workflow_sandbox.SandboxRestrictions.html#with_passthrough_modules).
 
@@ -194,7 +194,7 @@ The SDK provides replay-safe alternatives for common needs:
 
 #### Logging
 
-Use [`workflow.logger`](https://python.temporal.io/temporalio.workflow.html#logger) instead of `print()` or the standard `logging` module.
+Use [`workflow.logger`](https://python.temporal.io/temporalio.workflow._sandbox.html#logger) instead of `print()` or the standard `logging` module.
 The SDK logger automatically suppresses log messages during replay to avoid duplicates:
 
 <!--SNIPSTART python-workflow-basics-logger-->
@@ -212,8 +212,8 @@ For logger configuration, see [Observability: Log from a Workflow](/develop/pyth
 
 #### Random numbers and UUIDs
 
-Use [`workflow.random()`](https://python.temporal.io/temporalio.workflow.html#random) to get a deterministic `random.Random` instance seeded per Workflow Execution. Never use `random.random()` or other `random` module functions directly.
-For UUIDs, use [`workflow.uuid4()`](https://python.temporal.io/temporalio.workflow.html#uuid4) instead of `uuid.uuid4()`:
+Use [`workflow.random()`](https://python.temporal.io/temporalio.workflow._context.html#random) to get a deterministic `random.Random` instance seeded per Workflow Execution. Never use `random.random()` or other `random` module functions directly.
+For UUIDs, use [`workflow.uuid4()`](https://python.temporal.io/temporalio.workflow._context.html#uuid4) instead of `uuid.uuid4()`:
 
 <!--SNIPSTART python-workflow-basics-random-->
 [python-sandbox/workflows/workflow_basics/deterministic_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/workflow_basics/deterministic_workflow.py)
@@ -225,7 +225,7 @@ unique_id = workflow.uuid4()
 
 #### Current time
 
-Use [`workflow.now()`](https://python.temporal.io/temporalio.workflow.html#now) instead of `datetime.now()` or `time.time()`. The SDK returns the time of the last Workflow Task, which is consistent across replays:
+Use [`workflow.now()`](https://python.temporal.io/temporalio.workflow._context.html#now) instead of `datetime.now()` or `time.time()`. The SDK returns the time of the last Workflow Task, which is consistent across replays:
 
 <!--SNIPSTART python-workflow-basics-now-->
 [python-sandbox/workflows/workflow_basics/deterministic_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/workflow_basics/deterministic_workflow.py)
@@ -236,7 +236,7 @@ current_time = workflow.now()
 
 #### Detecting replay (advanced)
 
-Use [`workflow.unsafe.is_replaying`](https://python.temporal.io/temporalio.workflow.html#is_replaying) to guard code that should only run on the first execution, such as emitting metrics or sending external notifications from an [Interceptor](/develop/python/workers/interceptors).
+Use [`workflow.unsafe.is_replaying`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#is_replaying) to guard code that should only run on the first execution, such as emitting metrics or sending external notifications from an [Interceptor](/develop/python/workers/interceptors).
 :::caution
 
 Never use this to affect Workflow business logic — branching on replay status breaks determinism.
