@@ -5,7 +5,7 @@ sidebar_label: "Resumable Activity"
 description: "Park the Workflow after retries are exhausted and wait for a human to signal a correction, then resume execution from where it left off."
 tags:
   - Design Patterns
-  - Failures
+  - Errors
 ---
 
 import Tabs from '@theme/Tabs';
@@ -260,7 +260,6 @@ func TransferWorkflow(ctx workflow.Context, input TransferInput) (string, error)
 	status = "REJECTED"
 	return "Transfer rejected by client", nil
 }
-
 ```
 <!--SNIPEND-->
 

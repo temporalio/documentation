@@ -118,7 +118,6 @@ func RunRateLimitedWorker(c client.Client, interruptCh <-chan interface{}) error
 	w.RegisterActivity(CallApi)
 	return w.Run(interruptCh)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -172,7 +171,6 @@ import "context"
 func CallApi(ctx context.Context, input string) (string, error) {
 	return downstreamApi.Call(input)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -262,7 +260,6 @@ func MyWorkflow(ctx workflow.Context, input string) (string, error) {
 	err := workflow.ExecuteActivity(ctx, CallApi, input).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -305,7 +302,7 @@ It is not a good fit when you need concurrency limits rather than throughput lim
 ## Benefits and trade-offs
 
 Centralizing rate limiting at the Task Queue ensures enforcement even when any number of Workflow instances run in parallel.
-Because the Temporal server controls dispatch, the limit holds regardless of how many Worker replicas are running — provided you account for Worker count when setting the per-worker cap.
+Because the Temporal server controls dispatch, the limit holds regardless of how many Worker replicas are running.
 
 Dedicated Task Queues require operating additional Workers.
 If the throughput cap is set too low relative to demand, the queue depth grows and scheduling latency increases.

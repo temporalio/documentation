@@ -149,7 +149,6 @@ func PickFirstWorkflow(ctx workflow.Context) (string, error) {
 
 	return firstResponse, firstErr
 }
-
 ```
 <!--SNIPEND-->
 
@@ -291,7 +290,6 @@ func SampleActivity(ctx context.Context, branchID string) (string, error) {
 
 	return fmt.Sprintf("Branch %s completed", branchID), nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -452,7 +450,6 @@ func PickFirstWithCleanup(ctx workflow.Context) (string, error) {
 
 	return firstResponse, firstErr
 }
-
 ```
 <!--SNIPEND-->
 
@@ -564,8 +561,6 @@ It is not a good fit when you need results from all Activities (use parallel exe
 ## Benefits and trade-offs
 
 The pattern returns as soon as the fastest option completes, optimizing for latency.
-Unnecessary work is cancelled automatically.
-Each SDK's race mechanism ensures replay consistency, and cancellation cleanup is handled properly.
 
 The trade-offs to consider are that cancelled Activities may have done partial work.
 Activities need heartbeats to detect cancellation quickly.

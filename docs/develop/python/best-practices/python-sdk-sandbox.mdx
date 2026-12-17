@@ -59,7 +59,7 @@ Skipping Workflow Sandboxing results in a lack of determinism checks. Using the 
 
 ### Skip Sandboxing for a block of code
 
-To skip a sandbox environment for a specific block of code in a Workflow, use [`sandbox_unrestricted()`](https://python.temporal.io/temporalio.workflow.unsafe.html#sandbox_unrestricted). The Workflow will run without sandbox restrictions.
+To skip a sandbox environment for a specific block of code in a Workflow, use [`sandbox_unrestricted()`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#sandbox_unrestricted). The Workflow will run without sandbox restrictions.
 
 <!--SNIPSTART python-sdk-sandbox-unrestricted-block-->
 [python-sandbox/best_practices/sdk_sandbox/unrestricted_block.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/best_practices/sdk_sandbox/unrestricted_block.py)
@@ -72,7 +72,7 @@ with temporalio.workflow.unsafe.sandbox_unrestricted():
 
 ### Skip Sandboxing for an entire Workflow
 
-To skip a sandbox environment for a Workflow, set the `sandboxed` argument in the [`@workflow.defn`](https://python.temporal.io/temporalio.workflow.html#defn) decorator to false.
+To skip a sandbox environment for a Workflow, set the `sandboxed` argument in the [`@workflow.defn`](https://python.temporal.io/temporalio.workflow._definition.html#defn) decorator to false.
 The entire Workflow will run without sandbox restrictions.
 
 <!--SNIPSTART python-sdk-sandbox-unsandboxed-workflow-->
@@ -84,7 +84,7 @@ The entire Workflow will run without sandbox restrictions.
 
 ### Skip Sandboxing for a Worker
 
-To skip a sandbox environment for a Worker, set the `workflow_runner` keyword argument of the `Worker` init to [`UnsandboxedWorkflowRunner()`](https://python.temporal.io/temporalio.worker.UnsandboxedWorkflowRunner.html).
+To skip a sandbox environment for a Worker, set the `workflow_runner` keyword argument of the `Worker` init to [`UnsandboxedWorkflowRunner()`](https://python.temporal.io/temporalio.worker._workflow_instance.UnsandboxedWorkflowRunner.html).
 
 ## Customize the sandbox
 
@@ -105,7 +105,7 @@ By default, the sandbox completely reloads non-standard-library and non-Temporal
 It is important to note that you should only import _known-side-effect-free_ third-party modules: meaning they don't have any unintended consequences when imported and used multiple times. This is because passing through a module means that it will be used multiple times in a Workflow without being reloaded, so any side effects it has won't be repeated. For this reason, it's recommended to only pass through modules that are known to be deterministic, meaning they will always produce the same output given the same input.
 :::
 
-One way to pass through a module is at import time in the Workflow file using the [`imports_passed_through`](https://python.temporal.io/temporalio.workflow.unsafe.html#imports_passed_through) context manager.
+One way to pass through a module is at import time in the Workflow file using the [`imports_passed_through`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#imports_passed_through) context manager.
 
 <!--SNIPSTART python-sdk-sandbox-passthrough-workflow-->
 [python-sandbox/best_practices/sdk_sandbox/passthrough_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/best_practices/sdk_sandbox/passthrough_workflow.py)
@@ -209,14 +209,14 @@ my_worker = Worker(
 
 The sandbox's import notification policy specifies how the sandbox behaves when it imports modules in a way that may be unintentional. It covers two common scenarios: dynamic imports and enforcing module passthrough. Each can be controlled independently.
 
-A dynamic import occurs when a module is imported after the Workflow is loaded into the sandbox. These imports are often invisible and, if they don't do anything restricted by the sandbox, cause memory overhead. By default the [`WARN_ON_DYNAMIC_IMPORT`](https://python.temporal.io/temporalio.workflow.SandboxImportNotificationPolicy.html#WARN_ON_DYNAMIC_IMPORT) policy setting is enabled and a warning will be emitted when a module that is not in the [passthrough modules](#passthrough-modules) list is dynamically imported.
+A dynamic import occurs when a module is imported after the Workflow is loaded into the sandbox. These imports are often invisible and, if they don't do anything restricted by the sandbox, cause memory overhead. By default the [`WARN_ON_DYNAMIC_IMPORT`](https://python.temporal.io/temporalio.workflow._sandbox.SandboxImportNotificationPolicy.html#WARN_ON_DYNAMIC_IMPORT) policy setting is enabled and a warning will be emitted when a module that is not in the [passthrough modules](#passthrough-modules) list is dynamically imported.
 
 The other notable policy settings apply when a module is imported into the sandbox that was not passed through. These settings are disabled by default and must be explicitly turned on.
-The [`WARN_ON_UNINTENTIONAL_PASSTHROUGH`](https://python.temporal.io/temporalio.workflow.SandboxImportNotificationPolicy.html#WARN_ON_UNINTENTIONAL_PASSTHROUGH) setting emits a warning when a module not included in the [passthrough modules](#passthrough-modules) list is imported.
+The [`WARN_ON_UNINTENTIONAL_PASSTHROUGH`](https://python.temporal.io/temporalio.workflow._sandbox.SandboxImportNotificationPolicy.html#WARN_ON_UNINTENTIONAL_PASSTHROUGH) setting emits a warning when a module not included in the [passthrough modules](#passthrough-modules) list is imported.
 
-Similarly, the [`RAISE_ON_UNINTENTIONAL_PASSTHROUGH`](https://python.temporal.io/temporalio.workflow.SandboxImportNotificationPolicy.html#RAISE_ON_UNINTENTIONAL_PASSTHROUGH) setting will raise an error when a non-passed-through module is imported.
+Similarly, the [`RAISE_ON_UNINTENTIONAL_PASSTHROUGH`](https://python.temporal.io/temporalio.workflow._sandbox.SandboxImportNotificationPolicy.html#RAISE_ON_UNINTENTIONAL_PASSTHROUGH) setting will raise an error when a non-passed-through module is imported.
 
-The import notification policy can be set for specific imports by using [`sandbox_import_notification_policy`](https://python.temporal.io/temporalio.workflow.unsafe.html#sandbox_import_notification_policy) context manager.
+The import notification policy can be set for specific imports by using [`sandbox_import_notification_policy`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#sandbox_import_notification_policy) context manager.
 
 <!--SNIPSTART python-sdk-sandbox-notification-workflow-->
 [python-sandbox/best_practices/sdk_sandbox/notification_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/best_practices/sdk_sandbox/notification_workflow.py)
@@ -259,7 +259,7 @@ my_worker = Worker(
 ```
 <!--SNIPEND-->
 
-The [`sandbox_import_notification_policy`](https://python.temporal.io/temporalio.workflow.unsafe.html#sandbox_import_notification_policy) context manager will always be respected if used in combination with the restrictions customization. 
+The [`sandbox_import_notification_policy`](https://python.temporal.io/temporalio.workflow._sandbox.unsafe.html#sandbox_import_notification_policy) context manager will always be respected if used in combination with the restrictions customization. 
 
 
 For more information on the Python sandbox, see the following resources.

@@ -86,10 +86,10 @@ Validate Connection reports one of the following failure modes:
 
   If the version was recently created, the Worker may still be starting up. Wait a moment and retry.
 
-You can also check Task Queue bindings from the CLI:
+You can also check Task Queue bindings from the CLI (v1.10.0 or later):
 
 ```bash
-temporal worker deployment describe-version \
+temporal worker deployment version describe \
   --namespace <NAMESPACE> \
   --deployment-name <DEPLOYMENT_NAME> \
   --build-id <BUILD_ID> \
@@ -123,12 +123,14 @@ Check CloudWatch logs for errors during Worker startup. In the AWS Console, go t
 
 Common errors include:
 
-- **Connection failures**: The Worker cannot reach the Temporal Service. Check that the `TEMPORAL_ADDRESS` and
-  `TEMPORAL_API_KEY` environment variables (or `temporal.toml` config file) are correctly set on the Lambda function.
+- **Connection failures**: The Worker cannot reach the Temporal Service. Check the Temporal address in
+  `TEMPORAL_ADDRESS` or `temporal.toml`.
   For self-hosted deployments, verify
   [network reachability](/production-deployment/worker-deployments/serverless-workers/aws-lambda/self-hosted-setup#ensure-network-reachability).
 - **TLS errors**: The TLS certificate or key is missing, expired, or does not match the Namespace.
 - **Authentication errors**: The API key is invalid or does not have access to the Namespace.
+- **Secret lookup errors**: Check the secret ID and the Lambda execution role's permissions.
+  See [Load credentials from AWS Secrets Manager](/production-deployment/worker-deployments/serverless-workers/aws-lambda#use-aws-secrets-manager).
 
 ### Check for Lambda timeout {/* #check-lambda-timeout */}
 

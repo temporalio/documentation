@@ -156,7 +156,6 @@ func AddItem(ctx context.Context, c client.Client, cartID, itemID, productID str
 	_, err := c.SignalWithStartWorkflow(ctx, "cart-"+cartID, "addItem", sig, opts, ShoppingCartWorkflow)
 	return err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -203,7 +202,6 @@ func ShoppingCartWorkflow(ctx workflow.Context) error {
 
 	return workflow.Await(ctx, func() bool { return false }) // Run forever (entity workflow)
 }
-
 ```
 <!--SNIPEND-->
 

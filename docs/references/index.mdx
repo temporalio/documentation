@@ -80,7 +80,7 @@ import PatternCards from '@site/src/components/PatternCards';
   },
   {
     href: "/references/operation-list",
-    title: "Temporal Cloud operations",
+    title: "Temporal Cloud OPS limits",
     description: "Operations Temporal Cloud rate-limits per Namespace, with each operation's priority and throttling effect.",
   },
   {

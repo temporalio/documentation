@@ -5,8 +5,7 @@ Kapa's Retrieval API with a server-side key and returns the matching passages fr
 
 It's an **experiment**. The question is whether agents find and use a search URL that's advertised only where agents
 read (`llms.txt`, hidden page text, and the per-page `.md` files), and which of those surfaces they find it through.
-Agents that can complete an MCP OAuth flow can use the [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai)
-instead. This endpoint is for the ones that can't.
+Agents that speak MCP can use the [MCP endpoint](#mcp-endpoint-apimcp) instead, which runs the same search.
 
 ## Request and response
 
@@ -111,17 +110,21 @@ IP changes counts more than once. A cache hit never reaches Kapa, so it isn't co
 
 ## MCP endpoint (`/api/mcp`)
 
-`https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. The Kapa-hosted
-[Temporal Docs MCP Server](https://temporal.mcp.kapa.ai) needs a Google or GitHub OAuth sign-in. This endpoint is for
-agents and harnesses that can't complete one, such as headless runs and CI. `https://docs.temporal.io/mcp` is a permanent
-redirect to it in `vercel.json`. A 308 keeps the method, so clients that follow redirects work from either URL.
+`https://docs.temporal.io/api/mcp` serves the same search over the Model Context Protocol, with no auth. It's the
+Temporal Docs MCP Server that [Develop with AI](../docs/with-ai.mdx#temporal-docs-mcp-server) and `llms.txt` tell
+readers to add, and the Kapa widget's MCP button points to it. The Kapa-hosted server at `https://temporal.mcp.kapa.ai`
+also searches community Slack answers and needs a Google or GitHub OAuth sign-in. Neither Develop with AI nor
+`llms.txt` lists it.
+`https://docs.temporal.io/mcp` is a permanent redirect to `/api/mcp` in `vercel.json`. A 308 keeps the method, so
+clients that follow redirects work from either URL.
 
 It's a façade over the same search code, not a pass-through to Kapa's MCP server. A pass-through would skip
 `RETRIEVE_URL_ALLOWLIST`, the request log, and the hashed user IDs.
 
 | Detail | Value |
 | --- | --- |
-| Transport | Stateless Streamable HTTP. `POST` one JSON-RPC message or a batch and get `application/json` back. `GET` and `DELETE` return 405, with a body that says what the endpoint is. There are no sessions and no SSE stream |
+| Transport | Stateless Streamable HTTP. `POST` one JSON-RPC message, or a batch of up to 10 with at most one `tools/call`, with `Content-Type: application/json`, and get `application/json` back. A batch over either limit is refused whole with a 400, and any other content type gets a 415. `GET`, `DELETE`, and `OPTIONS` return 405, with a body that says what the endpoint is. There are no sessions and no SSE stream |
+| Abuse limits | The batch limit keeps one request from costing more than one search or one feedback write, so the per-request firewall rule bounds Kapa queries and Blob writes. Requiring `application/json` means a browser must send a CORS preflight, which gets 405, so another site can't make its visitors' browsers call the endpoint |
 | Search tool | `search_temporal_knowledge_sources`, the same name as on the Kapa server. Arguments: `query` (required, 500 characters), `job_to_be_done` (optional, logged only). The result is Markdown text, one block per passage, with the page URL to cite and the raw `.md` URL |
 | Feedback tool | `give_feedback`: `title` and `message` (20 characters or more) required; `expected`, `context`, `category`, `severity`, `page_url`, and `product_version` optional. It stores the report through the same code as `POST /api/feedback` (`api/_feedback-core.js`), scanner-probe filter included, with `src` set to `mcp`, so it shows up in the [digest](./FEEDBACK.md#digest). It needs the `FEEDBACK_LOG_SALT` and `FEEDBACK_BLOB_READ_WRITE_TOKEN` variables. The Kapa tool's `product_mcp_tool` category and `tool_name` field aren't accepted |
 | Log | Same Blob records as `/api/retrieve`, with `src` set to `mcp` (so the log report's surface table shows MCP apart) and, in Kapa, the `KAPA_INTEGRATION_ID_MCP` integration when it's set. The `agent` is taken from the first token of the `User-Agent`. A user agent that starts with `healthcheck` is logged as `src=healthcheck` |
@@ -129,7 +132,8 @@ It's a façade over the same search code, not a pass-through to Kapa's MCP serve
 
 `initialize`, `ping`, and `tools/list` never call Kapa. `give_feedback` writes a Blob on every call and isn't cached.
 Add a Vercel Firewall rate-limit rule for `/api/mcp` so unauthenticated callers can't exhaust the Kapa quota or fill the
-feedback store. The rule is set in the Vercel dashboard, not in this repository.
+feedback store. The rule is set in the Vercel dashboard, not in this repository. As of 2026-12-14 it allows 60 requests
+a minute per IP, though the rule's description in the dashboard says 10.
 
 Try it:
 

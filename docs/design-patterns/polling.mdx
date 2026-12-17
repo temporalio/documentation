@@ -108,7 +108,6 @@ func DoPoll(ctx context.Context) (string, error) {
 		}
 	}
 }
-
 ```
 <!--SNIPEND-->
 
@@ -233,7 +232,6 @@ func FrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	err := workflow.ExecuteActivity(ctx, DoPoll).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -331,7 +329,6 @@ func DoPoll(ctx context.Context) (string, error) {
 
 	return result, nil
 }
-
 ```
 <!--SNIPEND-->
 
@@ -441,7 +438,6 @@ func InfrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	err := workflow.ExecuteActivity(ctx, DoPoll).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 
@@ -574,7 +570,6 @@ func PollingChildWorkflow(ctx workflow.Context, pollingIntervalSeconds int) (str
 	// Continue-as-new to prevent unbounded history
 	return "", workflow.NewContinueAsNewError(ctx, PollingChildWorkflow, pollingIntervalSeconds)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -699,7 +694,6 @@ func PeriodicPollingWorkflow(ctx workflow.Context) (string, error) {
 	err := workflow.ExecuteChildWorkflow(ctx, PollingChildWorkflow, 5).Get(ctx, &result)
 	return result, err
 }
-
 ```
 <!--SNIPEND-->
 

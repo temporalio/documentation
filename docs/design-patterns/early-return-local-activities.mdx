@@ -241,7 +241,6 @@ func TransactionWorkflow(ctx workflow.Context, req TransactionRequest) error {
 	// Phase 2 (complete): regular Activity runs in the background.
 	return workflow.ExecuteActivity(activityCtx, CompleteTransaction, tx).Get(activityCtx, nil)
 }
-
 ```
 <!--SNIPEND-->
 

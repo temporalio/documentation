@@ -423,7 +423,7 @@ You can do this with [Search Attributes](/search-attribute).
 
 The steps to using custom Search Attributes are:
 
-- Create a new Search Attribute in your Temporal Service using `temporal operator search-attribute create` or the Cloud UI.
+- Create a new Search Attribute: on a self-hosted Temporal Service, with `temporal operator search-attribute create`; on Temporal Cloud, as described in [Add custom Search Attributes to a Namespace](/cloud/namespaces#custom-search-attributes).
 - Set the value of the Search Attribute for a Workflow Execution:
   - On the Client by including it as an option when starting the Execution.
   - In the Workflow by calling `UpsertSearchAttributes`.
@@ -436,7 +436,7 @@ The steps to using custom Search Attributes are:
 
 Here is how to query Workflow Executions:
 
-Use [`WorkflowService.listWorkflowExecutions`](https://typescript.temporal.io/api/classes/proto.temporal.api.workflowservice.v1.WorkflowService-1#listworkflowexecutions):
+Use [`WorkflowService.listWorkflowExecutions`](https://typescript.temporal.io/api/classes/proto.temporal.api.workflowservice.v1.WorkflowService#listworkflowexecutions):
 
 <!--SNIPSTART typescript-observability-list-workflows {"enable_code_dedenting": true}-->
 [typescript-sandbox/src/platform/observability/visibility/list.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/platform/observability/visibility/list.ts)
@@ -453,7 +453,7 @@ where `query` is a [List Filter](/list-filter).
 
 ### How to set custom Search Attributes {/* #custom-search-attributes */}
 
-After you've created custom Search Attributes in your Temporal Service (using `temporal operator search-attribute create` or the Cloud UI), you can set the values of the custom Search Attributes when starting a Workflow.
+After you've created custom Search Attributes (see the steps above), you can set the values of the custom Search Attributes when starting a Workflow.
 
 Define a key for each custom Search Attribute with [`defineSearchAttributeKey`](https://typescript.temporal.io/api/namespaces/common#definesearchattributekey).
 A key holds the attribute's name and type, so TypeScript checks the type of each value you set or read.

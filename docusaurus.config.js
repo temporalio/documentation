@@ -5,6 +5,7 @@ const { prismDarkTheme, prismLightTheme } = require('./src/prismThemes');
 const { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } = require('./src/constants/algolia');
 const { AEONIK_LIGHT_FILENAME, AEONIK_REGULAR_FILENAME } = require('./src/constants/preloadFonts');
 const { createDocsVcs } = require('./plugins/shared/lastModified');
+const { headScript: experimentsHeadScript } = require('./src/experiments/experiments');
 
 // Google Consent Mode bootstrap. Injected as a synchronous inline <head> script
 // (below) so it registers the denied consent default before the GTM container
@@ -29,6 +30,14 @@ module.exports = async function createConfigAsync() {
     // come from src/constants/preloadFonts.js — see that file and
     // bin/check-font-preload-hash.js for why they're hardcoded.
     headTags: [
+      // A/B experiments: copies the reader's variant cookie onto <html> before
+      // the body is parsed, so variant CSS applies at first paint. Must stay a
+      // synchronous inline script. See readme/EXPERIMENTS.md.
+      {
+        tagName: 'script',
+        attributes: {},
+        innerHTML: experimentsHeadScript(),
+      },
       {
         tagName: 'script',
         attributes: {},
@@ -75,6 +84,7 @@ module.exports = async function createConfigAsync() {
     // every page, which is exactly the drift risk the JSON-LD audit flagged.
     clientModules: [
       './src/client/remote-amplitude-analytics.js',
+      './src/client/experiments.js',
       './src/client/scrollSidebarToActivePage.ts',
       './src/client/detectOs.js',
       './src/client/botid.ts',
@@ -314,7 +324,7 @@ module.exports = async function createConfigAsync() {
             beforeDefaultRemarkPlugins: [require('./plugins/pele/remarkPlugin')],
           },
           theme: {
-            customCss: require.resolve('./src/css/custom.css'),
+            customCss: [require.resolve('./src/css/custom.css'), require.resolve('./src/css/experiments.css')],
           },
           // Will be passed to @docusaurus/plugin-content-blog
           // options: https://docusaurus.io/docs/api/plugins/@docusaurus/plugin-content-blog
@@ -342,16 +352,8 @@ module.exports = async function createConfigAsync() {
     ],
     // The Kapa Ask AI widget loads on first use, not here. See src/utils/kapa.js.
     plugins: [
-      [
-        './plugins/cloud-region-counts',
-        {
-          regionFiles: {
-            aws: 'docs/cloud/references/regions/awsregions.md',
-            gcp: 'docs/cloud/references/regions/gcpregions.md',
-            azure: 'docs/cloud/references/regions/azureregions.md',
-          },
-        },
-      ],
+      // Region page paths live in the plugin (REGION_FILES), shared with the .md pipeline.
+      './plugins/cloud-region-counts',
       [
         '@docusaurus/plugin-content-docs',
         {
@@ -439,7 +441,7 @@ module.exports = async function createConfigAsync() {
               "- [Temporal Developer Skill](https://github.com/temporalio/skill-temporal-developer): An agent skill covering Temporal's programming model, including Workflow determinism rules, Activity patterns, Retry Policies, error handling, testing, Worker configuration, and versioning. Works with Claude Code, Codex, Cursor, and other agents that support Skills.\n" +
               '- [Temporal Cloud Skill](https://github.com/temporalio/skill-temporal-cloud): An agent skill for troubleshooting Temporal Cloud connectivity, authentication, and configuration issues.\n' +
               '- [Temporal Serverless Workers Skill](https://github.com/temporalio/skill-temporal-serverless): An agent skill for deploying and operating Temporal Serverless Workers. Covers Worker code, deployment configuration, packaging, and troubleshooting.\n' +
-              '- [Temporal Docs MCP Server](https://temporal.mcp.kapa.ai): Search this documentation over MCP. Sign-in is required through MCP OAuth with Google or GitHub, and anonymous requests are rejected. If your client can\'t complete an OAuth flow, use the search endpoint above or the `.md` URLs instead.',
+              '- [Temporal Docs MCP Server](https://docs.temporal.io/api/mcp): Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog over MCP (Streamable HTTP), with no sign-in.',
             excludePaths: ['tctl-v1'],
             sections: [
               {
@@ -467,7 +469,15 @@ module.exports = async function createConfigAsync() {
                 description:
                   'Development guidance that applies across SDKs (worker performance, safe deployments, plugins).',
               },
-              { path: 'cloud', title: 'Temporal Cloud', description: 'Deploy and manage Temporal Cloud' },
+              {
+                path: 'cloud',
+                title: 'Temporal Cloud',
+                description: 'Deploy and manage Temporal Cloud',
+                // The Ops API page lives at /ops, outside the cloud/ prefix.
+                pages: ['ops'],
+                // The `temporal cloud` CLI reference stays in cli/llms.txt and is listed here too.
+                alsoList: ['cli/command-reference/cloud', 'cli/cloud'],
+              },
               {
                 path: 'evaluate',
                 title: 'Evaluating Temporal',

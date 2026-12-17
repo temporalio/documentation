@@ -208,7 +208,6 @@ func Workflow(ctx workflow.Context, txRequest TransactionRequest) (*Transaction,
 	// Complete on initialization success
 	return tx, workflow.ExecuteActivity(activityCtx, CompleteTransaction, tx).Get(ctx, nil)
 }
-
 ```
 <!--SNIPEND-->
 
@@ -258,7 +257,6 @@ func StartTransaction(ctx context.Context, c client.Client, txRequest Transactio
 	fmt.Printf("Transaction initialized: %s\n", tx.ID)
 	return tx, nil
 }
-
 ```
 <!--SNIPEND-->
 
