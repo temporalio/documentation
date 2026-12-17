@@ -81,11 +81,27 @@ Regular Activities are durably tracked by the Temporal Service. Scheduling, comp
 
 Local Activities behave differently. A Local Activity result becomes durable only when the enclosing Workflow Task successfully completes and records a `MarkerRecorded` event. Until then, execution exists only in Worker memory.
 
-If the Worker crashes before the Workflow Task completes, the Workflow Task is retried, causing Local Activities executed during that Workflow Task to run again.
+If the Worker crashes before the Workflow Task completes, the Workflow Task is retried, causing Local Activities executed during that Workflow Task to run again. Setting the Retry Policy's maximum attempts to 1 doesn't prevent this, because a retried Workflow Task runs the Local Activity again regardless of its attempt limit.
 
 Because of this behavior, Local Activities provide at-least-once execution semantics and should always be idempotent. You can learn more about the behavior at shutdown in the [Workers section on Local Activities](encyclopedia/workers/worker-shutdown#local-activities).
 
 Once a `MarkerRecorded` event has been written to the Event history, replay uses the recorded result rather than executing the Local Activity again.
+
+## How Local Activities retry {/* #local-activity-retries */}
+
+A Local Activity follows its Retry Policy inside the Worker process. When an attempt fails, the Worker waits for the backoff and runs the next attempt without a retry Timer. If the attempts and backoffs together run past 80% of the Workflow Task Timeout, [Workflow Task heartbeating](#workflow-task-heartbeating) keeps the Local Activity running across more than one Workflow Task.
+
+If the next backoff is longer than the local retry threshold, the Worker completes the Workflow Task instead, and the Workflow starts a Timer for the backoff. When the Timer fires, a new Workflow Task runs the next attempt. Each of these retries adds a Timer and a Workflow Task to the Event History.
+
+The default threshold depends on the SDK:
+
+| SDK | Default local retry threshold | Option |
+| --- | --- | --- |
+| Go | The Workflow Task Timeout | Not configurable |
+| Java | 3 × the Workflow Task Timeout | `LocalActivityOptions.setLocalRetryThreshold` |
+| TypeScript, Python, .NET, Ruby | 1 minute | `localRetryThreshold`, `local_retry_threshold`, or `LocalRetryThreshold` in the Local Activity options |
+
+At the default Workflow Task Timeout of 10 seconds, the Go threshold is 10 seconds and the Java threshold is 30 seconds. Keep retry backoffs well below the threshold, and use a regular Activity for operations that need to wait minutes between attempts.
 
 ## Mixing Local Activities and regular Activities
 
@@ -106,7 +122,7 @@ When the Workflow Task completes after scheduling Activity C, the Worker sends c
 
 If Activity C later fails or retries, the Workflow replays using the recorded markers for A and B. Those completed Local Activities are not executed again because their results have already been persisted in the Event history. Only Activity C is retried according to its Retry Policy.
 
-The only time completed Local Activities execute again is if the Worker fails before their completion markers are recorded. Long retry intervals are inefficient because retries eventually require Workflow Timers and additional Event history entries.
+The only time completed Local Activities execute again is if the Worker fails before their completion markers are recorded.
 
 ## Choosing between regular Activities and Local Activities
 

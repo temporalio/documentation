@@ -146,9 +146,21 @@ const developDotnetCategory = {
             items: [
               'develop/dotnet/best-practices/data-handling/data-conversion',
               'develop/dotnet/best-practices/data-handling/data-encryption',
+              'develop/dotnet/best-practices/data-handling/external-storage',
             ],
           },
         ],
+      },
+      {
+        type: 'category',
+        label: 'Integrations',
+        className: 'sidebar-integrations',
+        collapsed: true,
+        link: {
+          type: 'doc',
+          id: 'develop/dotnet/integrations/index',
+        },
+        items: ['develop/dotnet/integrations/microsoft-agent-framework'],
       },
     ],
 };
@@ -664,6 +676,7 @@ const developPythonCategory = {
             },
             items: [
               'develop/python/workers/serverless-workers/aws-lambda',
+              'develop/python/workers/serverless-workers/modal',
               'develop/python/workers/serverless-workers/agentcore',
               'develop/python/workers/serverless-workers/cloud-run',
             ],
@@ -744,6 +757,7 @@ const developPythonCategory = {
           id: 'develop/python/integrations/index',
         },
         items: [
+          'develop/python/integrations/arize',
           'develop/python/integrations/baseten',
           'develop/python/integrations/claude-agent-sdk',
           'develop/python/integrations/deepagents',
@@ -753,6 +767,8 @@ const developPythonCategory = {
           'develop/python/integrations/langgraph',
           'develop/python/integrations/langsmith',
           'develop/python/integrations/mcp',
+          'develop/python/integrations/microsoft-agent-framework',
+          'develop/python/integrations/nemo-relay',
           'develop/python/integrations/openai-agents',
           'develop/python/integrations/openrouter',
           'develop/python/integrations/strands-agents',
@@ -870,19 +886,6 @@ const developRubyCategory = {
       },
       {
         type: 'category',
-        label: 'Integrations',
-        className: 'sidebar-integrations',
-        collapsed: true,
-        link: {
-          type: 'doc',
-          id: 'develop/ruby/integrations/index',
-        },
-        items: [
-          'develop/ruby/integrations/rails-integration'
-        ],
-      },
-      {
-        type: 'category',
         label: 'Best practices',
         collapsed: true,
         link: {
@@ -904,8 +907,22 @@ const developRubyCategory = {
             items: [
               'develop/ruby/best-practices/data-handling/data-conversion',
               'develop/ruby/best-practices/data-handling/data-encryption',
+              'develop/ruby/best-practices/data-handling/external-storage',
             ],
           },
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Integrations',
+        className: 'sidebar-integrations',
+        collapsed: true,
+        link: {
+          type: 'doc',
+          id: 'develop/ruby/integrations/index',
+        },
+        items: [
+          'develop/ruby/integrations/rails-integration'
         ],
       },
     ],
@@ -1382,6 +1399,7 @@ module.exports = {
           },
           items: [
             'cloud/billing-and-usage/billing',
+            'cloud/billing-and-usage/marketplace',
             'cloud/billing-and-usage/billing-api',
             'cloud/billing-and-usage/actions-usage',
           ],
@@ -1423,6 +1441,7 @@ module.exports = {
           items: [
             'cloud/connectivity/aws-connectivity',
             'cloud/connectivity/gcp-connectivity',
+            'cloud/connectivity/azure-connectivity',
             'cloud/connectivity/ip-addresses',
           ],
         },
@@ -1530,8 +1549,10 @@ module.exports = {
         },
         'cloud/capacity-modes',
         'cloud/operation-api',
+        'cloud/deprecation-policy',
         'cloud/rpo-rto',
         'cloud/projects',
+        'cloud/payload-encryption-validation',
         'cloud/terraform-provider',
         'cloud/slo',
       ],
@@ -1555,6 +1576,7 @@ module.exports = {
           },
           items: [
             'production-deployment/self-hosted-guide/deployment',
+            'production-deployment/self-hosted-guide/small-deployment',
             'production-deployment/self-hosted-guide/embedded-server',
             'production-deployment/self-hosted-guide/checklist',
             'production-deployment/self-hosted-guide/defaults',
@@ -1637,6 +1659,7 @@ module.exports = {
                     'production-deployment/worker-deployments/serverless-workers/aws-lambda/self-hosted-setup',
                   ],
                 },
+                'production-deployment/worker-deployments/serverless-workers/modal',
                 {
                   type: 'category',
                   label: 'Amazon Bedrock AgentCore',
@@ -1677,6 +1700,7 @@ module.exports = {
           items: [
             'production-deployment/temporal-proxy/configure',
             'production-deployment/temporal-proxy/encrypt-payloads',
+            'production-deployment/temporal-proxy/compress-payloads',
             'production-deployment/temporal-proxy/codec-server',
             'production-deployment/temporal-proxy/deploy-kubernetes',
             'production-deployment/temporal-proxy/sizing-and-performance',
@@ -1894,6 +1918,8 @@ module.exports = {
         { type: 'link', label: 'AI Cookbook', href: '/ai/cookbook' },
         'ai/featured/memory-state-stripe',
         'ai/featured/agent-gateway-nexus',
+        'ai/featured/mcp-gateway-code-mode',
+        'ai/featured/long-term-memory-agentcore',
       ],
     },
     {
@@ -1948,6 +1974,7 @@ module.exports = {
           },
           items: [
             'troubleshooting/serverless-workers/aws-lambda',
+            'troubleshooting/serverless-workers/modal',
             'troubleshooting/serverless-workers/cloud-run',
           ],
         },
@@ -1979,6 +2006,8 @@ module.exports = {
     {
       type: 'category',
       label: 'Encyclopedia',
+      // A/B experiment target: see src/experiments/experiments.js.
+      className: 'docs-exp-sidebar-concepts',
       collapsed: true,
       link: {
         type: 'doc',
@@ -1986,6 +2015,7 @@ module.exports = {
       },
       items: [
         'encyclopedia/temporal',
+        'encyclopedia/durable-execution',
         {
           type: 'category',
           label: 'Architecture',
@@ -2113,6 +2143,7 @@ module.exports = {
               link: { type: 'doc', id: 'encyclopedia/workers/serverless-workers/serverless-workers' },
               items: [
                 'encyclopedia/workers/serverless-workers/serverless-workers-aws-lambda',
+                'encyclopedia/workers/serverless-workers/serverless-workers-modal',
                 'encyclopedia/workers/serverless-workers/serverless-workers-agentcore',
                 'encyclopedia/workers/serverless-workers/serverless-workers-cloud-run',
               ],
@@ -2173,6 +2204,7 @@ module.exports = {
             'encyclopedia/visibility/search-attribute',
           ],
         },
+        'encyclopedia/principal-attribution',
         {
           type: 'category',
           label: 'Temporal Service',
@@ -2224,6 +2256,7 @@ module.exports = {
             'encyclopedia/nexus/temporal-operation-handler',
             'encyclopedia/nexus/nexgen',
             'encyclopedia/nexus/standalone-nexus-operation',
+            'encyclopedia/nexus/standalone-nexus-operation-callbacks',
             'encyclopedia/nexus/nexus-standalone-activity',
           ],
         },

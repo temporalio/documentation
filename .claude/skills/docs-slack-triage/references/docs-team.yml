@@ -1,0 +1,23 @@
+# The docs team, for the docs-slack-triage skill.
+#
+# A thread counts as "docs-engaged" when one of these people posted in it or reacted to it.
+# Slack user IDs are not stored in this public repo. The skill keeps them in the queue's private
+# database (meta/roster) and looks up anyone missing. List current team members only; remove
+# people who leave the team.
+#
+# notify: the person the triage queue is for. Draft PRs request no reviewers; the queue owner
+# picks them up.
+
+notify: Duncan Mackenzie
+
+members:
+  - name: Duncan Mackenzie
+    github: Duncanma
+  - name: Lenny Chen
+    github: lennessyy
+  - name: Brian MacDonald
+    github: brianmacdonald-temporal
+  - name: Milecia McGregor
+    github: flippedcoder
+  - name: Jwahir Sundai
+    github: jsundai

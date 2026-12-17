@@ -35,10 +35,14 @@ Data stored in Temporal Cloud stays encrypted even if the service itself is comp
 
 Deploy a [Codec Server](/production-deployment/data-encryption) to decrypt data in the [Temporal Web UI](/web-ui) without sharing encryption keys with Temporal.
 
-Alternatively, [Temporal Proxy](/production-deployment/temporal-proxy) encrypts payloads in your environment before
+Alternatively, [Temporal Proxy](/production-deployment/temporal-proxy)
+([Public Preview](/evaluate/product-release-stages#public-preview)) encrypts payloads in your environment before
 forwarding them to Temporal Cloud, without changing Worker or Client code. The proxy has access to plaintext payloads
 and your KMS; Temporal Cloud receives encrypted payloads. See the proxy's
 [encryption guide](/production-deployment/temporal-proxy/encrypt-payloads) for configuration and coverage limits.
+
+[Payload encryption validation](/cloud/payload-encryption-validation) ([Pre-release](/evaluate/product-release-stages#pre-release), invite-only) checks that Payloads sent to Temporal Cloud carry the encryption metadata you configured for the Namespace, and can reject requests that don't.
+It verifies metadata only. It doesn't encrypt Payloads or inspect their contents.
 
 ## The platform {/* #the-platform */}
 
@@ -84,7 +88,7 @@ Namespaces do not share data processing or data storage across regional boundari
 
 Connect to Temporal Cloud from a secured network without traversing the public internet.
 
-See [Connectivity](/cloud/connectivity) for how to use AWS PrivateLink and GCP Private Service Connect with Temporal Cloud.
+See [Connectivity](/cloud/connectivity) for how to use AWS PrivateLink, GCP Private Service Connect, and Azure Private Link with Temporal Cloud.
 
 ### Temporal Nexus
 
@@ -130,6 +134,7 @@ For user authentication to the Temporal Cloud UI, see [SAML authentication](/clo
 
 Authorization is managed at the account and Namespace level, and users and systems are assigned one or more preconfigured roles.
 Users hold [account-level Roles](/cloud/manage-access/roles-and-permissions#account-level-roles) of administrator, developer, or read-only.
+If [Projects](/cloud/projects) are enabled on your Account, you can also assign [Project-level roles](/cloud/manage-access/roles-and-permissions#project-level-roles) that grant access to the Namespaces and other resources in a Project.
 Systems and application processes hold their own distinct roles.
 
 ### Monitoring

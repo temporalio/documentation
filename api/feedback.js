@@ -1,11 +1,13 @@
+const { checkBotId } = require('botid/server');
 const { compileRedirects } = require('../bin/redirect-utils');
 const { redirects } = require('../vercel.json');
-const { header, ipHash, putRecord } = require('./_log');
+const { header, ipHash } = require('./_log');
 const { USAGE, amendToken, checkAmendment, entryPath, newId, parseSubmission } = require('./_feedback-lib');
+const { storeRecord } = require('./_feedback-core');
 
 // Public, no-auth feedback intake for agents and for the page feedback widget.
-// Each accepted submission is stored as one private Blob, and a daily digest
-// reads them. See readme/FEEDBACK.md.
+// Each accepted submission is stored as one private Blob, and the digest
+// (api/feedback-digest.js) reads them. See readme/FEEDBACK.md.
 
 // Compiled once per function instance.
 const compiledRedirects = compileRedirects(redirects);
@@ -53,6 +55,22 @@ function readInput(request, searchParams) {
     }
   }
   return { input: body };
+}
+
+// Classifies a widget rating with Vercel BotID, using the header that
+// src/client/botid.ts adds to the widget's POST. Returns 'human', 'bot', or
+// 'bypassed' (outside production, where BotID doesn't run). A failed check
+// returns 'error' and the rating is kept, since losing a reader's answer costs
+// more than storing one bot's.
+async function botVerdict() {
+  try {
+    const result = await checkBotId();
+    if (result.bypassed) return 'bypassed';
+    return result.isBot ? 'bot' : 'human';
+  } catch (error) {
+    console.error(`feedback: BotID check failed: ${error.message}`);
+    return 'error';
+  }
 }
 
 module.exports = async (request, response) => {
@@ -103,6 +121,9 @@ module.exports = async (request, response) => {
 
   const { kind, fields } = parsed;
   line.kind = kind;
+  // Which surface the report came from (llms, docs-page, webmcp, ...), so reports
+  // can be counted per surface from the runtime logs. It's cut to 32 characters.
+  if (fields.src) line.src = fields.src;
   const meta = {
     ua: header(request, 'user-agent'),
     country: header(request, 'x-vercel-ip-country'),
@@ -124,13 +145,23 @@ module.exports = async (request, response) => {
     const { amend_token: _token, ...rest } = fields;
     record = { kind, channel: 'widget', amended_at: line.ts, ...rest, ...meta };
   } else {
+    const channel = kind === 'rating' ? 'widget' : 'agent';
+    line.channel = channel;
+    // Only widget ratings are bot-checked: agents can't run the BotID client.
+    // An amendment needs the token returned for a checked rating.
+    let bot = {};
+    if (kind === 'rating') {
+      const verdict = await botVerdict();
+      line.bot_verdict = verdict;
+      if (verdict === 'bot') {
+        finish(403, { error: 'This request looks automated.' });
+        return;
+      }
+      bot = { bot_verdict: verdict };
+    }
     id = newId(started);
     pathname = entryPath(id);
-    const channel = kind === 'rating' ? 'widget' : 'agent';
-    // Vercel BotID isn't wired up yet, so widget entries aren't bot-checked.
-    const bot = channel === 'widget' ? { bot_verdict: 'unchecked' } : {};
     record = { id, ts: line.ts, kind, channel, ...fields, ...meta, ...bot };
-    line.channel = channel;
     if (kind === 'report')
       Object.assign(line, {
         category: fields.category,
@@ -141,15 +172,12 @@ module.exports = async (request, response) => {
   }
   line.id = id;
 
-  // Feedback that isn't stored is lost, so the write finishes before the
-  // response, and a failure is reported to the sender.
-  try {
-    await putRecord(pathname, record, { token: blobToken });
-  } catch (error) {
-    console.error(`feedback: Blob write failed: ${error.message}`);
+  const stored = await storeRecord(pathname, record, blobToken);
+  if (stored.failed) {
     finish(503, { error: "Feedback couldn't be saved. Try again later." });
     return;
   }
+  if (stored.dropped) line.dropped = stored.dropped;
 
   if (kind === 'report') {
     finish(202, { id, message: `Thanks. Your report is recorded as ${id}. You don't need to send it again.` });

@@ -19,7 +19,9 @@
  *   - <RelatedReadList>           → markdown link list from readList prop
  *   - <SdkGuideLinks>             → markdown link list, one per SDK (path/filter/title or links prop)
  *   - <ToolTipTerm term="x" />    → inline replacement with the term text
+ *   - <RoleCheck role="x" />    → "✅ x" (role name kept with each table row)
  *   - <ForOs os="x">              → every OS variant kept, each with a bold OS label
+ *   - <CloudRegionCount provider> → inline region count from the region reference pages
  *   - <JsonTable filename=".." /> → markdown table resolved from static/ JSON
  *   - <SetupSteps>/<SetupStep>    → prose children + code from the `code={}` prop
  *   - <WalkthroughDemo> + <WalkthroughStep>/<WalkthroughCommand>/
@@ -44,6 +46,7 @@ import { parseCardItems, cardsToMarkdown } from "./component-handlers/cards.mjs"
 import { sdkOverviewCardsToMarkdown } from "./component-handlers/sdk-overview-cards.mjs";
 import { guidesGridToMarkdown } from "./component-handlers/guides-grid.mjs";
 import { forOsInlineToMarkdown, forOsBlockLineToMarkdown } from "./component-handlers/for-os.mjs";
+import { cloudRegionCountInlineToMarkdown } from "./component-handlers/cloud-region-count.mjs";
 import {
   extractQuotedProp,
   renderWalkthroughStep,
@@ -78,7 +81,9 @@ export const COMPONENT_REGISTRY = {
   CodeSnippet: "code-snippet",
   SdkTabs: "sdk-tabs",
   ToolTipTerm: "tooltip-term",
+  RoleCheck: "role-check",
   ForOs: "for-os",
+  CloudRegionCount: "cloud-region-count",
   ReleaseNoteHeader: "release-note-header",
   CallToAction: "call-to-action",
   SetupSteps: "setup-steps",
@@ -121,7 +126,6 @@ export const COMPONENT_REGISTRY = {
   QuickstartCards: "cards",
   GridCardList: "cards",
   SdkSvg: "strip-block",
-  CloudRegionCount: "strip-block",
   RetrySimulator: "strip-block",
   ServerlessWorkerDemo: "strip-block",
   WorkerTuningSimulator: "strip-block",
@@ -150,7 +154,8 @@ const STRIP_TAG_COMPONENTS = COMPONENTS_BY_STRATEGY("strip-tag");
 const EVENT_HISTORY_DEMO_COMPONENTS = COMPONENTS_BY_STRATEGY("event-history-demo");
 
 // Availability labels for ReleaseNoteHeader resolved `type` values.
-// Mirrors ReleaseNoteHeader.BASE_RELEASE_STAGES labels in the React component.
+// Mirrors BASE_RELEASE_STAGES labels in src/components/elements/ReleaseNoteHeader/releaseStage.js;
+// tests/release-note-header.test.mjs checks they match.
 export const RELEASE_NOTE_LABELS = {
   prerelease: "Pre-release",
   publicPreview: "Public Preview",
@@ -159,7 +164,11 @@ export const RELEASE_NOTE_LABELS = {
   deprecated: "Deprecated",
 };
 
-/** Mirrors ReleaseNoteHeader.getResolvedType — featureName lookup, then type, then default. */
+/**
+ * Same order as resolveReleaseStage in ReleaseNoteHeader/releaseStage.js: featureName lookup, then type, then
+ * default. Unlike the component, which renders an unknown type as Public Preview, this keeps the type so
+ * releaseNoteLabelFromType can label it.
+ */
 function resolveReleaseNoteType(featureName, type) {
   return FEATURE_RELEASE_TYPES[featureName] || type || "publicPreview";
 }
@@ -359,10 +368,13 @@ export function dedent(lines) {
 
 /**
  * Strip MDX expression comments ({​/* ... *​/}) and replace inline
- * <ToolTipTerm term="x" /> with the bare term. Applied only to prose content
- * lines (never inside code fences).
+ * components (<ToolTipTerm term="x" /> with the bare term, and so on). Applied
+ * only to prose content lines (never inside code fences).
+ * @param {string} line
+ * @param {{ projectRoot?: string, warnings?: string[], sourceFile?: string }} [context]
+ *   For data-driven inline components such as <CloudRegionCount>.
  */
-export function applyInlineTransforms(line) {
+export function applyInlineTransforms(line, context = {}) {
   let out = line;
 
   // Strip single-line MDX comments: {/* ... */}, tolerating a space before the
@@ -376,8 +388,19 @@ export function applyInlineTransforms(line) {
     (m, inner) => extractProp(m, "term") || inner
   );
 
+  // Inline <RoleCheck role="x" /> → ✅ x. The role name stays in the text so a
+  // row of a long permissions grid still says which roles it covers once a
+  // chunker separates it from the header row.
+  out = out.replace(/<RoleCheck\b[^>]*\/>/g, (m) => {
+    const role = extractProp(m, "role");
+    return role ? `✅ ${role}` : "✅";
+  });
+
   // Inline <ForOs os="x">...</ForOs> → (**OS:** ...), keeping every variant
   out = forOsInlineToMarkdown(out);
+
+  // Inline <CloudRegionCount provider="aws" /> → the provider's region count
+  out = cloudRegionCountInlineToMarkdown(out, context);
 
   // Collapse a line left whitespace-only (e.g. after a comment was stripped)
   // to a true blank line — an indented blank could otherwise read as code.
@@ -561,7 +584,8 @@ export function transformMdx(mdxContent, options = {}) {
 
   const outputLines = [];
 
-  // Write frontmatter title/description as a clean markdown header block.
+  // Write the frontmatter title as the H1. The description and other metadata
+  // go in the YAML frontmatter the markdown-pages plugin writes, not the body.
   // Track the emitted H1 so we can drop a duplicate `# Title` in the body
   // (Docusaurus dedupes this when rendering; authors sometimes repeat the title
   // as the first body heading). Only the first exact match is suppressed.
@@ -569,10 +593,6 @@ export function transformMdx(mdxContent, options = {}) {
   if (frontmatter.title) {
     emittedH1 = `# ${frontmatter.title}`;
     outputLines.push(emittedH1);
-    if (frontmatter.description && frontmatter.description !== frontmatter.title) {
-      outputLines.push("");
-      outputLines.push(`> ${frontmatter.description}`);
-    }
     outputLines.push("");
   }
 
@@ -656,9 +676,12 @@ export function transformMdx(mdxContent, options = {}) {
     else outputLines.push(l);
   }
 
+  // Context for data-driven inline transforms (CloudRegionCount).
+  const inlineContext = { projectRoot, warnings, sourceFile };
+
   // Emit prose content with inline transforms applied (comments, ToolTipTerm).
   function emitContent(l) {
-    pushLine(applyInlineTransforms(l));
+    pushLine(applyInlineTransforms(l, inlineContext));
   }
 
   function flushTabItem(label) {
@@ -1075,7 +1098,7 @@ export function transformMdx(mdxContent, options = {}) {
         outputLines.push(admonitionTitle ? `> **${icon} ${admonitionTitle}:**` : `> **${label}:**`);
         for (const raw of admonitionLines) {
           const al = forOsBlockLineToMarkdown(raw) ?? raw;
-          outputLines.push(al.trim() === "" ? ">" : `> ${applyInlineTransforms(al)}`);
+          outputLines.push(al.trim() === "" ? ">" : `> ${applyInlineTransforms(al, inlineContext)}`);
         }
         outputLines.push("");
         state = State.NORMAL;

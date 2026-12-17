@@ -2,7 +2,9 @@
 id: encrypt-payloads
 title: Encrypt payloads with Temporal Proxy
 sidebar_label: Encrypt payloads
-description: Configure Temporal Proxy payload encryption with envelope encryption and cloud or custom KMS backends.
+description:
+  Envelope encryption in Temporal Proxy with AWS, Azure, GCP, or custom KMS keys, plus Namespace binding, failure
+  encryption, and DEK rotation.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -26,8 +28,8 @@ Client code.
 
 The proxy uses envelope encryption: a short-lived data encryption key (DEK) encrypts each payload with AES-256-GCM, and a KMS
 key you own wraps the DEK. The wrapped DEK and a reference to the key that wrapped it travel with the payload, so the
-proxy never holds key material; it calls your KMS to wrap and unwrap DEKs. Supported key schemes are `awskms`,
-`azurekeyvault`, and `gcpkms` for cloud KMS, `extension` for a
+proxy never holds your KMS key. It calls your KMS to wrap and unwrap DEKs, and keeps decrypted DEKs in an in-memory
+cache. Supported key schemes are `awskms`, `azurekeyvault`, and `gcpkms` for cloud KMS, `extension` for a
 [key management backend you run yourself](#plug-in-your-own-key-management-backend), and `testing` for local development
 only.
 
@@ -52,7 +54,7 @@ flowchart LR
     Open -->|cleartext response| App
 ```
 
-**Configuration**
+## Configure encryption
 
 ```yaml
 encryption:
@@ -95,6 +97,8 @@ before sending it upstream. It does not fall back to plaintext.
 
 The proxy cannot enforce encryption for a Client, Worker, Web UI, or CLI that connects directly to the upstream Temporal
 Service. Restrict credentials and network paths when all application traffic must pass through the proxy.
+For Temporal Cloud upstreams, also use [Payload encryption validation](#validate-encryption-in-temporal-cloud) to detect
+or reject supported incoming Payloads that bypassed encryption.
 
 On responses, the proxy decrypts Payloads that carry its encryption metadata. It passes other Payloads through unchanged
 so data written before proxy adoption remains readable during a migration. This behavior continues until existing
@@ -178,6 +182,30 @@ static cloud credentials live in the proxy configuration. On Kubernetes, bind th
 identity (IRSA or Pod Identity on AWS, Workload Identity on Azure and GCP); off Kubernetes, the SDKs resolve credentials
 from the host. Grant that identity only the permission to encrypt and decrypt with the specific key, as shown for each
 provider below.
+
+## Require an encryption key {/* #require-encryption */}
+
+Start the proxy with `--require-encryption`, or set `PROXY_REQUIRE_ENCRYPTION=true`, to keep a deployment from
+forwarding payloads unencrypted because its configuration lost its keys. The proxy then refuses to start unless
+`encryption.default` is set.
+
+```bash
+proxy serve -c config.yaml --require-encryption
+```
+
+The check looks for a key, not for `encryption.enabled`, so a decrypt-only proxy with `enabled: false` still starts. The
+setting is a flag rather than a configuration key so that editing the configuration file alone can't turn it off.
+
+With the Helm chart, set `requireEncryption: true` in your values. The chart then fails to render unless
+`config.encryption.default.uri` is set, and starts the proxy with `PROXY_REQUIRE_ENCRYPTION=true`. Also set
+`image.tag` to v1.1.0 or later, because the chart's default proxy version can predate this variable. See
+[Install the proxy](/production-deployment/temporal-proxy#install-the-proxy).
+
+:::note Version note
+
+`--require-encryption` is new in v1.1.0.
+
+:::
 
 ## AWS KMS {/* #aws-kms */}
 
@@ -372,10 +400,10 @@ exist. A new deployment has none, so set `strict`.
 An existing deployment has unlabeled payloads in Event History, which `strict` refuses. Set `off` before you upgrade to
 v0.9.0, then:
 
-1. **Upgrade.** Roll v0.9.0 out to every replica, and to every chained proxy that holds the keys, leaving `off`. An
+1. Roll v0.9.0 or later out to every replica, and to every chained proxy that holds the keys, leaving `off`. An
    older release can't open a labeled payload, so nothing may label until nothing older is running.
-2. **Turn on `permissive`** everywhere, in any order. Every upgraded proxy already opens labeled payloads.
-3. **Watch `vault_unbound_opens_total` and `vault_namespace_mismatches_total`.** They count every unlabeled payload,
+2. Turn on `permissive` everywhere, in any order. Every upgraded proxy already opens labeled payloads.
+3. Watch `vault_unbound_opens_total` and `vault_namespace_mismatches_total`. They count every unlabeled payload,
    and every payload labeled for another Namespace, handed to decrypt, whatever the outcome. When both have stayed at
    zero for longer than the longest Retention Period, plus anything you still read from Archival, set `strict`.
 
@@ -410,7 +438,7 @@ upstreams:
     namespaces:
       bindingLabelsFrom: cloud # Label payloads with cloud's name for each Namespace.
   - name: cloud
-    hostPort: my-region.tmprl.cloud:7233
+    hostPort: '{{ .RemoteNamespace }}.tmprl.cloud:7233'
     namespaces:
       rules:
         suffix: .acct
@@ -431,7 +459,11 @@ compares payloads with the Namespace the request names. A Web UI or CLI pointed 
 `ns1`, so under `strict` it can't open payloads labeled `ns1.acct`. Use `permissive` during the migration if that view
 needs to decode payloads.
 
+:::note Version note
+
 `bindingLabelsFrom` is new in v0.10.0.
+
+:::
 
 ## Encrypt failures {/* #encrypt-failures */}
 
@@ -447,12 +479,25 @@ encryption:
 
 The proxy does what the SDK's `EncodeCommonAttributes` option does: it moves the message and stack trace into the
 failure's encoded attributes, a Payload it then seals like any other, and leaves `Encoded failure` in their place. The
-format matches the SDK's, and SDK Clients always decode it on read, so Workers need no changes. Failures a Worker
-already encoded are left alone.
+format matches the SDK's, and SDK Clients always decode it on read, so Workers need no changes. A failure a Worker
+already encoded keeps its attributes.
 
 On responses, the proxy restores the original text after opening the attributes, so a client that doesn't decode them,
 such as the Web UI or the CLI, sees the message where it expects it. Restoring runs whenever keys are configured, so
 failures stay readable after you turn `failures` off.
+
+Whenever keys are configured, even with `failures` off, the proxy also resets the message to `Encoded failure` and
+clears the stack trace of any failure it sends upstream that has encoded attributes. This stops text it restored on a
+response from going back upstream in plaintext, such as when an Activity failure returns as the cause of a Workflow
+failure. If you use a custom Failure Converter that sends a readable message beside its own encoded attributes, that
+message doesn't reach the upstream.
+
+:::note Version note
+
+Clearing the text of failures that already have encoded attributes is new in v1.2.1, v1.1.2, and v1.0.2. Earlier
+releases forward that text unchanged.
+
+:::
 
 ## Pass through payloads that are already encrypted {/* #skip-encodings */}
 
@@ -467,6 +512,8 @@ encryption:
 ```
 
 Matching is exact on the Payload's `encoding` metadata. Each skipped Payload counts toward `payloads_skipped_total`.
+When [compression](/production-deployment/temporal-proxy/compress-payloads) is on, skipped Payloads aren't compressed
+either, since encrypted bytes don't compress.
 
 Listing `binary/encrypted`, the encoding the proxy itself writes, has a second effect: a response sealed under a KMS key
 this proxy doesn't hold comes back as it is rather than failing the call. That is what a chained proxy needs, since the
@@ -492,3 +539,33 @@ it later if a payload still needs opening, whereas a deleted key is gone for goo
 while leaving decrypt in place also lets you stop new encryption without stranding existing payloads.
 
 :::
+
+## Validate encryption in Temporal Cloud {/* #validate-encryption-in-temporal-cloud */}
+
+Pair Proxy encryption with [Payload encryption validation](/cloud/payload-encryption-validation) to help catch Clients
+and Workers that send unencrypted Payloads directly to Temporal Cloud. This Namespace-level Cloud control
+checks incoming Payloads even when the request bypasses the proxy.
+
+The proxy marks the Payloads it encrypts with metadata key `encoding` and value `binary/encrypted`, which match the
+validation defaults. Configure validation on each upstream Temporal Cloud Namespace, using its name after
+[Namespace translation](/production-deployment/temporal-proxy/configure#translate-namespaces). Validation is configured
+in Cloud, separately from the proxy's `encryption` block.
+
+1. Ensure your account has access to [Payload encryption validation](/cloud/payload-encryption-validation).
+2. Follow [Configure a Namespace](/cloud/payload-encryption-validation#configure-a-namespace) to start in `warn` mode
+   with metadata key `encoding` and accepted value `binary/encrypted`. If you use `skipEncodings` to pass through
+   Payloads encrypted by an SDK codec, also accept the metadata values that codec uses for encrypted Payloads.
+3. Test representative Client and Worker traffic through the proxy. In a test Namespace, send synthetic, non-sensitive
+   Payloads directly to Cloud without a codec and confirm they produce warnings. `warn` allows those requests to be
+   processed and stored. Monitor [validation results](/cloud/payload-encryption-validation#monitor-validation-results)
+   to find encryption configuration gaps.
+4. Test optional Header and Failure inspection separately before enabling them. For Failure inspection, first set
+   [`encryption.failures: true`](#encrypt-failures) so the proxy encrypts failure messages and stack traces.
+5. Follow [Enable deny safely](/cloud/payload-encryption-validation#enable-deny-safely) after resolving warnings. In
+   `deny` mode, Cloud rejects a request containing an inspected Payload without accepted metadata. Confirm that
+   requests through the proxy succeed and that the direct, unencrypted test requests are rejected.
+
+Validation compares the configured metadata key and accepted values. It cannot prove a request passed through the proxy
+or detect plaintext labeled `binary/encrypted`. Keep credentials and network restrictions in place. Search Attributes
+and existing Event History are not checked; review the full
+[coverage and exclusions](/cloud/payload-encryption-validation#review-coverage-and-exclusions).

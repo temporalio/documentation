@@ -1,41 +1,56 @@
 const fs = require('fs');
 const path = require('path');
 
-module.exports = function cloudRegionCountsPlugin(context, options = {}) {
-  const regionFiles = options.regionFiles || {};
+// The region reference page for each provider, relative to the site root.
+// <CloudRegionCount provider="aws" /> renders the count for the "aws" page.
+// The LLM Markdown pipeline (scripts/component-handlers/cloud-region-count.mjs)
+// uses countCloudRegions too, so the HTML and .md pages show the same number.
+const REGION_FILES = {
+  aws: 'docs/cloud/references/regions/awsregions.md',
+  gcp: 'docs/cloud/references/regions/gcpregions.md',
+  azure: 'docs/cloud/references/regions/azureregions.md',
+};
 
-  const resolveRegionFile = (filePath) =>
-    path.isAbsolute(filePath) ? filePath : path.join(context.siteDir, filePath);
+// Each region on the region reference pages is an H4, such as
+// "#### Central US (`centralus`)". The H3s above them group regions by
+// geography ("### North America"), so they aren't counted.
+const REGION_HEADING = /^####\s+/gm;
 
-  const countRegions = (filePath) => {
-    const source = fs.readFileSync(filePath, 'utf8');
-    return (source.match(/^###\s+/gm) || []).length;
-  };
+function countRegionHeadings(source) {
+  return (source.match(REGION_HEADING) || []).length;
+}
 
-  const resolvedRegionFiles = Object.fromEntries(
+const resolveRegionFile = (siteDir, filePath) =>
+  path.isAbsolute(filePath) ? filePath : path.join(siteDir, filePath);
+
+// Returns the region count for each provider, such as { aws: 14, gcp: 6 }.
+function countCloudRegions(siteDir, regionFiles = REGION_FILES) {
+  return Object.fromEntries(
     Object.entries(regionFiles).map(([provider, filePath]) => [
       provider,
-      resolveRegionFile(filePath),
+      countRegionHeadings(fs.readFileSync(resolveRegionFile(siteDir, filePath), 'utf8')),
     ])
   );
+}
+
+function cloudRegionCountsPlugin(context, options = {}) {
+  const regionFiles = options.regionFiles || REGION_FILES;
 
   return {
     name: 'cloud-region-counts',
     getPathsToWatch() {
-      return Object.values(resolvedRegionFiles);
+      return Object.values(regionFiles).map((filePath) => resolveRegionFile(context.siteDir, filePath));
     },
     async loadContent() {
-      const counts = Object.fromEntries(
-        Object.entries(resolvedRegionFiles).map(([provider, filePath]) => [
-          provider,
-          countRegions(filePath),
-        ])
-      );
-
-      return { counts };
+      return { counts: countCloudRegions(context.siteDir, regionFiles) };
     },
     async contentLoaded({ content, actions }) {
       actions.setGlobalData(content);
     },
   };
-};
+}
+
+module.exports = cloudRegionCountsPlugin;
+module.exports.REGION_FILES = REGION_FILES;
+module.exports.countRegionHeadings = countRegionHeadings;
+module.exports.countCloudRegions = countCloudRegions;

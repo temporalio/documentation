@@ -108,7 +108,7 @@ receives information about the API call, along with the role and permission clai
 
 An availability zone is a part of the Temporal system where tasks or operations are handled and executed. This design
 helps manage workloads and ensure tasks are completed. Temporal Cloud Namespaces are automatically distributed across
-three availability zones, which is the basis of the uptime commitment in the Temporal Cloud [SLA](https://temporal.io/sla).
+three availability zones, which is the basis of the availability commitment in the Temporal Cloud [SLA](https://temporal.io/sla).
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -188,10 +188,10 @@ in your Temporal Service to facilitate migrating your Visibility data from one d
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [filtered-lists](/tags/filtered-lists), [visibility](/tags/visibility)_ -->
 
-#### [Durable Execution](/temporal#durable-execution)
+#### [Durable Execution](/durable-execution)
 
-Durable Execution in the context of Temporal refers to the ability of a Workflow Execution to maintain its state and
-progress even in the face of failures, crashes, or server outages.
+Durable Execution preserves the state and progress of a Workflow Execution across transient failures.
+Permanent failures require intervention; the Workflow can keep its progress while waiting for a fix.
 
 <!-- _Tags: [temporal](/tags/temporal), [durable-execution](/tags/durable-execution), [term](/tags/term)_ -->
 
@@ -214,6 +214,14 @@ Execution.
 An append-only log of Events that represents the full state a Workflow Execution.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
+
+#### [Export](/cloud/export)
+
+<a id="workflow-history-export"></a>
+
+Temporal Cloud can export closed Workflow Executions and closed Standalone Activity Executions to a cloud storage sink.
+
+<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
 
 #### [Failback](/cloud/high-availability)
 
@@ -348,7 +356,7 @@ passive Clusters, for backup and state reconstruction.
 
 #### [Multi-cloud Replication](/cloud/high-availability/enable)
 
-Multi-cloud Replication replicates Workflows and metadata to a different cloud provider (AWS or GCP). This is
+Multi-cloud Replication replicates Workflows and metadata to a different cloud provider. This is
 particularly beneficial for organizations required to be highly available across regions for compliance purposes.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
@@ -538,8 +546,8 @@ reset point is discarded.
 
 #### [Retention Period](/temporal-service/temporal-server#retention-period)
 
-A Retention Period is the amount of time a Workflow Execution Event History remains in the Temporal Service's
-persistence store.
+A Retention Period is how long the Temporal Service keeps a closed Execution, such as a Workflow Execution, and its data
+in the persistence store.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation)_ -->
 
@@ -877,12 +885,6 @@ A Workflow Execution Timeout is the maximum time that a Workflow Execution can b
 including retries and any usage of Continue As New.
 
 <!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [timeouts](/tags/timeouts)_ -->
-
-#### [Workflow History Export](/cloud/export)
-
-Workflow History export allows users to export Closed Workflow Histories to a user's Cloud Storage Sink.
-
-<!-- _Tags: [term](/tags/term), [explanation](/tags/explanation), [temporal-cloud](/tags/temporal-cloud), [operations](/tags/operations)_ -->
 
 #### [Workflow ID](/workflow-execution/workflowid-runid#workflow-id)
 

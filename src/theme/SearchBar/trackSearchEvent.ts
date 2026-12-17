@@ -1,9 +1,6 @@
-import ExecutionEnvironment from '@docusaurus/ExecutionEnvironment';
-import { hasAnalyticsConsent, readConsentFromDocumentCookie } from '@temporalio-web/consent-banner/core';
+import { hasDocsAnalyticsConsent, trackEvent } from '../../utils/analytics';
 
 type SendEvent = (eventType: string, hit: any, eventName: string) => void;
-
-const hasConsent = () => ExecutionEnvironment.canUseDOM && hasAnalyticsConsent(readConsentFromDocumentCookie());
 
 // Fires the same click event to both Algolia insights (via InstantSearch's
 // sendEvent, so it carries queryID/position) and Amplitude, so the two
@@ -11,27 +8,18 @@ const hasConsent = () => ExecutionEnvironment.canUseDOM && hasAnalyticsConsent(r
 export function trackSearchClick(
   sendEvent: SendEvent,
   hit: any,
-  eventName = 'Search Result Clicked',
   extra?: Record<string, unknown>
 ): void {
-  if (!hasConsent()) return;
+  if (!hasDocsAnalyticsConsent()) return;
 
+  const eventName = 'Search Result Clicked';
   sendEvent('click', hit, eventName);
-
-  if (ExecutionEnvironment.canUseDOM && window.amplitude) {
-    window.amplitude.track(eventName, {
-      objectID: hit.objectID,
-      url: hit.url,
-      ...extra,
-    });
-  }
+  trackEvent(eventName, { objectID: hit.objectID, url: hit.url, ...extra });
 }
 
 // Algolia's own Search Analytics dashboard already computes a no-results
 // rate from the raw queries, so this is Amplitude-only — there's no
 // objectID for a zero-result search to attach an insights event to.
 export function trackNoResults(query: string): void {
-  if (hasConsent() && window.amplitude) {
-    window.amplitude.track('Search No Results', { query });
-  }
+  trackEvent('Search No Results', { query });
 }

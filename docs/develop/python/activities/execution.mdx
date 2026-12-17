@@ -31,11 +31,11 @@ Therefore, be mindful of the amount of data you transfer through Activity invoca
 Otherwise, no additional limitations exist on Activity implementations.
 
 To spawn an Activity Execution, use the
-[`execute_activity()`](https://python.temporal.io/temporalio.workflow.html#execute_activity) operation from within your
+[`execute_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#execute_activity) operation from within your
 Workflow Definition.
 
 `execute_activity()` is a shortcut for
-[`start_activity()`](https://python.temporal.io/temporalio.workflow.html#start_activity) that waits on its result.
+[`start_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#start_activity) that waits on its result.
 
 To get just the handle to wait and cancel separately, use `start_activity()`. In most cases, use `execute_activity()`
 unless advanced task capabilities are needed.
@@ -109,9 +109,9 @@ The call to spawn an [Activity Execution](/activity-execution) generates the
 Workflow Executions can either block progress until the result is available through the Awaitable or continue
 progressing, making use of the result when it becomes available.
 
-Use [`start_activity()`](https://python.temporal.io/temporalio.workflow.html#start_activity) to start an Activity and
-return its handle, [`ActivityHandle`](https://python.temporal.io/temporalio.workflow.ActivityHandle.html). Use
-[`execute_activity()`](https://python.temporal.io/temporalio.workflow.html#execute_activity) to return the results.
+Use [`start_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#start_activity) to start an Activity and
+return its handle, [`ActivityHandle`](https://python.temporal.io/temporalio.workflow._activities.ActivityHandle.html). Use
+[`execute_activity()`](https://python.temporal.io/temporalio.workflow._activities.html#execute_activity) to return the results.
 
 You must provide either `schedule_to_close_timeout` or `start_to_close_timeout`.
 
