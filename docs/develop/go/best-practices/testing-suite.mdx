@@ -543,7 +543,7 @@ Implementing the test framework allows your Workflow code to skip time and compl
 For example, if you have a Workflow sleep for a day, or have an Activity failure with a long retry interval, you don't need to wait the entire length of the sleep period to test whether the sleep function works.
 Instead, test the logic that happens after the sleep by skipping forward in time and complete your tests in a timely manner.
 
-If you need different time behaviors for different tests, run your tests in a series or with separate instances of the test server. Choose the environment that matches your test requirements for long-running code:
+Choose the environment that matches your test requirements for long-running code:
 
 | Environment | Use it to | How time advances |
 | --- | --- | --- |
