@@ -896,8 +896,20 @@ h3 {
   flex-direction: row-reverse;
 }
 
-@media (max-width: 1241px) {
-  .navbar__link {
+/* Between Infima's mobile breakpoint (996px, where the hamburger menu takes
+   over) and full desktop width, tighten the navbar so every link still fits.
+   Hiding the links here left no navigation at all in that range. */
+@media (min-width: 997px) and (max-width: 1241px) {
+  .navbar__item.navbar__link {
+    padding-inline: 0.45rem;
+    font-size: 0.9375rem;
+  }
+
+  .ask-ai-navbar-button {
+    margin-inline: 6px;
+  }
+
+  .DocSearch-Button-Keys {
     display: none;
   }
 }

@@ -939,6 +939,11 @@
   "description": "Las Vegas is always a lot to handle, but AWS re:Invent 2025 felt different. The noise was there, as always, but the signal cutting through it was stronger than I have seen in years.",
   "url": "https://temporal.io/blog/aws-reinvent-2025-recap"
  },
+ "https://temporal.io/blog/azure-publicpreview": {
+  "title": "Temporal Cloud on Azure is now in Public Preview",
+  "description": "Your choice of cloud reflects what your business needs. Today, we’re extending that choice with the Public Preview of Temporal Cloud on Azure.",
+  "url": "https://temporal.io/blog/azure-publicpreview"
+ },
  "https://temporal.io/blog/badges-for-replay-and-i-havent-slept-since-december": {
   "title": "I built 2,000 badges for Replay and I’m not sure I’ve slept since December",
   "description": "Temporal's Senior Developer Advocate, Shy Ruparel, built 2,000 interactive electronic badges for Replay. Here's how he pulled it off.",
@@ -1493,6 +1498,11 @@
   "title": "Retry logic in Workflows: Best practices for failure handling",
   "description": "Learn how to design reliable workflow retry logic with built-in error handling using Temporal. Get started building more resilient, error-tolerant systems.",
   "url": "https://temporal.io/blog/failure-handling-in-practice"
+ },
+ "https://temporal.io/blog/fast-apis-with-durable-execution-using-temporal-update-with-start": {
+  "title": "The sync-head / async-tail pattern: Fast APIs with Durable Execution using Temporal Update-With-Start",
+  "description": "Learn how Azra AI uses Temporal's UpdateWithStart for sync-head/async-tail APIs, delivering sub-second responses with guaranteed durable execution.",
+  "url": "https://temporal.io/blog/fast-apis-with-durable-execution-using-temporal-update-with-start"
  },
  "https://temporal.io/blog/fileuploadworkflow-creative-os-layer-scaled-temporal": {
   "title": "From FileUploadWorkflow to creative OS: How Layer scaled on Temporal",
@@ -2254,6 +2264,11 @@
   "description": "Learn how to secure self-hosted Temporal cross-cluster replication with mTLS, including certificates, configuration, failover, and testing.",
   "url": "https://temporal.io/blog/securing-self-hosted-temporal-cross-cluster-replication-with-mtls"
  },
+ "https://temporal.io/blog/securing-temporal-cross-cluster-replication-with-jwt": {
+  "title": "Securing Temporal cross-cluster replication with JWT",
+  "description": "Learn how to secure self-hosted Temporal cross-cluster replication with JWT authentication using a custom TokenProvider, Keycloak, and TLS.",
+  "url": "https://temporal.io/blog/securing-temporal-cross-cluster-replication-with-jwt"
+ },
  "https://temporal.io/blog/security-that-compounds": {
   "title": "Security that compounds",
   "description": "See how Temporal’s security team combines AI agents, shared security knowledge, and deterministic controls to investigate risks and scale security work.",
@@ -2729,6 +2744,11 @@
   "description": "Temporal from the perspective of computer architecture",
   "url": "https://temporal.io/blog/the-distributed-machine"
  },
+ "https://temporal.io/blog/the-durable-execution-behind-always-on-agents": {
+  "title": "The Durable Execution behind always-on agents",
+  "description": "Learn how Temporal’s Durable Execution keeps always-on AI agents running reliably across crashes, scheduled tasks, and long waits for human approval.",
+  "url": "https://temporal.io/blog/the-durable-execution-behind-always-on-agents"
+ },
  "https://temporal.io/blog/the-fallacy-of-the-graph-why-your-next-workflow-should-be-code-not-a-diagram": {
   "title": "The fallacy of the graph: Why your next agentic workflow should be code, not a diagram",
   "description": "Graphs break for dynamic AI agents. Durable Execution lets you build resilient, stateful workflows in plain code — with real error handling, retries, and tracing.",
@@ -2778,6 +2798,11 @@
   "title": "The unbreakable web: From fragile scripts to bulletproof Workflows",
   "description": "Build bulletproof browser automation and AI agents with Browserbase and Temporal. Stagehand and Durable Execution turn fragile scripts into resilient Workflows.",
   "url": "https://temporal.io/blog/the-unbreakable-web-from-fragile-scripts-to-bulletproof-workflows"
+ },
+ "https://temporal.io/blog/the-workflow-activity-boundary-explained-through-trial-and-error": {
+  "title": "How to fix Temporal error TMPRL1100 from a Worker timezone",
+  "description": "A same-day cutoff in Workflow code read the Worker’s timezone, so moving to UTC caused TMPRL1100 errors. Fix it by moving the decision into an Activity.",
+  "url": "https://temporal.io/blog/the-workflow-activity-boundary-explained-through-trial-and-error"
  },
  "https://temporal.io/blog/tihomir-journey-to-temporal": {
   "title": "My journey to Temporal",
