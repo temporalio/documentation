@@ -2006,6 +2006,8 @@ module.exports = {
     {
       type: 'category',
       label: 'Encyclopedia',
+      // A/B experiment target: see src/experiments/experiments.js.
+      className: 'docs-exp-sidebar-concepts',
       collapsed: true,
       link: {
         type: 'doc',
