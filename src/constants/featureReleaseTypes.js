@@ -7,6 +7,7 @@ export const FEATURE_RELEASE_TYPES = {
   workflowStreams: "publicPreview",
   serverlessWorkersLambda: "publicPreview",
   serverlessWorkersCloudRun: "publicPreview",
+  serverlessWorkersHighAvailability: "publicPreview",
   externalStorage: "publicPreview",
   projects: "publicPreview",
   payloadEncryptionValidation: "prerelease",
