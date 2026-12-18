@@ -82,7 +82,8 @@ If the Workflow Run Timeout is reached, the Workflow Execution will be Timed Out
 
 **What is a Workflow Task Timeout in Temporal?**
 
-A Workflow Task Timeout is the maximum amount of time allowed for a [Worker](/workers#worker) to execute a [Workflow Task](/tasks#workflow-task) after the Worker has pulled that Workflow Task from the [Task Queue](/task-queue).
+A Workflow Task Timeout is the maximum amount of time allowed for a [Worker](/workers#worker) to execute a [Workflow Task](/tasks#workflow-task), counted from when the Temporal Service marks the Task as started, just before it sends the Task to a Worker polling the [Task Queue](/task-queue).
+Time spent delivering the Task, such as network latency or a proxy between the Temporal Service and the Worker, uses part of the timeout.
 
 This Timeout is primarily available to recognize whether a Worker has gone down so that the Workflow Execution can be recovered on a different Worker.
 
