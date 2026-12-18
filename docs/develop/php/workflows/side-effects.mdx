@@ -18,6 +18,9 @@ Side Effects are used to execute non-deterministic code, such as generating a UU
 
 A Side Effect doesn't re-execute during a Replay. Instead, it returns the recorded result from the Workflow Execution Event History.
 
+To generate a UUID, you don't need your own Side Effect: `Workflow::uuid()`, `Workflow::uuid4()`, and `Workflow::uuid7()`
+already use one. Each returns a promise, so `yield` it.
+
 Side Effects shouldn't fail. An exception that is thrown from the Side Effect causes failure and retry of the current Workflow Task.
 
 An Activity or a Local Activity can also be used instead of a Side Effect, as its results are also persisted in Workflow Execution History.

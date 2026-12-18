@@ -65,7 +65,8 @@ This allows you to execute more code without having to wait for the scheduled Wo
 
 When you are ready to process the results of the Workflow, call the `yield $promise` method on the returned promise object.
 
-When a parent Workflow is cancelled by the user, the Child Workflow can be cancelled or abandoned based on a configurable child policy.
+To control what happens to Child Workflows when the parent is canceled, see
+[Keep abandoned Child Workflows running when the parent is canceled](#keep-abandoned-children).
 
 You can also skip the stub part of Child Workflow initiation and use `Workflow::executeChildWorkflow` directly:
 
@@ -116,3 +117,20 @@ In the snippet above we:
 3. Start Child Workflow Execution asynchronously using `yield` and method `start()`.
 
 We need `yield` here to ensure that a Child Workflow Execution starts before the parent closes.
+
+#### Keep abandoned Child Workflows running when the parent is canceled {/* #keep-abandoned-children */}
+
+The Parent Close Policy doesn't decide what happens when the parent is canceled. By default, the PHP SDK cancels every
+Child Workflow the parent started, including ones with `POLICY_ABANDON`. The
+`FeatureFlags::$cancelAbandonedChildWorkflows` flag controls this. It defaults to `true`.
+
+In PHP SDK 2.16.0 and later, you can keep Child Workflows that use `POLICY_ABANDON` running when the parent is canceled.
+Set the flag to `false` in your Worker script before you create the `WorkerFactory`.
+
+<!--SNIPSTART php-child-workflows-keep-abandoned-children-->
+[php-sandbox/workflows/child-workflows/worker-keep-abandoned.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/workflows/child-workflows/worker-keep-abandoned.php)
+```php
+// Set this before you create the WorkerFactory.
+FeatureFlags::$cancelAbandonedChildWorkflows = false;
+```
+<!--SNIPEND-->
