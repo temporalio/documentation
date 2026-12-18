@@ -18,15 +18,18 @@ You can inspect each model and tool call in the Workflow Execution's Event Histo
 
 ## Install the integration
 
-Use Python 3.11 or later and leave the Temporal development server running at `localhost:7233`.
-For setup instructions, follow the [Python quickstart](/develop/python/set-up-your-local-python).
+Use Python 3.11 or later and [install uv](https://docs.astral.sh/uv/getting-started/installation/).
+Start the Temporal development server at `localhost:7233` by following the
+[Python quickstart](/develop/python/set-up-your-local-python#start-the-development-server).
 
 Install `temporalio-locus`, which you import as `temporalio.locus`, and the `locus-sdk[oci]` extra for Oracle Cloud
 Infrastructure (OCI) Generative AI. For supported versions, see the
 [upstream dependency requirements](https://github.com/temporalio/ai-integrations/blob/main/python/locus/pyproject.toml).
 
+If you're starting a new project, run `uv init` in its directory. Add the dependencies from your project directory.
+
 ```bash
-python -m pip install temporalio-locus "locus-sdk[oci]"
+uv add temporalio-locus "locus-sdk[oci]"
 ```
 
 In the shell where you run the Worker, set `OCI_PROFILE` to a profile in `~/.oci/config`, `OCI_REGION` to a region that
@@ -99,7 +102,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-Run `python locus_support.py`. The agent answers that order `ORD-7842` has shipped.
+Run `uv run locus_support.py`. The agent answers that order `ORD-7842` has shipped.
 
 ## Inspect Event History
 
