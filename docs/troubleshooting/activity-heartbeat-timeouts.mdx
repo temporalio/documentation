@@ -226,12 +226,9 @@ A Worker short of CPU starts Activities late and sends their Heartbeats late.
 If CPU is saturated while many slots are in use, lower the Worker's maximum concurrent Activity executions or add
 Workers; see [Worker performance](/develop/worker-performance).
 
-On the Java SDK, also lower the number of Activities per Worker when Heartbeat calls are slow.
-All Activities on a Java Worker share 4 threads for sending Heartbeats that the Worker held back until a throttle
-interval ended.
-Each slow call occupies a thread until the Temporal Service answers.
-When the calls take long enough, those Heartbeats queue for a free thread and arrive late.
-A Heartbeat sent after an idle period goes out on the Activity's own thread, so this queueing doesn't delay it.
+On the Java SDK, also lower the Worker's maximum concurrent Activity executions when Heartbeat calls are slow, because
+Heartbeats wait for one of 4 threads that all Activities on the Worker share.
+See [Avoid delays from the Heartbeat thread pool](/develop/java/activities/timeouts#heartbeat-threads).
 
 Don't shorten retry backoff for these Activities, because each retry adds load to an already busy Worker.
 See [What happens after a Heartbeat Timeout](/encyclopedia/detecting-activity-failures#after-a-heartbeat-timeout).

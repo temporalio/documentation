@@ -126,6 +126,8 @@ Each Heartbeat informs the Temporal Service that the [Activity Execution](/activ
 If the Temporal Service does not receive a Heartbeat within a [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) time period, the Activity will be considered failed and another [Activity Task Execution](/tasks#activity-task-execution) may be scheduled according to the Retry Policy.
 
 Heartbeats may not always be sent to the Temporal Service—they may be [throttled](/encyclopedia/detecting-activity-failures#throttling) by the Worker.
+To change the throttle interval, set `MaxHeartbeatThrottleInterval` and `DefaultHeartbeatThrottleInterval` in `worker.Options`.
+The Go SDK starts each throttle interval after the Temporal Service answers the previous Heartbeat, so a slow answer delays the next Heartbeat by the same amount.
 
 Activity Cancellations are delivered to Activities from the Temporal Service when they Heartbeat. Activities that don't Heartbeat can't receive a Cancellation.
 Heartbeat throttling may lead to Cancellation getting delivered later than expected.
@@ -199,6 +201,32 @@ func SampleActivity(ctx context.Context, inputArg InputParams) error {
 }
 ```
 <!--SNIPEND-->
+
+### Handle failed Heartbeat calls {/* #heartbeat-failures */}
+
+`RecordHeartbeat` doesn't return an error.
+When a call to the Temporal Service fails, the SDK retries it with backoff.
+It retries for the throttle interval, but never less than one second or more than `client.Options.RPCTimeout` (10
+seconds by default).
+If the call still fails, the SDK logs `RecordActivityHeartbeat with error` at warning level.
+
+The SDK cancels the Activity's context when the Temporal Service no longer has the attempt (`NotFound`), for example
+because the attempt already timed out.
+It also cancels the context when the Activity is canceled, paused, or reset.
+A `RESOURCE_EXHAUSTED` rejection cancels it too, when the Temporal Service asks the SDK to wait longer than its
+remaining retry time.
+Call `context.Cause(ctx)` to find out which of these happened.
+After other failures, the context stays open and the next `RecordHeartbeat` call tries again.
+If Heartbeats keep failing, the attempt ends when its Heartbeat Timeout passes on the Temporal Service.
+Before Go SDK v1.51.0, a Heartbeat call that ran out of retry time could cancel the context even though the attempt was still
+running.
+
+To find where Heartbeats are delayed, see
+[Troubleshoot Activity Heartbeat Timeouts](/troubleshooting/activity-heartbeat-timeouts).
+
+If Heartbeat details are larger than the payload size limit, the SDK fails the attempt without sending them.
+For the SDK versions that check Heartbeat details size, see
+[Payload size limit](/troubleshooting/blob-size-limit-error#payload-error-behavior).
 
 ### Set a Heartbeat Timeout {/* #heartbeat-timeout */}
 
