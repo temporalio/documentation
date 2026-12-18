@@ -360,6 +360,7 @@ cd publish && zip -r ../function.zip . && cd ..
 
 ### 2.2 Deploy Lambda function {/* #deploy-lambda-function-step */}
 
+
 Choose how to supply the API key before you create the Lambda function.
 
 - To supply the key directly, set `TEMPORAL_API_KEY` as shown in the command.
@@ -521,6 +522,7 @@ See [Step 2.3](#publish-lambda-version) for details.
 
 #### Load credentials from AWS Secrets Manager (optional) {/* #use-aws-secrets-manager */}
 
+
 When you configure any of the following Lambda environment variables or TOML settings, the Lambda Worker loads the
 corresponding credentials from AWS Secrets Manager at startup.
 
@@ -537,6 +539,7 @@ For SDK configuration, see [Go](/develop/go/workers/serverless-workers/aws-lambd
 [.NET](/develop/dotnet/workers/serverless-workers/aws-lambda#configure-secret-ids).
 
 ### 2.3 Publish a Lambda function version {/* #publish-lambda-version */}
+
 
 Publish a [Lambda function version](https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html) after creating your function and after each subsequent `update-function-code` to create an immutable snapshot of your Lambda code:
 

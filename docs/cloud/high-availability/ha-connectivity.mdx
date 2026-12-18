@@ -100,6 +100,7 @@ To keep passive-region Workers on standby until failover by disabling this forwa
 
 ## How to configure AWS Direct Connect for High Availability
 
+
 If your Workers or applications run in your data center and reach Temporal Cloud through AWS Direct Connect, configure Direct Connect routes to both your Namespace's primary and secondary regions.
 After a failover, the Namespace Endpoint resolves to the newly active region, so your network must be able to reach that region.
 
