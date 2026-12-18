@@ -289,8 +289,9 @@ have. The TypeScript check also reports docs links in code comments that don't r
 those pages. A sample that shows an API on purpose belongs in that language's `bin/*-samples-baseline.json` with a
 note.
 
-Vale linting (style). Requires Vale 3.20+ (CI already runs 3.20.0; upgrade a local install with
-`brew upgrade vale`) — `vale/styles/Std` needs it for its nested rule directories.
+Vale linting (style). Requires Vale 3.20+ for the nested rule directories in `vale/styles/Std`. CI runs Vale 3.32.0,
+pinned in `.github/workflows/vale-ci.yml`. Match it locally (`brew upgrade vale`): versions before 3.32 don't flag some
+headings that start with a number, such as "2.3 Create the Worker Pool".
 
 ```bash
 yarn lint:py                          # Example: lint Python SDK docs

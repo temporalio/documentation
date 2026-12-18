@@ -244,6 +244,8 @@ exceptions:
   - Deployment Version
   - Deployment Versions
   - Versioning Override
+  - Build ID
+  - Build IDs
   - Pinned
   - Auto-Upgrade
   # Other defined Temporal terms that docs/ body prose capitalizes
@@ -337,6 +339,14 @@ exceptions:
   - Private Link
   - Private Service Connect
   - Cloud Ops API
+  # AWS and Google Cloud service and resource names. Single-word "Lambda" is
+  # safe: docs/ never lowercases it. "Worker Pool" is the Cloud Run resource,
+  # capitalized throughout the serverless Worker pages.
+  - Lambda
+  - Direct Connect
+  - Secrets Manager
+  - Worker Pool
+  - Worker Pools
   - Terraform
   - Prometheus
   - Grafana
@@ -378,7 +388,9 @@ exceptions:
   - Together
   - Google
   - Gemini
+  - OpenAI Agents SDK
   - OpenAI
+  - OpenRouter
   - OpenInference
   - OTLP
   - Phoenix
@@ -387,4 +399,5 @@ exceptions:
   - Claude Desktop
   # Temporal product/site section proper nouns (exact phrase, not the individual words)
   - AI Cookbook
+  - Temporal Docs MCP Server
   - Code Exchange
