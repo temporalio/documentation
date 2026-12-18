@@ -39,7 +39,10 @@ place of a Temporal Service. See
   this guide.
 - Every Workflow must declare a [versioning behavior](/worker-versioning#versioning-behaviors), or the Worker must set a
   default versioning behavior.
-- An AWS account with permissions to create and invoke Lambda functions and create IAM roles.
+- An AWS account with permissions to create and invoke Lambda functions and create IAM roles. For Temporal Cloud, the
+  account must have advanced AWS features enabled. If the account was created through
+  [Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options),
+  [update the default AWS project account policy](/troubleshooting/serverless-workers/aws#new-signup-accounts).
 - The AWS-specific steps in this guide require the [`aws` CLI](https://aws.amazon.com/cli/) installed and configured
   with your AWS credentials. You may use other tools to perform the steps, such as the AWS Console or the AWS SDKs.
 
