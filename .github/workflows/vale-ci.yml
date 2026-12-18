@@ -24,6 +24,11 @@ jobs:
 
       - uses: vale-cli/vale-action@v3.0.0
         with:
+          # Pin Vale so a new release can't start flagging unchanged headings on
+          # every PR. Before bumping, run the new version over docs/ with
+          # --config=.vale-ci.ini and fix what it reports, then update the
+          # version in AGENTS.md to match.
+          version: 3.32.0
           reporter: github-pr-review
           level: info
           filter_mode: diff_context
