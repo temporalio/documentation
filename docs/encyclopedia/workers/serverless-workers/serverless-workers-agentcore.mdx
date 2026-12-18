@@ -97,15 +97,15 @@ named AgentCore Runtime endpoint that points to one AgentCore Runtime version.
 
 AgentCore creates an immutable Runtime version when you create or update a Runtime. A named endpoint has a stable ARN
 and points to a chosen Runtime version. Configure the endpoint ARN as the compute provider for the corresponding Worker
-Deployment Version:
+Deployment Version with [Temporal CLI](/cli) v1.10.2 or later:
 
 ```bash
-temporal worker deployment create-version \
+temporal worker deployment version compute-config aws-agentcore create \
     --deployment-name my-worker \
     --build-id v1 \
-    --aws-agentcore-endpoint-arn <AGENTCORE_RUNTIME_ENDPOINT_ARN> \
-    --aws-agentcore-assume-role-arn <INVOKE_ROLE_ARN> \
-    --aws-agentcore-assume-role-external-id <EXTERNAL_ID>
+    --endpoint-arn <AGENTCORE_RUNTIME_ENDPOINT_ARN> \
+    --assume-role-arn <INVOKE_ROLE_ARN> \
+    --assume-role-external-id <EXTERNAL_ID>
 ```
 
 Use one named endpoint for each Worker Deployment Version. For example, point an endpoint named `temporal-v1` at

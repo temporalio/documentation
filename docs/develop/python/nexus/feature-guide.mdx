@@ -154,11 +154,11 @@ class MyNexusServiceHandler:
     @nexus.temporal_operation
     async def echo(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: EchoInput,
     ) -> nexus.TemporalOperationResult[EchoOutput]:
         return nexus.TemporalOperationResult.sync(EchoOutput(message=input.message))
+
 ```
 <!--SNIPEND-->
 
@@ -207,7 +207,6 @@ class NexusGreetingServiceHandler:
     @nexus.temporal_operation
     async def approve(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: ApproveInput,
     ) -> nexus.TemporalOperationResult[ApproveOutput]:
@@ -233,10 +232,8 @@ is delivered to the caller as the Operation's result.
 @nexusrpc.handler.service_handler(service=MyNexusService)
 class MyNexusServiceHandler:
 # ...
-    @nexus.temporal_operation
     async def hello(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: HelloInput,
     ) -> nexus.TemporalOperationResult[HelloOutput]:
@@ -245,6 +242,8 @@ class MyNexusServiceHandler:
             input,
             id=f"hello-{input.name}-{input.language}",
         )
+
+    @nexus.temporal_operation
 ```
 <!--SNIPEND-->
 
@@ -265,9 +264,6 @@ A Nexus Operation can only take one input parameter. To start a Workflow that ta
 [python-sandbox/nexus/nexus_feature_guide/service_handler.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/nexus/nexus_feature_guide/service_handler.py)
 ```py
 # ...
-        return await client.start_workflow(
-            HelloArgsHandlerWorkflow.run,
-            args=[input.name, input.language],
             id=f"hello-{input.name}-{input.language}",
         )
 ```
@@ -543,5 +539,5 @@ For **synchronous Nexus Operations** the following are reported in the caller's 
 ## Learn more
 
 - Read the high-level description of the [Temporal Nexus feature](/evaluate/features/nexus) and watch the [Nexus keynote and demo](https://youtu.be/qqc2vsv1mrU?feature=shared&t=2082).
-- Learn how Nexus works in the [Nexus deep dive talk](https://www.youtube.com/watch?v=izR9dQ_eIe4) and [Encyclopedia](/nexus).
+- Learn how Nexus works in the [Nexus deep dive talk](https://www.youtube.com/watch?v=izR9dQ_eIe4) and [Encyclopedia](/nexus/how-nexus-works).
 - Deploy Nexus Endpoints in production with [Temporal Cloud](/cloud/nexus).

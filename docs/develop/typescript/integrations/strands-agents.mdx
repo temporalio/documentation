@@ -57,12 +57,15 @@ Create a Workflow that constructs a `TemporalAgent` and invokes it with a prompt
 ```ts
 import { TemporalAgent } from '@temporalio/strands-agents';
 
-export async function helloWorld(prompt: string): Promise<string> {
+type HelloWorldInput = { prompt: string };
+type HelloWorldResult = { text: string };
+
+export async function helloWorld({ prompt }: HelloWorldInput): Promise<HelloWorldResult> {
   const agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },
   });
   const result = await agent.invoke(prompt);
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -143,11 +146,11 @@ async function run() {
   const client = new Client({ connection });
 
   const result = await client.workflow.execute(helloWorld, {
-    args: ['Write a haiku about durable execution.'],
+    args: [{ prompt: 'Write a haiku about durable execution.' }],
     taskQueue: 'strands-agents',
     workflowId: 'strands-hello-world',
   });
-  console.log(`Result: ${result}`);
+  console.log(`Result: ${result.text}`);
 }
 
 run().catch((err) => {
@@ -214,9 +217,10 @@ Define an Activity for the tool:
 <!--SNIPSTART typescript-strands-tools-activity -->
 [strands-agents/src/activities/tools.ts](https://github.com/temporalio/samples-typescript/blob/main/strands-agents/src/activities/tools.ts)
 ```ts
-export async function fetchWeather(input: {
-  city: string;
-}): Promise<{ city: string; temperatureF: number; conditions: string }> {
+type FetchWeatherInput = { city: string };
+type FetchWeatherResult = { city: string; temperatureF: number; conditions: string };
+
+export async function fetchWeather(input: FetchWeatherInput): Promise<FetchWeatherResult> {
   return {
     city: input.city,
     temperatureF: 72,
@@ -246,7 +250,10 @@ const letterCounter = tool({
   callback: ({ word, letter }) => word.toLowerCase().split(letter.toLowerCase()).length - 1,
 });
 
-export async function toolsWorkflow(prompt: string): Promise<string> {
+type ToolsWorkflowInput = { prompt: string };
+type ToolsWorkflowResult = { text: string };
+
+export async function toolsWorkflow({ prompt }: ToolsWorkflowInput): Promise<ToolsWorkflowResult> {
   const agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },
     tools: [
@@ -263,7 +270,7 @@ export async function toolsWorkflow(prompt: string): Promise<string> {
     ],
   });
   const result = await agent.invoke(prompt);
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -297,7 +304,10 @@ const echo = tool({
   callback: ({ text }) => text,
 });
 
-export async function hooksWorkflow(prompt: string): Promise<string[]> {
+type HooksWorkflowInput = { prompt: string };
+type HooksWorkflowResult = { fired: string[] };
+
+export async function hooksWorkflow({ prompt }: HooksWorkflowInput): Promise<HooksWorkflowResult> {
   const fired: string[] = [];
 
   const agent = new TemporalAgent({
@@ -314,13 +324,13 @@ export async function hooksWorkflow(prompt: string): Promise<string[]> {
   agent.addHook(
     AfterToolCallEvent,
     strandsWorkflow.activityAsHook('persistToolCall', {
-      activityInput: (event) => event.toolUse.name,
+      activityInput: (event) => ({ toolName: event.toolUse.name }),
       activityOptions: { startToCloseTimeout: '15 seconds', retry: { maximumAttempts: 3 } },
     }),
   );
 
   await agent.invoke(prompt);
-  return fired;
+  return { fired };
 }
 ```
 <!--SNIPEND-->
@@ -332,7 +342,9 @@ The Activity dispatched by the hook is a normal Temporal Activity registered on 
 ```ts
 import { log } from '@temporalio/activity';
 
-export async function persistToolCall(toolName: string): Promise<void> {
+type PersistToolCallInput = { toolName: string };
+
+export async function persistToolCall({ toolName }: PersistToolCallInput): Promise<void> {
   // In production, write to a database / S3 / your audit pipeline.
   log.info(`audit: tool ${toolName} completed`);
 }
@@ -368,7 +380,10 @@ Define the Workflow with a `TemporalMCPClient`:
 ```ts
 import { TemporalAgent, TemporalMCPClient } from '@temporalio/strands-agents';
 
-export async function mcpWorkflow(prompt: string): Promise<string> {
+type McpWorkflowInput = { prompt: string };
+type McpWorkflowResult = { text: string };
+
+export async function mcpWorkflow({ prompt }: McpWorkflowInput): Promise<McpWorkflowResult> {
   const echo = new TemporalMCPClient({
     server: 'echo',
     activityOptions: { startToCloseTimeout: '30 seconds', retry: { maximumAttempts: 3 } },
@@ -378,7 +393,7 @@ export async function mcpWorkflow(prompt: string): Promise<string> {
     tools: [echo],
   });
   const result = await agent.invoke(prompt);
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -445,8 +460,13 @@ import { TemporalAgent } from '@temporalio/strands-agents';
 import { condition, defineQuery, defineSignal, setHandler } from '@temporalio/workflow';
 import { z } from 'zod';
 
-export const hitlApproveSignal = defineSignal<[string]>('hitlApprove');
-export const hitlPendingApprovalQuery = defineQuery<string | null>('hitlPendingApproval');
+type HumanApprovalInput = { response: string };
+type HumanInTheLoopInput = { prompt: string };
+type HumanInTheLoopResult = { text: string };
+type PendingApprovalResult = { reason: string | null };
+
+export const hitlApproveSignal = defineSignal<[HumanApprovalInput]>('hitlApprove');
+export const hitlPendingApprovalQuery = defineQuery<PendingApprovalResult>('hitlPendingApproval');
 
 const deleteFile = tool({
   name: 'deleteFile',
@@ -455,14 +475,14 @@ const deleteFile = tool({
   callback: ({ path }) => `deleted ${path}`,
 });
 
-export async function humanInTheLoop(prompt: string): Promise<string> {
+export async function humanInTheLoop({ prompt }: HumanInTheLoopInput): Promise<HumanInTheLoopResult> {
   let approval: string | null = null;
   let pendingReason: string | null = null;
 
-  setHandler(hitlApproveSignal, (response) => {
+  setHandler(hitlApproveSignal, ({ response }) => {
     approval = response;
   });
-  setHandler(hitlPendingApprovalQuery, () => pendingReason);
+  setHandler(hitlPendingApprovalQuery, () => ({ reason: pendingReason }));
 
   const agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },
@@ -495,7 +515,7 @@ export async function humanInTheLoop(prompt: string): Promise<string> {
     }));
     result = await agent.invoke(responses as InterruptResponseContent[]);
   }
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -516,7 +536,10 @@ import { STRANDS_INTERRUPT_TYPE } from '@temporalio/strands-agents';
 
 const APPROVED = new Set<string>();
 
-export async function deleteThing(input: { name: string }): Promise<string> {
+type DeleteThingInput = { name: string };
+type DeleteThingResult = { message: string };
+
+export async function deleteThing(input: DeleteThingInput): Promise<DeleteThingResult> {
   if (!APPROVED.has(input.name)) {
     // First attempt: mark the name as approved on the way out (simulating the
     // human flipping a flag during the interrupt pause) and stop the agent by
@@ -540,7 +563,7 @@ export async function deleteThing(input: { name: string }): Promise<string> {
       ],
     });
   }
-  return `deleted ${input.name}`;
+  return { message: `deleted ${input.name}` };
 }
 ```
 <!--SNIPEND-->
@@ -554,17 +577,25 @@ import type { InterruptResponseContent, InterruptResponseContentData } from '@st
 import { TemporalAgent, workflow as strandsWorkflow } from '@temporalio/strands-agents';
 import { condition, defineQuery, defineSignal, setHandler } from '@temporalio/workflow';
 
-export const activityInterruptApproveSignal = defineSignal<[string]>('activityInterruptApprove');
-export const activityInterruptPendingApprovalQuery = defineQuery<string | null>('activityInterruptPendingApproval');
+type ActivityInterruptApprovalInput = { response: string };
+type ActivityInterruptInput = { prompt: string };
+type ActivityInterruptResult = { text: string };
+type PendingApprovalResult = { reason: string | null };
 
-export async function activityInterrupt(prompt: string): Promise<string> {
+export const activityInterruptApproveSignal =
+  defineSignal<[ActivityInterruptApprovalInput]>('activityInterruptApprove');
+export const activityInterruptPendingApprovalQuery = defineQuery<PendingApprovalResult>(
+  'activityInterruptPendingApproval',
+);
+
+export async function activityInterrupt({ prompt }: ActivityInterruptInput): Promise<ActivityInterruptResult> {
   let approval: string | null = null;
   let pendingReason: string | null = null;
 
-  setHandler(activityInterruptApproveSignal, (response) => {
+  setHandler(activityInterruptApproveSignal, ({ response }) => {
     approval = response;
   });
-  setHandler(activityInterruptPendingApprovalQuery, () => pendingReason);
+  setHandler(activityInterruptPendingApprovalQuery, () => ({ reason: pendingReason }));
 
   const agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },
@@ -595,7 +626,7 @@ export async function activityInterrupt(prompt: string): Promise<string> {
     }));
     result = await agent.invoke(responses as InterruptResponseContent[]);
   }
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -627,7 +658,9 @@ export const PersonInfo = z.object({
 
 export type PersonInfo = z.infer<typeof PersonInfo>;
 
-export async function structuredOutputWorkflow(prompt: string): Promise<PersonInfo> {
+type StructuredOutputWorkflowInput = { prompt: string };
+
+export async function structuredOutputWorkflow({ prompt }: StructuredOutputWorkflowInput): Promise<PersonInfo> {
   const agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },
     structuredOutputSchema: PersonInfo,
@@ -656,7 +689,10 @@ Define the Workflow with a `WorkflowStream` and a streaming topic:
 import { TemporalAgent } from '@temporalio/strands-agents';
 import { WorkflowStream } from '@temporalio/workflow-streams/workflow';
 
-export async function streamingWorkflow(prompt: string): Promise<string> {
+type StreamingWorkflowInput = { prompt: string };
+type StreamingWorkflowResult = { text: string };
+
+export async function streamingWorkflow({ prompt }: StreamingWorkflowInput): Promise<StreamingWorkflowResult> {
   // Constructing the stream installs the publish/poll handlers that
   // WorkflowStreamClient calls. Nothing in the workflow body reads from it.
   void new WorkflowStream();
@@ -666,7 +702,7 @@ export async function streamingWorkflow(prompt: string): Promise<string> {
     streamingTopic: 'events',
   });
   const result = await agent.invoke(prompt);
-  return result.toString();
+  return { text: result.toString() };
 }
 ```
 <!--SNIPEND-->
@@ -693,7 +729,7 @@ async function run() {
   const workflowId = 'strands-streaming';
 
   const handle = await client.workflow.start(streamingWorkflow, {
-    args: ['Count from 1 to 5, one number per sentence.'],
+    args: [{ prompt: 'Count from 1 to 5, one number per sentence.' }],
     taskQueue: 'strands-agents',
     workflowId,
   });
@@ -716,7 +752,7 @@ async function run() {
 
   const result = await handle.result();
   await consume;
-  console.log(`Final result: ${result}`);
+  console.log(`Final result: ${result.text}`);
 }
 
 run().catch((err) => {
@@ -781,9 +817,13 @@ export interface ChatInput {
   modelState?: Record<string, JSONValue>;
 }
 
-export const chatTurn = defineUpdate<string, [string]>('turn');
+type ChatTurnInput = { prompt: string };
+type ChatTurnResult = { reply: string };
+type ChatMessagesResult = { messages: Message[] };
+
+export const chatTurn = defineUpdate<ChatTurnResult, [ChatTurnInput]>('turn');
 export const chatEnd = defineSignal('endChat');
-export const chatMessages = defineQuery<Message[]>('messages');
+export const chatMessages = defineQuery<ChatMessagesResult>('messages');
 
 export async function chatWorkflow(input: ChatInput = {}): Promise<void> {
   let done = false;
@@ -791,7 +831,7 @@ export async function chatWorkflow(input: ChatInput = {}): Promise<void> {
   // Serialize concurrent `turn` updates so they can't interleave on `agent.messages`.
   let pending: Promise<unknown> = Promise.resolve();
 
-  setHandler(chatTurn, async (prompt) => {
+  setHandler(chatTurn, async ({ prompt }) => {
     await condition(() => agent !== null);
     const prev = pending;
     let release!: () => void;
@@ -801,7 +841,7 @@ export async function chatWorkflow(input: ChatInput = {}): Promise<void> {
     try {
       await prev;
       const result = await agent!.invoke(prompt);
-      return result.toString().trim();
+      return { reply: result.toString().trim() };
     } finally {
       release();
     }
@@ -809,7 +849,7 @@ export async function chatWorkflow(input: ChatInput = {}): Promise<void> {
   setHandler(chatEnd, () => {
     done = true;
   });
-  setHandler(chatMessages, () => (agent ? [...agent.messages] : []));
+  setHandler(chatMessages, () => ({ messages: agent ? [...agent.messages] : [] }));
 
   agent = new TemporalAgent({
     activityOptions: { startToCloseTimeout: '60 seconds', retry: { maximumAttempts: 3 } },

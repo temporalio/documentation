@@ -109,7 +109,13 @@ const PREFIX_VARS = { TEMPORAL_GRPC_META_: "TEMPORAL_GRPC_META_*" };
 
 // Test fixtures and doc comments mention variables that are not read. Extraction
 // is deliberately broad, so drop names that are only ever examples.
-const NOT_A_REAL_VARIABLE = /^TEMPORAL_GRPC_META_SOME/;
+//
+// TEMPORAL_EXT_<NAME>_* is a prefix that Rust core's doc comments recommend to
+// separately packaged extensions. Core itself never reads it (its test
+// test_load_client_config_profile_ext_with_env checks that core ignores
+// TEMPORAL_EXT_FOO_SOME_FIELD), so neither the bare prefix nor the fixture is a
+// variable any client reads.
+const NOT_A_REAL_VARIABLE = /^TEMPORAL_GRPC_META_SOME|^TEMPORAL_EXT_/;
 
 function extractVariables(text) {
   const found = new Set();

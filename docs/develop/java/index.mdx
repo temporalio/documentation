@@ -3,7 +3,7 @@ id: index
 title: Java SDK developer guide
 slug: /develop/java
 sidebar_label: Java SDK
-description: Explore Temporal Java SDK feature guides to master developing Temporal Applications. Build Workflows, Activities, and Workers, connect to Temporal Services, set up a testing suite, handle failure detection, send messages, complete Activities asynchronously, implement Versioning, use Observability, debug applications, schedule Workflows
+description: Temporal Java SDK essentials, including annotated Workflow and Activity interfaces, Workflow-safe replacements for Java threads, and Spring Boot support.
 toc_max_heading_level: 4
 ---
 
@@ -15,78 +15,124 @@ import * as Components from '@site/src/components';
 
 </NoZoom>
 
+The Temporal Java SDK, published on Maven Central as `io.temporal:temporal-sdk`, lets you write Workflows and
+Activities as annotated Java interfaces with separate implementation classes.
+
 ## Install and get started
 
-You can find detailed installation instructions for the Java SDK in the [Quickstart](/develop/java/set-up-your-local-java).
+The [Quickstart](/develop/java/set-up-your-local-java) installs the SDK, starts a local Temporal Service, and runs a
+Workflow that calls an Activity. Then continue with these pages:
 
-There's also a short walkthrough of how to use the Temporal primitives (Activities, Workflows, and Workers) to build and run a Temporal application to get you up and running.
-
-Once your local Temporal Service is set up, continue building with the following resources:
-
-- [Develop a Workflow](/develop/java/workflows/basics)
-- [Develop an Activity](/develop/java/activities/basics)
+- [Activity basics](/develop/java/activities/basics)
+- [Workflow basics](/develop/java/workflows/basics)
 - [Start an Activity Execution](/develop/java/activities/execution)
 - [Run a Worker](/develop/java/workers/run-worker-process)
 
-From there, you can dive deeper into any of the Temporal primitives to start building Workflows that fit your use cases.
+## Temporal code in Java
 
-## [Workflows](/develop/java/workflows)
+To define an Activity, annotate an interface with `@ActivityInterface` and its methods with `@ActivityMethod`:
 
-- [Workflow basics](/develop/java/workflows/basics)
-- [Child Workflows](/develop/java/workflows/child-workflows)
-- [Continue-As-New](/develop/java/workflows/continue-as-new)
-- [Message passing](/develop/java/workflows/message-passing)
-- [Cancellation](/develop/java/workflows/cancellation)
-- [Timeouts](/develop/java/workflows/timeouts)
-- [Schedules](/develop/java/workflows/schedules)
-- [Timers](/develop/java/workflows/timers)
-- [Side effects](/develop/java/workflows/side-effects)
-- [Versioning](/develop/java/workflows/versioning)
-- [Workflow Streams](/develop/java/workflows/workflow-streams)
+<!--SNIPSTART java-quickstart-activity-interface-->
+[java-sandbox/quickstart/src/main/java/helloworkflow/GreetActivities.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/quickstart/src/main/java/helloworkflow/GreetActivities.java)
+```java
+package helloworkflow;
 
-## [Activities](/develop/java/activities)
+import io.temporal.activity.ActivityInterface;
+import io.temporal.activity.ActivityMethod;
 
-- [Activity basics](/develop/java/activities/basics)
-- [Activity Execution](/develop/java/activities/execution)
-- [Standalone Activities](/develop/java/activities/standalone-activities-quickstart)
-- [Timeouts](/develop/java/activities/timeouts)
-- [Asynchronous Activity Completion](/develop/java/activities/asynchronous-activity)
-- [Benign exceptions](/develop/java/activities/benign-exceptions)
+@ActivityInterface
+public interface GreetActivities {
 
-## [Workers](/develop/java/workers)
+    @ActivityMethod
+    String greet(String name);
 
-- [Run a Worker](/develop/java/workers/run-worker-process)
-- [Serverless Workers](/develop/java/workers/serverless-workers)
-- [Observability](/develop/java/platform/observability)
+}
+```
+<!--SNIPEND-->
 
-## [Temporal Client](/develop/java/client)
+Then implement the interface in a class. An Activity can do anything a regular method can, such as call an API or
+write to a database:
 
-- [Temporal Client](/develop/java/client/temporal-client)
-- [Namespaces](/develop/java/client/namespaces)
+<!--SNIPSTART java-quickstart-activity-impl-->
+[java-sandbox/quickstart/src/main/java/helloworkflow/GreetActivitiesImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/quickstart/src/main/java/helloworkflow/GreetActivitiesImpl.java)
+```java
+package helloworkflow;
 
-## [Temporal Nexus](/develop/java/nexus)
+public class GreetActivitiesImpl implements GreetActivities {
 
-- [Quickstart](/develop/java/nexus/quickstart)
-- [Feature guide](/develop/java/nexus/feature-guide)
-- [Standalone Operations](/develop/java/nexus/standalone-operations)
-- [Microservice Development Walkthrough](/develop/java/nexus/development-walkthrough)
+    @Override
+    public String greet(String name) {
+      return "Hello " + name;
+    }
 
-## [Platform](/develop/java/platform)
+}
+```
+<!--SNIPEND-->
 
-- [Observability](/develop/java/platform/observability)
-- [Enriching the UI](/develop/java/platform/enriching-ui)
+To define a Workflow, annotate an interface with `@WorkflowInterface` and its entry point method with
+`@WorkflowMethod`:
 
-## [Best practices](/develop/java/best-practices)
+<!--SNIPSTART java-quickstart-workflow-interface-->
+[java-sandbox/quickstart/src/main/java/helloworkflow/SayHelloWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/quickstart/src/main/java/helloworkflow/SayHelloWorkflow.java)
+```java
+package helloworkflow;
 
-- [Testing](/develop/java/best-practices/testing-suite)
-- [Debugging](/develop/java/best-practices/debugging)
-- [Data handling](/develop/java/best-practices/data-handling)
+import io.temporal.workflow.WorkflowInterface;
+import io.temporal.workflow.WorkflowMethod;
 
-## [Integrations](/develop/java/integrations)
+@WorkflowInterface
+public interface SayHelloWorkflow {
 
-- [Parseable integration](https://github.com/parseablehq/temporal-plugin-java/blob/main/INTEGRATION.md)
-- [Spring AI integration](/develop/java/integrations/spring-ai)
-- [Spring Boot integration](/develop/java/integrations/spring-boot-integration)
+    @WorkflowMethod
+    String sayHello(String name);
+
+}
+```
+<!--SNIPEND-->
+
+The implementation creates an Activity stub with `Workflow.newActivityStub()`, sets a timeout on it, and calls the
+Activity through the stub:
+
+<!--SNIPSTART java-quickstart-workflow-impl-->
+[java-sandbox/quickstart/src/main/java/helloworkflow/SayHelloWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/quickstart/src/main/java/helloworkflow/SayHelloWorkflowImpl.java)
+```java
+package helloworkflow;
+
+import io.temporal.activity.ActivityOptions;
+import io.temporal.workflow.Workflow;
+
+import java.time.Duration;
+
+public class SayHelloWorkflowImpl implements SayHelloWorkflow {
+
+    private final GreetActivities activities = Workflow.newActivityStub(
+      GreetActivities.class,
+      ActivityOptions.newBuilder()
+        .setStartToCloseTimeout(Duration.ofSeconds(5))
+        .build()
+    );
+
+    @Override
+    public String sayHello(String name) {
+      return activities.greet(name);
+    }
+
+}
+```
+<!--SNIPEND-->
+
+A Worker registers the Workflow and the Activity, then polls a Task Queue for work.
+
+## Features of Temporal in Java
+
+In Workflow code, use the SDK's concurrency and time APIs instead of Java's, such as `Async.function()` instead of
+`Thread` and `Workflow.sleep()` instead of `Thread.sleep()`. Workflow code runs one thread at a time under a global
+lock, so it needs no explicit synchronization. See
+[Workflow logic requirements](/develop/java/workflows/basics#workflow-logic-requirements).
+
+The Spring Boot integration creates Workers from your application configuration and can discover Workflow and Activity
+implementations in the packages you list. See [Spring Boot
+integration](/develop/java/integrations/spring-boot-integration).
 
 ## Temporal Java technical resources
 
@@ -94,6 +140,7 @@ From there, you can dive deeper into any of the Temporal primitives to start bui
 - [Java API Documentation](https://javadoc.io/doc/io.temporal/temporal-sdk)
 - [Java SDK Code Samples](https://github.com/temporalio/samples-java)
 - [Java SDK GitHub](https://github.com/temporalio/sdk-java)
+- [Java SDK integrations](/develop/java/integrations)
 - [Temporal 101 in Java Free Course](https://learn.temporal.io/courses/temporal_101/java/)
 - [Build a Job Queue with Standalone Activities Tutorial](https://learn.temporal.io/tutorials/java/standalone-activities/)
 
