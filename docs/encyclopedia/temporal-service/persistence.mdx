@@ -23,9 +23,12 @@ The Temporal Persistence store is a database used by the [Temporal Server](/temp
 A Temporal Service's only required dependency for basic operation is the Persistence database.
 Multiple types of databases are supported.
 
+{/* Generated from bin/diagrams/definitions/temporal-database.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <Components.CaptionedImage
 src="/diagrams/temporal-database.svg"
+srcDark="/diagrams/temporal-database-dark.svg"
 title="Persistence"
+alt="A Temporal Service containing a Database with five stores: Tasks Store, Workflow Execution Mutable State, Workflow Execution Event History, Namespace Metadata, and Visibility Store. Cassandra, MySQL, and PostgreSQL are supported. SQLite is for development and testing only."
 />
 
 The database stores the following types of data:
@@ -39,6 +42,9 @@ The database stores the following types of data:
   For high-volume production environments, we recommend Elasticsearch or OpenSearch as your Visibility store.
   A small deployment can keep Visibility in the same PostgreSQL or MySQL server as its other data. See
   [Run a small self-hosted Temporal Service](/self-hosted-guide/small-deployment).
+
+To see which of these writes drive database load on a self-hosted Temporal Service, see
+[What drives database load](/self-hosted-guide/production-checklist#database-load).
 
 An Elasticsearch database must be configured in a self-hosted Temporal Service to enable [advanced Visibility](/visibility#advanced-visibility) on Temporal Server versions 1.19.1 and earlier.
 

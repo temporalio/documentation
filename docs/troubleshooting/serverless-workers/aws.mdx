@@ -1,28 +1,39 @@
 ---
-id: aws-lambda
-title: Troubleshoot Serverless Workers on AWS Lambda
-sidebar_label: AWS Lambda
+id: aws
+title: Troubleshoot Serverless Workers on AWS
+sidebar_label: AWS
 description:
-  Diagnose and fix issues with Temporal Serverless Workers on AWS Lambda by tracing the invocation flow from Task Queue
-  to Worker execution.
-slug: /troubleshooting/serverless-workers/aws-lambda
+  Diagnose invocation failures for Temporal Serverless Workers on AWS Lambda and Amazon Bedrock AgentCore Runtime.
+slug: /troubleshooting/serverless-workers/aws
 toc_max_heading_level: 4
 tags:
   - Workers
   - Serverless
   - Troubleshooting
   - AWS Lambda
+  - Amazon Bedrock AgentCore
 ---
 
 import { ReleaseNoteHeader } from '@site/src/components';
 
-<ReleaseNoteHeader featureName="serverlessWorkersLambda" />
+<ReleaseNoteHeader featureName="serverlessWorkersLambda">
+  AWS Lambda support is in Public Preview. Amazon Bedrock AgentCore Runtime support is in Pre-release.
+</ReleaseNoteHeader>
 
-This page walks through the Serverless Worker invocation flow on AWS Lambda and helps you identify where a failure is
-occurring. For Worker Pools on GCP Cloud Run, see
+When a Task Queue needs more Worker capacity, Temporal invokes the Lambda function or Amazon Bedrock AgentCore Runtime
+endpoint configured for the Worker Deployment Version. Start with the checks for your compute provider.
+
+- For AWS Lambda, [check whether the function is being invoked](#is-lambda-invoked).
+- For AgentCore, [validate the Runtime connection](/production-deployment/worker-deployments/serverless-workers/agentcore#create-worker-deployment-version)
+  and [verify Worker startup](/production-deployment/worker-deployments/serverless-workers/agentcore#verify-worker-startup).
+
+[Update the default policy for your AWS project account](#new-signup-accounts) if it blocks Temporal from assuming
+the invocation role for Lambda or AgentCore.
+
+For Worker Pools on GCP Cloud Run, see
 [Troubleshoot Serverless Workers on GCP Cloud Run](/troubleshooting/serverless-workers/cloud-run).
 
-When a Serverless Worker invocation works correctly, the following sequence happens:
+A successful AWS Lambda invocation proceeds in this order.
 
 1. You deploy the Worker function on Lambda.
 2. You configure a [Worker Deployment Version](/worker-versioning#deployment-versions) with a compute provider. This starts a [Worker Controller Instance (WCI)](/serverless-workers#how-invocation-works) Workflow and a validation invocation of the Lambda function.
@@ -32,8 +43,6 @@ When a Serverless Worker invocation works correctly, the following sequence happ
 6. The WCI invokes the Lambda function.
 7. The Lambda function starts, the Worker connects to Temporal and polls the Task Queue.
 8. The Worker processes Tasks and shuts down gracefully.
-
-Start by determining whether the Lambda function is being invoked at all, then narrow down from there.
 
 If no check below matches what you are seeing, or they all pass, [check for AWS-side issues](#check-aws-issues).
 
@@ -70,17 +79,19 @@ Validate Connection reports one of the following failure modes:
   [deploy guide](/production-deployment/worker-deployments/serverless-workers/aws-lambda#create-worker-deployment-version).
 
 - **Invalid connection.** Temporal cannot assume the invocation role or reach the Lambda function.
-  Verify that the Lambda function ARN and invocation role ARN are correct. Verify the invocation role was created using the
-  [CloudFormation template](/production-deployment/worker-deployments/serverless-workers/aws-lambda#configure-iam)
-  and that the External ID matches the value in the Worker Deployment Version configuration.
 
-  If the ARNs, trust policy, and External ID are all correct, check whether your AWS Organization applies a
-  [resource control policy (RCP)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)
-  to the account that owns the invocation role. An RCP can deny `sts:AssumeRole` to principals outside your
-  organization, including Temporal's, even when the role's trust policy allows them. The failure is an ordinary
-  AssumeRole access-denied error, so it looks like a trust policy problem. Ask your AWS Organizations administrator to
-  review the RCPs attached to the account, its organizational units, and the organization root, and to allow the
-  Temporal principals listed in the role's trust policy.
+  1. Compare the Lambda function ARN and invocation role ARN in the Worker Deployment Version configuration with the
+     ARNs from your AWS setup. Check that the
+     [invocation role's trust policy](/production-deployment/worker-deployments/serverless-workers/aws-lambda#configure-iam)
+     includes the Temporal principals and that the External ID matches the Worker Deployment Version configuration.
+  2. If those settings are correct and `sts:AssumeRole` still returns `AccessDenied`, give the invocation role ARN to
+     your AWS Organizations administrator. Ask them to check whether a
+     [resource control policy (RCP)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)
+     on the account, an organizational unit above it, or the organization root denies the request.
+  3. If the administrator identifies `ManagedAccountResourceControlPolicy` as the cause, follow the steps to
+     [update the default policy for an AWS project account](#new-signup-accounts). For other RCPs that block the
+     request, ask the administrator to exempt the Temporal principals in the role's trust policy from the deny
+     statement.
 
 - **Task Queue not registered.** The Lambda invokes successfully but the Worker errors before registering its Task Queue. Check the Lambda function's CloudWatch logs for configuration or runtime errors (missing environment variables, incorrect TLS configuration, missing dependencies). The server binds a Task Queue to a Worker Deployment Version when a Worker successfully connects and polls. Without a successful poll, the binding is never created and the WCI cannot route Tasks to the version.
 
@@ -95,6 +106,50 @@ temporal worker deployment version describe \
   --build-id <BUILD_ID> \
   --report-task-queue-stats
 ```
+
+#### Update the default policy for an AWS project account {/* #new-signup-accounts */}
+
+[Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options)
+creates project accounts with an
+[AWS-managed RCP](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html#rcps-for-projects)
+that denies `sts:AssumeRole` to Temporal. The policy stays in effect after you activate advanced features.
+
+If your organization hasn't activated advanced features, complete these steps so your AWS Organizations administrator
+can edit the policy.
+
+:::caution
+
+Upgrading to the Paid Plan and activating advanced features are permanent. Activation removes spend limits from your
+AWS accounts.
+
+:::
+
+1. If you're on the Free Plan, [upgrade to the Paid Plan](https://docs.aws.amazon.com/accounts/latest/reference/upgrade-account.html).
+2. [Activate advanced features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html).
+
+Use your AWS Organizations management account to make the policy change.
+
+1. In the AWS Organizations console, open **Resource control policies**. Select
+   `ManagedAccountResourceControlPolicy` and choose **Edit policy**.
+2. In the `DenyAnyoneOutsideMyOrgAndAWS` statement, add an `aws:PrincipalAccount` key to the
+   `StringNotEqualsIfExists` condition. List the Temporal account IDs from the role's trust policy. Leave the rest of
+   the policy unchanged.
+
+   ```json
+   "StringNotEqualsIfExists": {
+     "aws:PrincipalOrgID": "${aws:ResourceOrgID}",
+     "aws:PrincipalAccount": [
+       "902542641901",
+       "160190466495",
+       "819232936619",
+       "829909441867",
+       "354116250941"
+     ]
+   }
+   ```
+
+3. Choose **Save changes**.
+4. In the Temporal UI, run **Validate Connection** again.
 
 ### Check that the version is set as current {/* #check-version-current */}
 
@@ -123,12 +178,14 @@ Check CloudWatch logs for errors during Worker startup. In the AWS Console, go t
 
 Common errors include:
 
-- **Connection failures**: The Worker cannot reach the Temporal Service. Check that the `TEMPORAL_ADDRESS` and
-  `TEMPORAL_API_KEY` environment variables (or `temporal.toml` config file) are correctly set on the Lambda function.
+- **Connection failures**: The Worker cannot reach the Temporal Service. Check the Temporal address in
+  `TEMPORAL_ADDRESS` or `temporal.toml`.
   For self-hosted deployments, verify
   [network reachability](/production-deployment/worker-deployments/serverless-workers/aws-lambda/self-hosted-setup#ensure-network-reachability).
 - **TLS errors**: The TLS certificate or key is missing, expired, or does not match the Namespace.
 - **Authentication errors**: The API key is invalid or does not have access to the Namespace.
+- **Secret lookup errors**: Check the secret ID and the Lambda execution role's permissions.
+  See [Load credentials from AWS Secrets Manager](/production-deployment/worker-deployments/serverless-workers/aws-lambda#use-aws-secrets-manager).
 
 ### Check for Lambda timeout {/* #check-lambda-timeout */}
 

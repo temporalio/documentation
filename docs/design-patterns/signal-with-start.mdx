@@ -21,7 +21,7 @@ This enables entity Workflows that only exist when needed and can receive operat
 
 In distributed systems, you often need Workflows that represent long-lived entities (accounts, shopping carts, user sessions), consume events from streams (Kafka, SQS) and trigger certain behaviors of an aggregate or entity, receive multiple operations over time, should only exist when there is work to do, and need to handle the first operation without special client logic.
 
-Without Signal with Start, clients must check if the Workflow exists before Signaling, start the Workflow if it does not exist and then Signal it, handle race conditions when multiple clients try to start the same Workflow, and write complex coordination logic.
+Without Signal with Start, clients must Signal the Workflow, [handle the `NOT_FOUND` error](/sending-messages#signal-closed-workflow) when it isn't running, start it and then Signal it, handle race conditions when multiple clients try to start the same Workflow, and write complex coordination logic.
 
 ## Solution
 

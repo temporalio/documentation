@@ -55,6 +55,11 @@ describe('documents', () => {
     assert.strictEqual(entry.type, CARD_TYPE);
     assert.deepStrictEqual(entry.data, serverCard());
     assert.ok(!('url' in entry));
+    // The names temporal.io publishes in its manifest (temporalio/website-redux#1002).
+    assert.strictEqual(entry.identifier, 'urn:air:temporal.io:server:temporal-docs-mcp-server');
+    assert.strictEqual(entry.displayName, 'Temporal Docs MCP Server');
+    assert.strictEqual(entry.data.name, 'io.temporal/docs');
+    assert.strictEqual(entry.data.title, 'Temporal Docs MCP Server');
     assert.ok(entry.representativeQueries.length >= 2);
   });
 });

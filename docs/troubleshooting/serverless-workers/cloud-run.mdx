@@ -21,8 +21,8 @@ import { ReleaseNoteHeader } from '@site/src/components';
 </ReleaseNoteHeader>
 
 This page walks through the Serverless Worker scaling flow on GCP Cloud Run and helps you identify where a failure is
-occurring. For Lambda functions on AWS, see
-[Troubleshoot Serverless Workers on AWS Lambda](/troubleshooting/serverless-workers/aws-lambda).
+occurring. For AWS Lambda or Amazon Bedrock AgentCore Runtime, see
+[Troubleshoot Serverless Workers on AWS](/troubleshooting/serverless-workers/aws).
 
 Cloud Run Workers run in a Worker Pool of long-lived instances. Temporal does not invoke your Worker per Task. Instead,
 Temporal changes how many instances the pool runs. When the flow works correctly, the following sequence happens:
