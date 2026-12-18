@@ -10,6 +10,8 @@ tags:
   - Temporal SDKs
 ---
 
+import { ReleaseNoteHeader } from '@site/src/components';
+
 The Testing section of the Temporal Application development guide describes the frameworks that facilitate Workflow and integration testing.
 
 In the context of Temporal, you can create these types of automated tests:
@@ -23,7 +25,10 @@ In the context of Temporal, you can create these types of automated tests:
 
 We generally recommend writing the majority of your tests as integration tests.
 
-Because the test server supports skipping time, use the test server for both end-to-end and integration tests with Workers.
+Use `WorkflowEnvironment` to manage the server connection for your tests.
+To test Workflow logic in isolation, register mock Activity implementations with your Worker.
+For integration and end-to-end tests, run real Activities against a development server or a dedicated Temporal Cloud test Namespace.
+The [server-based time-skipping prerelease](#skip-time-on-a-server) lets these tests advance through long waits without waiting for the equivalent real time to pass.
 
 ## Test frameworks {/* #test-frameworks */}
 
@@ -158,16 +163,22 @@ Implementing the test framework allows your Workflow code to skip time and compl
 For example, if you have a Workflow sleep for a day, or have an Activity failure with a long retry interval, you don't need to wait the entire length of the sleep period to test whether the sleep function works.
 Instead, test the logic that happens after the sleep by skipping forward in time and complete your tests in a timely manner.
 
-The test framework included in most SDKs is an in-memory implementation of Temporal Server that supports skipping time.
-Time is a global property of an instance of `WorkflowEnvironment`: skipping time (either automatically or manually) applies to all currently running tests.
-If you need different time behaviors for different tests, run your tests in a series or with separate instances of the test server.
-For example, you could run all tests with automatic time skipping in parallel, and then all tests with manual time skipping in series, and then all tests without time skipping in parallel.
+Choose the environment that matches your test requirements for long-running code:
+
+| Environment | Use it to | How time advances |
+| --- | --- | --- |
+| `WorkflowEnvironment.start_time_skipping()` | Test Workflow logic against a lightweight test server that offers a subset of Temporal Service features. | Workflows share the test server's clock. Waiting for a Workflow result enables automatic skipping; use `env.sleep()` for manual advances. |
+| `WorkflowEnvironment.start_time_skipping_v2()` or `TimeSkipper` (prerelease) | Test against a full development server or an enabled Temporal Cloud test Namespace. | Each Workflow Execution has an independent virtual clock. Skipping is enabled at Workflow start by default; use `fast_forward(handle, duration)` for a bounded advance. |
+
+The next two sections describe the older time-skipping test server (V1), [Skip time automatically](#automatic-method) and [Skip time manually](#manual-method).
+For the prerelease of time skipping on a full Temporal server (V2), see [Skip time on a server](#skip-time-on-a-server).
 
 #### Skip time automatically {/* #automatic-method */}
 
 Use the [`start_time_skipping()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#start_time_skipping) method to start a test server process and skip time automatically. In time-skipping mode, Timers, which include sleeps and conditional timeouts, are fast-forwarded except when Activities are running.
 
-Use the [`start_local()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#start_local) method for testing a full local Temporal Server. There is no time skipping in this environment, so any Timers will wait the actual amount of time. You can find an example of this being used in [the code above](/develop/python/best-practices/testing-suite#test-workflows).
+The V1 test server uses a shared clock, so a time advance can affect other Workflows running on that server.
+Use separate environments when tests need independent control of time. For a full local Temporal Service with time skipping, use the prerelease `start_time_skipping_v2()` method described below.
 
 Use the [`from_client()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#from_client) method for an existing Temporal Server.
 
@@ -186,6 +197,68 @@ async def test_manual_time_skipping():
         assert await env.get_current_time() - start >= timedelta(seconds=3)
 ```
 <!--SNIPEND-->
+
+### Skip time on a server {/* #skip-time-on-a-server */}
+
+<ReleaseNoteHeader type="prerelease">
+APIs and configuration may change before the stable release.
+Server-based time skipping requires a compatible Python SDK build and time skipping enabled on your test Namespace. Time skipping can be enabled on Temporal Server v1.33.0 or higher.
+To request Pre-release access on Temporal Cloud, create a [support ticket](/evaluate/cloud/support#support-ticket) or contact your account team.
+Use this feature for test and evaluation workloads.
+</ReleaseNoteHeader>
+
+Use the [`start_time_skipping_v2()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#start_time_skipping_v2) method to start a Temporal CLI development server and test with an independent virtual clock for each Workflow Execution.
+This requires a compatible CLI build and server configuration that enables time skipping for your test Namespace.
+Start Workflows through `env.client`; skipping is enabled at Workflow start rather than when you await a result.
+
+Use [`TimeSkipper`](https://python.temporal.io/temporalio.testing._timeskipping.TimeSkipper.html) to wrap a Client connected to an existing development server or an enabled Temporal Cloud test Namespace.
+It doesn't start a server.
+Start Workflows through `skipper.client` to apply time-skipping configuration.
+
+Use [`fast_forward(handle, duration)`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#fast_forward) to advance a specific Workflow's clock by a bounded duration.
+Skipping switches off when the target time is reached.
+Use [`with_time_skipping_disabled()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#with_time_skipping_disabled) around new Workflow starts when your test needs to control those advances, such as before sending a Signal.
+This context manager doesn't pause existing Workflow Executions.
+
+Use [`get_current_time(handle)`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#get_current_time) to read a Workflow's virtual clock.
+Pass a Workflow handle when reading its clock or advancing its time; V2 doesn't support the V1 `env.sleep()` method.
+
+Supported waits include Workflow Timers, Workflow and Activity retry backoff, Workflow Run and Execution Timeouts, Workflow start delays, and cron intervals.
+In-flight Activities and Workflow Tasks still need to complete before time can skip.
+Time skipping doesn't accelerate Activity code or external services.
+Standalone Activities are outside the prerelease scope.
+
+The following test starts a development server using [Temporal CLI v1.10.4](https://github.com/temporalio/cli/releases/tag/v1.10.4) and registers `SleepWorkflow` with a Worker.
+The Workflow sleeps for two hours using `workflow.sleep` and then returns `"done"`.
+Time skipping is enabled automatically, so the test waits for the Workflow to complete and checks the result:
+
+```py
+import asyncio
+import uuid
+
+import pytest
+from temporalio.testing import WorkflowEnvironment
+from temporalio.worker import Worker
+
+
+@pytest.mark.asyncio
+async def test_server_time_skipping():
+    async with await WorkflowEnvironment.start_time_skipping_v2(
+        dev_server_download_version="v1.10.4",
+        dev_server_extra_args=["--enable-time-skipping"],
+    ) as env:
+        async with Worker(
+            env.client, task_queue="time-skipping-test", workflows=[SleepWorkflow]
+        ):
+            handle = await env.client.start_workflow(
+                SleepWorkflow.run,
+                id=str(uuid.uuid4()),
+                task_queue="time-skipping-test",
+            )
+            assert await asyncio.wait_for(handle.result(), timeout=60) == "done"
+```
+
+For more scenarios, see the [time-skipping examples](https://github.com/feiyang3cat/timeskipping-examples/tree/main/v2).
 
 ## How to Replay a Workflow Execution {/* #replay */}
 
