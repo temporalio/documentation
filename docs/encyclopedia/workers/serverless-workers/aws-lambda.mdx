@@ -75,8 +75,8 @@ The WCI does not maintain a target number of Workers or actively remove capacity
 determine when a Worker stops.
 
 On Lambda, each invocation polls for Tasks until the invocation deadline minus a shutdown buffer (7 seconds by
-default), then shuts down. It keeps polling when no Tasks are available, so every invocation runs for close to the
-function timeout you configure. There is no drain logic or stabilization window.
+default), then shuts down. It keeps polling when no Tasks are available, so an idle invocation still runs, and is
+billed, until that point. There is no drain logic or stabilization window.
 
 On AgentCore Runtime, Worker shutdown and AgentCore session lifecycle settings determine when a Worker stops. See
 [Lifecycle](/serverless-workers/agentcore#lifecycle).

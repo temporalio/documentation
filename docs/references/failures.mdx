@@ -73,7 +73,8 @@ In Go, return any error.
 #### Workflow Task Failures
 
 A Workflow Task Failure means the Worker couldn't process a Workflow Task.
-It happens when your Workflow code throws an exception that isn't a Temporal Failure or one of your listed exception types, or panics in Go.
+It happens when your Workflow code throws an exception that isn't a Temporal Failure or one of your listed exception types, panics in Go, or throws a `\Error` in PHP.
+In PHP, a `\Exception` fails the Workflow Execution instead; see [Errors in Workflows](#errors-in-workflows).
 The Temporal Service retries the Workflow Task until the Workflow Execution Timeout, which is unlimited by default.
 
 For the causes the Temporal Service records for each Workflow Task Failure, see the [Workflow Task errors reference](/references/workflow-task-errors).

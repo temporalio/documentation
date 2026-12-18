@@ -36,14 +36,14 @@ Temporal's Spring Boot integration currently supports Spring Boot 2.x, 3.x, and 
 <dependency>
     <groupId>io.temporal</groupId>
     <artifactId>temporal-spring-boot-starter</artifactId>
-    <version>1.31.0</version>
+    <version>1.42.0</version>
 </dependency>
 ```
 
 **[Gradle Groovy DSL](https://gradle.org/):**
 
 ```groovy
-implementation ("io.temporal:temporal-spring-boot-starter:1.31.0")
+implementation ("io.temporal:temporal-spring-boot-starter:1.42.0")
 ```
 
 ## Connect {/* #connect */}
@@ -139,7 +139,8 @@ spring.temporal:
     register-nexus-service-beans: true
 ```
 
-`workflow-packages` scans only for Workflow classes. Set `register-activity-beans` and `register-nexus-service-beans` to
+These properties require `temporal-spring-boot-starter` 1.35.0 or later. `workflow-packages` scans only for Workflow
+classes. Set `register-activity-beans` and `register-nexus-service-beans` to
 register Activity and Nexus Service beans too. If all your implementations are Spring beans, set
 `workers-auto-discovery.enabled: true` instead; it registers every annotated bean, Workflow classes included, without
 scanning packages.

@@ -869,8 +869,8 @@ scaling needs, so a passing validation is not proof that Temporal can scale the 
 
 ## 5. Set version as current {/* #set-current-version */}
 
-Set the version as current. Without this step, Tasks on the Task Queue will not route to the version, and the WCI will
-not start any instances.
+Set the version as current. Without this step, Tasks on the Task Queue don't route to the version, so the WCI doesn't
+scale the pool for them. The instance it started when you created the version only registers the Task Queues.
 
 ```bash
 temporal worker deployment set-current-version \

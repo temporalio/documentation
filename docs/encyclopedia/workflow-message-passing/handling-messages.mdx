@@ -187,6 +187,8 @@ Similarly, allowing a failing Activity or Child Workflow to exhaust its retries,
 Note that for Activities, this will only happen if you change the default Activity [Retry Policy](/encyclopedia/retry-policies), since by default they retry forever.
 If you throw any other exception, by default, it will cause a [Workflow Task Failure](/references/failures#workflow-task-failures). This means the Workflow will get stuck and will retry the handler periodically until the exception is fixed, for example by a code change.
 
+In PHP, any `\Exception` thrown from a Signal handler fails the Workflow, like an Application Failure. Only a `\Error` causes a Workflow Task Failure.
+
 #### Exceptions in Updates
 
 Doing any of the following will fail the Update and cause the client to receive the error:
@@ -198,6 +200,8 @@ Doing any of the following will fail the Update and cause the client to receive 
 Unlike with Signals, the Workflow will keep going in these cases.
 
 If you throw any other exception, by default, it will cause a [Workflow Task Failure](/references/failures#workflow-task-failures). This means the Workflow will get stuck and will retry the handler periodically until the exception is fixed, for example by a code change or infrastructure coming back online. Note that this will cause a delay for clients waiting for an Update result.
+
+In PHP, any `\Exception` thrown from an Update handler fails the Update, like an Application Failure, and the Workflow keeps going. Only a `\Error` causes a Workflow Task Failure.
 
 #### Errors and panics in message handlers in the Go SDK
 

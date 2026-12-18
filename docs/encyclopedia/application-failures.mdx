@@ -115,6 +115,9 @@ Understanding the difference is important because they have very different impli
 | **Workflow state** | Preserved. You can fix the bug and redeploy without losing progress. | "Failed" state permanently. No more attempts are made. |
 | **Typical cause** | A bug in the Workflow code | A permanent business logic failure where retrying with the same input will not help |
 
+PHP draws the line differently: any uncaught `\Exception` fails the Workflow Execution, and only a `\Error` fails the Workflow Task.
+See [Errors in Workflows](/references/failures#errors-in-workflows).
+
 When a Workflow Task failure is retried:
 
 1. The Worker removes the Workflow Execution from its cache.
