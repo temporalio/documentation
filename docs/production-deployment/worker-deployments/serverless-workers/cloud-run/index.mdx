@@ -664,8 +664,9 @@ gcloud builds submit \
 
 ### 2.3 Create the Worker Pool {/* #create-worker-pool */}
 
-Create an empty Worker Pool. Start it at zero instances: the WCI raises the instance count once the Worker Deployment
-Version is current and Tasks arrive.
+Create the Worker Pool with zero instances. When you create the Worker Deployment Version, and before it becomes
+Current, the WCI starts at least one instance so the Worker can register its Task Queues with the version. After that,
+the WCI scales the pool as Tasks arrive.
 
 Create a separate Worker Pool for each Worker Deployment Version in each compute region. A pool runs a single
 container image, and all regional pools for a version must run the same Worker build. Each new build needs its own
@@ -708,7 +709,7 @@ gcloud run worker-pools deploy my-temporal-worker-pool-build-1 \
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `--image`           | The Worker image you pushed in [Step 2.2](#build-and-push).                                                              |
 | `--service-account` | The [runner service account](#runner-service-account) the Worker Pool instances run as. It needs read access to the secrets referenced below. This is distinct from the invoker service account in [Step 3](#configure-iam), which Temporal impersonates to scale the pool. |
-| `--instances`       | Initial instance count. Set to `0`; the WCI manages the count after the version is current.                             |
+| `--instances`       | Initial instance count. Set to `0`; the WCI manages the count once you create the Worker Deployment Version.             |
 | `--set-env-vars`    | Non-secret Worker configuration. See [Environment configuration](/develop/environment-configuration).                   |
 | `--set-secrets`     | Maps a Secret Manager secret to an environment variable. Use for `TEMPORAL_API_KEY` or TLS client cert/key material.    |
 

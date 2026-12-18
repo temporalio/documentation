@@ -141,11 +141,11 @@ Any higher value indicates a bottleneck.
 
 ### Sync match rate {/* #sync-match-rate */}
 
-The sync match rate measures the rate of Tasks that are delivered to workers without having to be persisted (workers are up and available to pick them up) to the rate of all delivered tasks.
+The sync match rate is the share of delivered Tasks that were sync matched.
 
-A sync match is when a task is immediately matched to a Worker via the Sticky Queue.
+A sync match is when the Temporal Service hands a new Task directly to a Worker that is already polling, without writing the Task to the Task Queue's backlog.
 
-An async match is when a Task cannot be matched to the Sticky Queue for a Worker. This can happen when no Worker has cached the Workflow, or if the Task times out during processing. In this case, the Task returns to the general Task Queue.
+An async match is when no poller is waiting for the Task, so the Temporal Service writes it to the backlog and delivers it once a Worker polls.
 
 **Calculate Sync Match Rate**
 
@@ -405,7 +405,8 @@ You can also implement the `worker.SysInfoProvider` interface to provide your ow
 
 _Available since Python SDK v1.20.0_
 
-Use `TelemetryConfig()` to adjust heartbeat settings. See the [Python SDK documentation](https://python.temporal.io/temporalio.bridge.runtime.RuntimeOptions.html#worker_heartbeat_interval_millis) for more details.
+Set `worker_heartbeat_interval` on the [`Runtime`](https://python.temporal.io/temporalio.runtime.Runtime.html) to adjust the heartbeat interval.
+Set it to `None` to disable heartbeating.
 
 </SdkTabs.Python>
 <SdkTabs.TypeScript>

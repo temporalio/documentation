@@ -59,10 +59,12 @@ An error in a Workflow causes either a Workflow Task Failure or a Workflow Execu
 A Workflow Task Failure retries the Workflow Task.
 A Workflow Execution Failure closes the Workflow Execution with a Failed status.
 
-By default, only exceptions that are Temporal Failures fail the Workflow Execution.
+In most SDKs, only exceptions that are Temporal Failures fail the Workflow Execution by default.
 All other exceptions fail the Workflow Task, and the Workflow Task is retried.
 The TypeScript, Java, Python, .NET, and Ruby SDKs let you list your own exception types in Worker or Workflow options so that they fail the Workflow Execution instead.
 In Go, any error the Workflow returns fails the Workflow Execution, and a panic fails the Workflow Task.
+In PHP, any `\Exception` thrown from a Workflow fails the Workflow Execution, and only a PHP `\Error` fails the Workflow Task.
+To change which types fail the Workflow Task, pass an `ExceptionInterceptor` to `WorkerFactory::newWorker()`.
 
 Temporal raises most Failure types for you, such as a [Cancelled Failure](#cancelled-failure) when the Workflow is canceled or an [Activity Failure](#activity-failure) when an Activity fails.
 To fail the Workflow Execution from your Workflow Definition, throw an Application Failure.

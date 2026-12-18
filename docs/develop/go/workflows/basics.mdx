@@ -205,7 +205,7 @@ For logger configuration, see [Observability: Log from a Workflow](/develop/go/p
 
 #### Random numbers and UUIDs
 
-The Go SDK does not provide a seeded random source or a UUID helper. Generate these inside a
+The Go SDK does not provide a UUID helper. Generate one inside a
 [Side Effect](/develop/go/workflows/side-effects), which records the result in the Event History and returns the
 recorded value on replay:
 
@@ -224,6 +224,12 @@ if err := encodedID.Get(&id); err != nil {
 
 An Activity works for this too, and is the better choice when the value comes from an external system. A Side Effect is
 cheaper for purely local generation.
+
+For random numbers, Go SDK v1.48.0 and later has an experimental
+[`workflow.GetRandomStream(ctx, name)`](https://pkg.go.dev/go.temporal.io/sdk/workflow#GetRandomStream). It returns a
+deterministic source for the given name, and calling it again with the same name continues the same sequence. The values
+aren't recorded in the Event History, so make the same draws in the same order on every run, and don't draw in read-only
+code such as Query handlers. On earlier versions, or when you'd rather record each value, use a Side Effect.
 
 #### Current time
 

@@ -929,6 +929,11 @@ Workflow replays from the top each time it progresses:
     Worker worker = factory.newWorker("task-queue");
     ```
     {/* SNIPEND */}
+
+    In Java, use [replay testing](/develop/java/best-practices/testing-suite#replay) to check that your Plugin works when
+    a Workflow replays from the beginning. The Java SDK can't turn the Workflow cache off: `setWorkflowCacheSize(0)`
+    [falls back to the default size](/troubleshooting/worker-capacity#sticky-cache-holding-zero-entries-under-load), so
+    the example above leaves caching on.
   </SdkTabs.Java>
   <SdkTabs.TypeScript>
     {/* SNIPSTART typescript-worker-max-cached-workflows */}
