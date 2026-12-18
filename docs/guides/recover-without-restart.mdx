@@ -164,9 +164,9 @@ Together, these two attributes allow you to write queries like `LoanStatus = 'PE
 Create the interfaces that define the data flowing through Workflows and Activities.
 It is a best practice to use a single serializable input to Workflows and Activities.
 
-```typescript
-// src/models.ts
-
+<!--SNIPSTART typescript-recover-without-restart-models-->
+[typescript-sandbox/src/guides/recover-without-restart/models.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/models.ts)
+```ts
 // Input data for the loan processing pipeline
 export interface LoanApplication {
   applicationId: string;
@@ -219,6 +219,7 @@ export interface RetryUpdate {
   id?: string;  // optional idempotency key — Signals are at-least-once
 }
 ```
+<!--SNIPEND-->
 
 ### Define the Activities
 
@@ -226,9 +227,9 @@ Create functions that validate loan application data at each pipeline stage.
 Temporal Activities automatically recover from transient failures — network timeouts, temporary service unavailability, rate limits — through their built-in [Retry Policy](/encyclopedia/retry-policies) and [timeout management](/develop/typescript/activities/timeouts#activity-timeouts).
 When an Activity encounters a permanent failure that retries cannot fix — invalid input data, a policy violation, or a missing record — it throws `ApplicationFailure.nonRetryable()` to bypass the Retry Policy and propagate the error directly to the Workflow.
 
-```typescript
-// src/activities.ts
-
+<!--SNIPSTART typescript-recover-without-restart-activities-->
+[typescript-sandbox/src/guides/recover-without-restart/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/activities.ts)
+```ts
 import { ApplicationFailure } from '@temporalio/activity';
 
 // Step 1: Validate the applicant's employment and income
@@ -319,6 +320,7 @@ export async function closeLoan(
   return `Loan ${applicationId} closed for ${applicantName}: $${loanAmount} funded`;
 }
 ```
+<!--SNIPEND-->
 
 Each Activity validates its inputs against business rules and throws `ApplicationFailure.nonRetryable()` when the data is fundamentally invalid.
 The `nonRetryable` designation is critical: it instructs the Temporal SDK to skip the Retry Policy entirely and propagate the error directly to the Workflow.
@@ -329,9 +331,9 @@ This distinguishes failures that require human judgment — corrupt input, polic
 You will now create the Workflow that orchestrates the six-step pipeline.
 The central mechanism is the `recoverableStep` helper function that wraps each Activity call in a pause-and-resume loop.
 
-```typescript
-// src/workflows.ts
-
+<!--SNIPSTART typescript-recover-without-restart-workflow-->
+[typescript-sandbox/src/guides/recover-without-restart/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/workflows.ts)
+```ts
 import {
   proxyActivities,
   defineSignal,
@@ -508,6 +510,7 @@ export async function homeLoanWorkflow(application: LoanApplication): Promise<Lo
   };
 }
 ```
+<!--SNIPEND-->
 
 The `homeLoanWorkflow` orchestrates the entire loan processing pipeline.
 The `recoverableStep` helper function wraps each Activity call in a `while (true)` loop.
@@ -647,9 +650,9 @@ This step runs through the same recoverable wrapper as compensations: if the ema
 Connect the Workflow to your application's API layer.
 You will write the code that receives incoming requests, starts Workflows, queries state, and sends corrective Signals.
 
-```typescript
-// src/web-service.ts
-
+<!--SNIPSTART typescript-recover-without-restart-web-service-->
+[typescript-sandbox/src/guides/recover-without-restart/web-service.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/web-service.ts)
+```ts
 import express from 'express';
 import { Connection, Client } from '@temporalio/client';
 import { defineSearchAttributeKey } from '@temporalio/common';
@@ -760,6 +763,7 @@ run().catch((err) => {
   process.exit(1);
 });
 ```
+<!--SNIPEND-->
 
 The search endpoint demonstrates how custom Search Attributes enable routing to human operators or automated agents for specific failure categories.
 
@@ -767,9 +771,9 @@ The search endpoint demonstrates how custom Search Attributes enable routing to 
 
 Now that you have built the Activities and Workflow, here is the complete Worker setup required to register and run the system.
 
-```typescript
-// src/worker.ts
-
+<!--SNIPSTART typescript-recover-without-restart-worker-->
+[typescript-sandbox/src/guides/recover-without-restart/worker.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/worker.ts)
+```ts
 import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from './activities';
 
@@ -793,6 +797,7 @@ run().catch((err) => {
   process.exit(1);
 });
 ```
+<!--SNIPEND-->
 
 The `taskQueue` value must match the Task Queue used when starting Workflows from the client.
 
@@ -829,9 +834,9 @@ The dashboard polls the web service every 3 seconds and refreshes the detail pan
 To verify the pipeline and the pause-and-resume cycle, you must submit loan applications with known data errors and business rule violations.
 You will write a client script that starts Workflows covering single-issue and multi-issue failure scenarios.
 
-```typescript
-// src/client.ts
-
+<!--SNIPSTART typescript-recover-without-restart-client-->
+[typescript-sandbox/src/guides/recover-without-restart/client.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/guides/recover-without-restart/client.ts)
+```ts
 import { Connection, Client } from '@temporalio/client';
 import { defineSearchAttributeKey } from '@temporalio/common';
 import { homeLoanWorkflow } from './workflows';
@@ -922,6 +927,7 @@ run().catch((err) => {
   process.exit(1);
 });
 ```
+<!--SNIPEND-->
 
 Execute the client from your command line:
 
