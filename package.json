@@ -32,6 +32,7 @@
     "report:webmcp-log": "node ./bin/report-webmcp-log.js",
     "report:snipsync-coverage": "node ./bin/report-snipsync-coverage.js",
     "report:callouts": "node ./bin/report-callouts.js",
+    "report:docs-outputs": "node ./bin/report-docs-outputs.js",
     "perf:run": "node ./bin/perf.js run",
     "perf:compare": "node ./bin/perf.js compare",
     "perf:field": "node ./bin/perf.js field",
