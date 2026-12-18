@@ -11,8 +11,8 @@
     },
     {
       "id": "loan-002-pauses",
-      "where": "Test the Workflow execution",
-      "quote": "`LOAN-002` pauses at `runCreditCheck` because of the invalid Social Security number (SSN).",
+      "where": "Step 9: Start loan applications that fail",
+      "quote": "`LOAN-002` pauses at `runCreditCheck` because of the invalid SSN.",
       "method": "runtime",
       "expect": "LOAN-002 paused status=PENDING_FIX failedActivity=runCreditCheck"
     },
@@ -32,15 +32,30 @@
     },
     {
       "id": "list-filter-finds-credit-check",
-      "where": "Create custom Search Attributes",
-      "quote": "Together, these two attributes allow you to write queries like `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to find every application blocked on a credit check.",
+      "where": "Step 1: Create custom Search Attributes",
+      "quote": "an operations dashboard can filter for `LoanStatus = 'PENDING_FIX' AND FailedActivity = 'runCreditCheck'` to show every application that needs a credit-related data correction.",
       "method": "runtime",
       "expect": "visibility PENDING_FIX runCreditCheck: LOAN-002"
     },
     {
       "id": "signal-resumes-in-place",
-      "where": "Implement the Workflow with the recoverableStep pattern",
-      "quote": "The loop then retries the Activity with the patched data. If the Activity succeeds, the loop exits and the pipeline advances.",
+      "where": "Step 4: Implement the Workflow with the recoverableStep pattern",
+      "quote": "When the Signal arrives, the loop retries the Activity with the patched data. If the Activity succeeds, the loop exits and the pipeline advances.",
+      "method": "runtime",
+      "expect": "LOAN-002 result status=CLOSED fixes=1 completed=verifyIncome,runCreditCheck,orderAppraisal,performTitleSearch,underwrite,closeLoan"
+    },
+    {
+      "id": "loan-003-fix-closes",
+      "where": "Step 10: Send a corrective Signal",
+      "quote": "Refresh the dashboard to confirm that `LOAN-003` moves past `orderAppraisal` and reaches `CLOSED`.",
+      "method": "runtime",
+      "expect": "LOAN-003 result status=CLOSED fixes=1",
+      "_notes": "check.ts sends the Signal directly; the fix endpoint forwards the same { key, value }. Checked through the web service by hand on 2026-12-08."
+    },
+    {
+      "id": "loan-002-cli-closes",
+      "where": "Step 10: Send a corrective Signal",
+      "quote": "Refresh the dashboard to confirm the fix: `LOAN-002` moves past `runCreditCheck` and reaches `CLOSED`.",
       "method": "runtime",
       "expect": "LOAN-002 result status=CLOSED fixes=1 completed=verifyIncome,runCreditCheck,orderAppraisal,performTitleSearch,underwrite,closeLoan"
     },
@@ -54,14 +69,22 @@
     },
     {
       "id": "query-loan-009-state",
-      "where": "Query individual Workflow state",
-      "quote": "The Query returns the complete `LoanState` object:",
+      "where": "Step 11: Inspect the pipeline",
+      "quote": "After the employer fix from Step 10, `LOAN-009` has completed `verifyIncome` and is blocked at `runCreditCheck`",
       "method": "runtime",
-      "expect": "LOAN-009 state completed=0 fixes=0 message=Employer \"UNKNOWN_EMPLOYER\" not found in verification database for Irene Tanaka"
+      "expect": "LOAN-009 after employer fix status=PENDING_FIX failedActivity=runCreditCheck completed=verifyIncome fixes=1"
+    },
+    {
+      "id": "loan-009-closes",
+      "where": "Step 11: Inspect the pipeline",
+      "quote": "The larger down payment brings the debt-to-income ratio under the 400% limit, so `underwrite` passes and the loan closes.",
+      "method": "runtime",
+      "expect": "LOAN-009 result status=CLOSED fixes=4",
+      "_notes": "check.ts sends the three corrections one at a time, waiting for each pause, as the guide says to."
     },
     {
       "id": "dashboard-id-reaches-workflow",
-      "where": "Implement the Workflow with the recoverableStep pattern",
+      "where": "Step 5: Implement the Workflow with the recoverableStep pattern",
       "quote": "typically a UUID minted when the operator clicks **Patch and Retry**, reused across any retries of that same submission.",
       "method": "code",
       "verdict": "false",
@@ -69,12 +92,12 @@
       "code_files": [
         "src/web-service.ts"
       ],
-      "code_hash": "cbb7c83bdc97"
+      "code_hash": "8a944a2cb5e9"
     },
     {
       "id": "saga-unwinds-lifo",
-      "where": "Outcomes",
-      "quote": "When a `RollbackRequired` failure or a `cancelApplication` Signal aborts the forward pipeline, the Workflow unwinds registered compensations in LIFO order.",
+      "where": "Extend the pipeline with saga compensation",
+      "quote": "runs the registered compensations in reverse order if the pipeline aborts",
       "method": "unverifiable",
       "reason": "The guide's workflows.ts has no compensation code, cancelApplication Signal, or compensation Activities; the saga snippets are fragments of a fuller version in the source repository."
     }
