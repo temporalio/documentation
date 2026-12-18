@@ -282,6 +282,7 @@ exceptions:
   # Named agent skills and the sample program name
   - Temporal Developer
   - Temporal Ops
+  - Temporal Observability
   - Cloud Setup
   - Hello World
   # Cloud provider / networking / industry acronyms
@@ -388,3 +389,4 @@ exceptions:
   # Temporal product/site section proper nouns (exact phrase, not the individual words)
   - AI Cookbook
   - Code Exchange
+  - Temporal Docs MCP Server
