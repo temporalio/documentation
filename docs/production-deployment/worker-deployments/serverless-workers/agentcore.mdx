@@ -345,6 +345,16 @@ aws cloudformation describe-stacks \
 The role grants `bedrock-agentcore:InvokeAgentRuntime` and `bedrock-agentcore:GetAgentRuntimeEndpoint` on the configured
 Runtime resources. This role does not run the Worker code.
 
+:::caution AWS Organizations resource control policies
+
+Verify the trust policy and External ID if `sts:AssumeRole` returns `AccessDenied`. If the error persists, ask your AWS
+Organizations administrator to check for a
+[resource control policy (RCP)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)
+that denies `sts:AssumeRole` to Temporal Cloud. If that policy is `ManagedAccountResourceControlPolicy`,
+[update the default policy for the AWS project account](/troubleshooting/serverless-workers/aws#new-signup-accounts).
+
+:::
+
 ## 5. Create the Worker Deployment Version {/* #create-worker-deployment-version */}
 
 Create a [Worker Deployment Version](/production-deployment/worker-deployments/worker-versioning) whose compute

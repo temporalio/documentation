@@ -1975,7 +1975,7 @@ module.exports = {
             id: 'troubleshooting/serverless-workers/index',
           },
           items: [
-            'troubleshooting/serverless-workers/aws-lambda',
+            'troubleshooting/serverless-workers/aws',
             'troubleshooting/serverless-workers/modal',
             'troubleshooting/serverless-workers/cloud-run',
           ],
