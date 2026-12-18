@@ -225,14 +225,15 @@ See [How Sticky Execution works](/sticky-execution#how-sticky-execution-works) f
 A Query waits for any Workflow Task that's already pending or running for the Workflow Execution, including time that
 Workflow Task spends in the backlog, so the Query result reflects the Events that arrived before it.
 When no Workflow Task is pending, the Temporal Service doesn't add the Query to the backlog.
-It [sync matches](/task-queue#task-queue) the Query to the next Worker that polls with a free Workflow Task slot, so the
-Query doesn't wait for the backlog to drain.
+It [sync matches](/task-queue#task-queue) the Query to a Worker that polls with a free Workflow Task slot, ahead of
+backlog Tasks with the same or lower Priority.
 
 The Temporal Service delivers each Update in a Workflow Task.
 If a Workflow Task is already scheduled, the Update goes out with it.
 Otherwise the Temporal Service [schedules a new one](/tasks#when-workflow-tasks-scheduled).
 When no Worker has the Workflow Execution cached, that Workflow Task goes to the Task Queue.
-If no Worker is polling at that moment, the Workflow Task waits in the backlog behind the Tasks already there.
+If no Worker is polling at that moment, the Workflow Task joins the backlog.
+Its place there depends on [Priority and Fairness](/develop/task-queue-priority-fairness).
 
 When a Query or an Update reaches a Worker that doesn't have the Workflow Execution cached, the Worker replays the
 Event History before it responds.
