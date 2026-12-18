@@ -1,28 +1,39 @@
 ---
-id: aws-lambda
-title: Troubleshoot Serverless Workers on AWS Lambda
-sidebar_label: AWS Lambda
+id: aws
+title: Troubleshoot Serverless Workers on AWS
+sidebar_label: AWS
 description:
-  Diagnose and fix issues with Temporal Serverless Workers on AWS Lambda by tracing the invocation flow from Task Queue
-  to Worker execution.
-slug: /troubleshooting/serverless-workers/aws-lambda
+  Diagnose invocation failures for Temporal Serverless Workers on AWS Lambda and Amazon Bedrock AgentCore Runtime.
+slug: /troubleshooting/serverless-workers/aws
 toc_max_heading_level: 4
 tags:
   - Workers
   - Serverless
   - Troubleshooting
   - AWS Lambda
+  - Amazon Bedrock AgentCore
 ---
 
 import { ReleaseNoteHeader } from '@site/src/components';
 
-<ReleaseNoteHeader featureName="serverlessWorkersLambda" />
+<ReleaseNoteHeader featureName="serverlessWorkersLambda">
+  AWS Lambda support is in Public Preview. Amazon Bedrock AgentCore Runtime support is in Pre-release.
+</ReleaseNoteHeader>
 
-This page walks through the Serverless Worker invocation flow on AWS Lambda and helps you identify where a failure is
-occurring. For Worker Pools on GCP Cloud Run, see
+When a Task Queue needs more Worker capacity, Temporal invokes the Lambda function or Amazon Bedrock AgentCore Runtime
+endpoint configured for the Worker Deployment Version. Start with the checks for your compute provider.
+
+- For AWS Lambda, [check whether the function is being invoked](#is-lambda-invoked).
+- For AgentCore, [validate the Runtime connection](/production-deployment/worker-deployments/serverless-workers/agentcore#create-worker-deployment-version)
+  and [verify Worker startup](/production-deployment/worker-deployments/serverless-workers/agentcore#verify-worker-startup).
+
+[Update the default policy for your AWS project account](#new-signup-accounts) if it blocks Temporal from assuming
+the invocation role for Lambda or AgentCore.
+
+For Worker Pools on GCP Cloud Run, see
 [Troubleshoot Serverless Workers on GCP Cloud Run](/troubleshooting/serverless-workers/cloud-run).
 
-When a Serverless Worker invocation works correctly, the following sequence happens:
+A successful AWS Lambda invocation proceeds in this order.
 
 1. You deploy the Worker function on Lambda.
 2. You configure a [Worker Deployment Version](/worker-versioning#deployment-versions) with a compute provider. This starts a [Worker Controller Instance (WCI)](/serverless-workers#how-invocation-works) Workflow and a validation invocation of the Lambda function.
@@ -32,8 +43,6 @@ When a Serverless Worker invocation works correctly, the following sequence happ
 6. The WCI invokes the Lambda function.
 7. The Lambda function starts, the Worker connects to Temporal and polls the Task Queue.
 8. The Worker processes Tasks and shuts down gracefully.
-
-Start by determining whether the Lambda function is being invoked at all, then narrow down from there.
 
 If no check below matches what you are seeing, or they all pass, [check for AWS-side issues](#check-aws-issues).
 

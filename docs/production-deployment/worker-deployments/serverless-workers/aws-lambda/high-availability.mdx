@@ -229,7 +229,7 @@ Serverless Workers do not automatically switch functions when Lambda is unavaila
 For an outage limited to Lambda, consider these options before moving the Namespace:
 
 - **Restore the existing function or wait for Lambda to recover.** Check
-  [Lambda invocation errors](/troubleshooting/serverless-workers/aws-lambda) and monitor Task Queue backlog.
+  [Lambda invocation errors](/troubleshooting/serverless-workers/aws) and monitor Task Queue backlog.
 - **Configure a replacement function in another AWS region.** Before changing the compute configuration, verify that
   the function runs the same Worker build with the same Worker Deployment name and Build ID. Check invocation
   permissions, connectivity to the Namespace, and access to application dependencies. Then update the existing
