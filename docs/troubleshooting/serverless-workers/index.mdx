@@ -37,11 +37,12 @@ For regional compute configurations, also check the version's
 [scaling groups](/serverless-workers#scaling-groups). A group must match the Namespace's active region, or an unscoped
 default must apply. A running WCI does not by itself show that compute is configured for the active region.
 
-The WCI invokes functions on AWS Lambda and Modal. On GCP Cloud Run it resizes a long-lived Worker Pool.
+The WCI invokes a Lambda or Modal function or an Amazon Bedrock AgentCore Runtime endpoint. On GCP Cloud Run, it
+resizes a long-lived Worker Pool.
 Use the guide for your compute provider.
 
-- [**AWS Lambda**](/troubleshooting/serverless-workers/aws-lambda) - Diagnose functions that are never invoked,
-  invocation loops, and timeouts that cut Workers short.
+- [**AWS**](/troubleshooting/serverless-workers/aws) - Diagnose Lambda invocation failures and timeouts, AgentCore
+  Runtime connection issues, and IAM role errors on either provider.
 - [**GCP Cloud Run**](/troubleshooting/serverless-workers/cloud-run) - Diagnose Worker Pools that never scale up,
   impersonation and IAM failures, and instances stopped mid-Activity.
 - [**Modal** (Pre-release)](/troubleshooting/serverless-workers/modal) - Check function invocations, workspace access, and Worker logs.
