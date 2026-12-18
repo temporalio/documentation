@@ -217,8 +217,7 @@ A Task Queue backlog delays that delivery only in some cases, depending on wheth
 cached and whether a Workflow Task is already pending.
 
 When a Worker has the Workflow Execution in its cache, the Temporal Service sends Queries and Updates for that Workflow
-Execution to that Worker's [Sticky Queue](/sticky-execution).
-The Sticky Queue isn't part of the Task Queue's backlog, so a backlog on the Task Queue doesn't delay them.
+Execution to that Worker's [Sticky Queue](/sticky-execution), so they don't wait in the Task Queue's backlog.
 If that Worker doesn't pick up the Query or Update in time, the Temporal Service sends it to the Task Queue instead.
 See [How Sticky Execution works](/sticky-execution#how-sticky-execution-works) for the timeout.
 
