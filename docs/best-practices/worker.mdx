@@ -164,6 +164,7 @@ scale independently based on its workload.
 <CaptionedImage
   src="/diagrams/worker-best-practice-oms-architecture.png"
   title="Diagram showing separate Task Queues for different Workers"
+  alt="Order management system with three services, Order, Shipment, and Billing, each with its own Worker, Activities, Workflow, and API. Each service's Worker connects to the Temporal Service, which stores state in a Temporal database. The Order and Shipment APIs share a cache, and the Billing API calls a Fraud API. A web application connects users to the Order, Shipment, Billing, and Fraud APIs."
 />
 
 The following code snippet shows how the Billing Worker is set up to poll its Task Queue. The default value for

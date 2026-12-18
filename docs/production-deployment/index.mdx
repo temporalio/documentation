@@ -43,6 +43,7 @@ You can let us handle the operations of running the Temporal Service, and focus 
 <CaptionedImage
   src="/diagrams/basic-platform-topology-cloud.svg"
   title="Connect your application instances to Temporal Cloud"
+  alt="Your application runs as Workers 1 through n, each with Workflow code and Activity code, on as many servers as the load needs, in an environment you control. A network always separates your Workers from Temporal Cloud, which runs in cloud provider regions."
 />
 
 ## Run a Self-hosted Temporal Service
@@ -53,7 +54,21 @@ the [Self-hosted guide](/self-hosted-guide) to get started.
 <CaptionedImage
   src="/diagrams/basic-platform-topology-self-hosted.svg"
   title="Connect your application instances to your self-hosted Temporal Service"
+  alt="Your application runs as Workers 1 through n, each with Workflow code and Activity code, on as many servers as the load needs. The Workers connect to a self-hosted Temporal Service in an environment you control. The Temporal Server's Frontend, History, Matching, and Worker Services scale horizontally, and store data in a Cassandra, PostgreSQL, or MySQL database. Multi-Cluster Replication links Temporal Services."
 />
+
+## Compare Temporal Cloud and a self-hosted Temporal Service
+
+The following table compares who runs each part of a production deployment.
+For a feature comparison, see [Temporal's production deployment features](/evaluate/features/cloud-vs-self-hosted-features).
+
+| Consideration | Temporal Cloud | Self-hosted Temporal Service |
+| --- | --- | --- |
+| Who runs the Temporal Service | Temporal | You |
+| Where the Temporal Service runs | [AWS, GCP, and Azure regions](/evaluate/cloud/regions) | Your own on-premises or cloud-based servers |
+| How Workers connect | Over the network, through public internet endpoints or [private connectivity](/cloud/connectivity) such as AWS PrivateLink, GCP Private Service Connect, or Azure Private Link | To the Temporal Service you run |
+| Database | Managed by Temporal | [Cassandra, PostgreSQL, or MySQL](/temporal-service/persistence). SQLite is for development and testing only. |
+| Scaling | Managed by Temporal | The [Frontend, History, Matching, and Worker Services](/temporal-service/temporal-server) scale horizontally. [Multi-Cluster Replication](/self-hosted-guide/multi-cluster-replication) replicates Namespaces across Temporal Services. |
 
 ## Worker deployments
 
