@@ -27,6 +27,7 @@
     "check:py-samples": "node ./bin/check-python-samples.js",
     "check:retrieve-links": "node ./bin/check-retrieve-links.js",
     "check:retrieve-health": "node ./bin/check-retrieve-health.js",
+    "report:community-digest": "node ./bin/community-digest.js",
     "check:ts-samples": "node ./bin/check-typescript-samples.js",
     "report:retrieve-log": "node ./bin/report-retrieve-log.js",
     "report:webmcp-log": "node ./bin/report-webmcp-log.js",
