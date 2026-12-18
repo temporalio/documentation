@@ -1813,6 +1813,17 @@ module.exports = {
           items: [
             'design-patterns/polling',
             'design-patterns/long-running-activity',
+            {
+              type: 'category',
+              label: 'Kafka Consumption',
+              collapsed: true,
+              link: { type: 'doc', id: 'design-patterns/kafka-consumption' },
+              items: [
+                'design-patterns/kafka-consumption-external-application',
+                'design-patterns/kafka-consumption-consumer-workflow',
+                'design-patterns/kafka-consumption-long-running-activity',
+              ],
+            },
             'design-patterns/delayed-start',
             'design-patterns/delayed-callback',
             'design-patterns/approval',
