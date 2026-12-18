@@ -179,6 +179,8 @@ tcld apikey create \
 </Tabs>
 
 Duration specifies the time until the API key expires, for example, "30d" or "4d12h".
+Every API key needs an expiry between 24 hours and 2 years from when you create it. A shorter expiry
+fails with `expiry must be after …`, and a missing expiry fails with `invalid expiry timestamp`.
 
 A completed create command does not mean a Namespace endpoint will accept the key immediately. See
 [Allow time for API key changes to propagate](#api-key-propagation).
@@ -339,6 +341,8 @@ tcld apikey create \
 
 </TabItem>
 </Tabs>
+
+The expiry must be between 24 hours and 2 years, as for [user API keys](#generate-api-keys-with-the-cli).
 
 A completed create command does not mean a Namespace endpoint will accept the key immediately. See
 [Allow time for API key changes to propagate](#api-key-propagation).
@@ -565,8 +569,8 @@ Do not confuse environment variables, set with your shell, with temporal env opt
 
 ### Cloud Ops API
 
-To use an API key with the [Cloud Ops API](/ops), securely pass the API key in your API client. For a complete example,
-see
+To use an API key with the [Cloud Ops API](/ops), securely pass the API key in your API client. For an HTTP example,
+see [Send a request](/ops#send-a-request). For a complete gRPC example, see
 [Cloud Samples in Go](https://github.com/temporalio/cloud-samples-go/blob/main/client/api/client.go).
 
 ### Terraform provider
@@ -598,7 +602,7 @@ A: Yes, API keys expire based on the specified expiration date. Temporal recomme
 
 **Q: What's the maximum allowed expiration for an API key?**
 
-A: The maximum expiration time for an API key is 2 years.
+A: The maximum expiration time for an API key is 2 years, and the minimum is 24 hours.
 
 **Q: What happens if I misplace or lose my API bearer token/secret key?**
 

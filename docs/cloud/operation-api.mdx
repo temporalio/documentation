@@ -16,6 +16,10 @@ The Temporal Cloud Operations API, or the Cloud Ops API, is an open source, publ
 You can use the HTTP API or the gRPC API depending on how you need to integrate with your platform.
 For every operation and message, see the [HTTP API reference](https://cloud-api.docs.temporal.io/http/) and the
 [gRPC API reference](https://cloud-api.docs.temporal.io/grpc/).
+Both references need JavaScript to display. Without JavaScript, use the
+[OpenAPI 3 specification](https://cloud-api.docs.temporal.io/spec.json), the
+[HTTP reference as Markdown](https://cloud-api.docs.temporal.io/http/index.md), or the reference site's
+[llms.txt](https://cloud-api.docs.temporal.io/llms.txt).
 
 - HTTP: `https://saas-api.tmprl.cloud`
 - gRPC: `saas-api.tmprl.cloud:443`
@@ -47,6 +51,48 @@ Some common reasons you might use the API are to:
 :::note
 This *does not* allow interaction with individual Workflows or Activities via HTTP.
 :::
+
+The examples below use `curl` and read an API key from the `TEMPORAL_CLOUD_OPS_API_KEY` environment variable.
+
+#### Send a request {/* #send-a-request */}
+
+Send the API key as a bearer token. To see which identity and role a key belongs to, call `GET /cloud/current-identity`:
+
+```bash
+curl -sS https://saas-api.tmprl.cloud/cloud/current-identity \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY"
+```
+
+A request without a valid API key returns HTTP 401 with a plain-text body, such as `Jwt is missing`.
+
+To pin an [API version](#api-version-header), add the `temporal-cloud-api-version` header, such as
+`-H "temporal-cloud-api-version: <version>"`.
+
+HTTP request and response bodies use the JSON field names from the
+[OpenAPI specification](https://cloud-api.docs.temporal.io/spec.json), such as `asyncOperationId`. The gRPC API uses
+the protobuf names, such as `async_operation_id`.
+
+#### Track an asynchronous operation {/* #track-operations */}
+
+Create, update, and delete requests return an `asyncOperation` object before the change is complete. To find out when
+it finishes, poll `GET /cloud/operations/{asyncOperationId}` with the `id` from that object:
+
+```bash
+curl -sS https://saas-api.tmprl.cloud/cloud/operations/<async-operation-id> \
+  -H "Authorization: Bearer $TEMPORAL_CLOUD_OPS_API_KEY"
+```
+
+Wait for the `checkDuration` in the response between polls. Stop when `state` is one of these final states:
+
+- `STATE_FULFILLED`: the change is complete.
+- `STATE_FAILED`: the operation failed. `failureReason` says why.
+- `STATE_REJECTED`: Temporal Cloud refused the operation. `failureReason` says why.
+- `STATE_CANCELLED`: the operation was cancelled.
+
+`STATE_PENDING` and `STATE_IN_PROGRESS` mean the operation hasn't finished.
+
+Some operation types count toward the account's
+[limit on concurrent asynchronous operations](#rate-limits).
 
 ### Using gRPC
 
