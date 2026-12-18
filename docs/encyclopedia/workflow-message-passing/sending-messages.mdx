@@ -13,11 +13,13 @@ tags:
 
 import { RelatedReadContainer, RelatedReadItem } from '@site/src/components';
 
-This section will help you write clients that send messages to Workflows which includes:
+This page explains how to send messages to Workflows and how Queries and Updates reach Workers.
+It covers the following topics:
 
 - [Sending Signals](#sending-signals)
 - [Sending Updates](#sending-updates)
 - [Sending Queries](#sending-queries)
+- [How Queries and Updates reach a Worker](#message-delivery-latency)
 
 ### Sending Signals {/* #sending-signals */}
 
@@ -207,3 +209,42 @@ The `__stack_trace` Query name does not require special handling in your Workflo
 Stack Trace Queries are available only for running Workflow Executions.
 
 :::
+
+### How Queries and Updates reach a Worker {/* #message-delivery-latency */}
+
+A Query or an Update returns only after the Temporal Service delivers it to a Worker.
+A Task Queue backlog delays that delivery only in some cases, depending on whether a Worker has the Workflow Execution
+cached and whether a Workflow Task is already pending.
+
+When a Worker has the Workflow Execution in its cache, the Temporal Service sends Queries and Updates for that Workflow
+Execution to that Worker's [Sticky Queue](/sticky-execution).
+The Sticky Queue isn't part of the Task Queue's backlog, so a backlog on the Task Queue doesn't delay them.
+If that Worker doesn't pick up the Query or Update in time, the Temporal Service sends it to the Task Queue instead.
+See [How Sticky Execution works](/sticky-execution#how-sticky-execution-works) for the timeout.
+
+A Query waits for any Workflow Task that's already pending or running for the Workflow Execution, including time that
+Workflow Task spends in the backlog, so the Query result reflects the Events that arrived before it.
+When no Workflow Task is pending, the Temporal Service doesn't add the Query to the backlog.
+It [sync matches](/task-queue#task-queue) the Query to the next Worker that polls with a free Workflow Task slot, so the
+Query doesn't wait for the backlog to drain.
+
+The Temporal Service delivers each Update in a Workflow Task.
+If a Workflow Task is already scheduled, the Update goes out with it.
+Otherwise the Temporal Service [schedules a new one](/tasks#when-workflow-tasks-scheduled).
+When no Worker has the Workflow Execution cached, that Workflow Task goes to the Task Queue.
+If no Worker is polling at that moment, the Workflow Task waits in the backlog behind the Tasks already there.
+
+When a Query or an Update reaches a Worker that doesn't have the Workflow Execution cached, the Worker replays the
+Event History before it responds.
+Long Event Histories and slow Data Converters make replay take longer.
+See [High `workflow_task_replay_latency`](/troubleshooting/performance-bottlenecks#high-workflow_task_replay_latency).
+
+You can keep Query and Update latency low in these ways:
+
+- Size the Workflow cache so the Workflow Executions you Query or Update stay cached.
+  Watch the [cache hit, miss, and eviction metrics](/troubleshooting/performance-bottlenecks#caching), and tune the
+  cache as described in [Workflow cache tuning](/develop/worker-performance/workflow-cache).
+- Run enough Workers to keep Workflow Task schedule-to-start latency near zero.
+  See [Workflow Task schedule-to-start latency elevated](/troubleshooting/worker-capacity#workflow-task-schedule-to-start-latency-elevated).
+- Give latency-sensitive Workflow Executions a higher [Priority](/develop/task-queue-priority-fairness#task-queue-priority).
+  Their Workflow Tasks, Queries, and Updates then reach Workers ahead of lower-priority Tasks.
