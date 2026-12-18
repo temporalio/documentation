@@ -78,10 +78,10 @@ Validate Connection reports one of the following failure modes:
   [resource control policy (RCP)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html)
   to the account that owns the invocation role. An RCP can deny `sts:AssumeRole` to principals outside your
   organization, including Temporal's, even when the role's trust policy allows them. The failure is an ordinary
-  AssumeRole access-denied error, so it looks like a trust policy problem. If you created the account through
-  [Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options),
-  it already has an RCP that denies `sts:AssumeRole` to principals outside your organization. To fix it, see
-  [Use an account created through Sign up for AWS (new)](/production-deployment/worker-deployments/serverless-workers/aws-lambda#new-signup-accounts).
+  AssumeRole access-denied error, so it looks like a trust policy problem. An account created through
+  [Sign up for AWS (new)](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html#compare-sign-up-options)
+  has such an RCP by default. See
+  [Allow Temporal in a Sign up for AWS (new) account](/production-deployment/worker-deployments/serverless-workers/aws-lambda#new-signup-accounts).
   For any other account, ask your AWS Organizations administrator to review the RCPs attached to the account,
   its organizational units, and the organization root, and to allow the Temporal principals listed in the role's
   trust policy.
