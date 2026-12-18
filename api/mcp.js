@@ -42,10 +42,36 @@ function send(response, status, body) {
   response.status(status).send(body === undefined ? undefined : JSON.stringify(body));
 }
 
-// Vercel parses a JSON body when the content type says so. Anything else, or a
-// body that failed to parse, arrives as a string or undefined.
+// A batch may hold at most this many messages, and at most one tools/call, so
+// one POST costs no more than one search or one feedback write. Without the
+// limits, a single request could carry thousands of tool calls past the
+// per-request firewall rate limit. MCP 2025-06-18 drops batching; the cap keeps
+// it for clients on 2025-03-26 and earlier.
+const MAX_BATCH = 10;
+const MAX_TOOL_CALLS = 1;
+
+// Only application/json is accepted. A browser can send text/plain, or no
+// content type, from any page without a CORS preflight, which would let a page
+// spend the Kapa quota through its visitors' browsers. application/json needs a
+// preflight, and OPTIONS gets 405, so the browser never sends the POST.
+function isJson(request) {
+  const type = String(header(request, 'content-type') || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  return type === 'application/json';
+}
+
+// Vercel parses a JSON body when the content type says so, and its getter
+// throws on a body that doesn't parse. A body that arrives as a string is
+// parsed here. Returns undefined for anything that isn't JSON.
 function readBody(request) {
-  const { body } = request;
+  let body;
+  try {
+    ({ body } = request);
+  } catch {
+    return undefined;
+  }
   if (typeof body === 'string') {
     try {
       return JSON.parse(body);
@@ -69,6 +95,15 @@ module.exports = async (request, response) => {
         message:
           'Use POST with a JSON-RPC message. This is the Temporal Docs MCP Server, which needs no sign-in: add https://docs.temporal.io/api/mcp to an MCP client. For setup instructions, see https://docs.temporal.io/with-ai#temporal-docs-mcp-server.',
       },
+    });
+    return;
+  }
+
+  if (!isJson(request)) {
+    send(response, 415, {
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: ERRORS.invalidRequest, message: 'Send the JSON-RPC message with Content-Type: application/json.' },
     });
     return;
   }
@@ -110,6 +145,22 @@ module.exports = async (request, response) => {
   if (batch && message.length === 0) {
     send(response, 400, { jsonrpc: '2.0', id: null, error: { code: ERRORS.invalidRequest, message: 'Empty batch.' } });
     return;
+  }
+  // The whole batch is refused, not only the extra calls, so nothing in it runs.
+  if (batch) {
+    const toolCalls = message.filter((item) => item?.method === 'tools/call').length;
+    if (message.length > MAX_BATCH || toolCalls > MAX_TOOL_CALLS) {
+      const limits = `at most ${MAX_BATCH} messages and ${MAX_TOOL_CALLS} tools/call`;
+      send(response, 400, {
+        jsonrpc: '2.0',
+        id: null,
+        error: {
+          code: ERRORS.invalidRequest,
+          message: `A batch may hold ${limits}. Send each tool call in its own request.`,
+        },
+      });
+      return;
+    }
   }
   const responses = (await Promise.all((batch ? message : [message]).map((item) => handleMessage(item, { search, feedback })))).filter(Boolean);
 

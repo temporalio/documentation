@@ -70,7 +70,8 @@ Similarly, removing [Heartbeats](/encyclopedia/detecting-activity-failures#activ
 
 ### Excessive Activity Heartbeats
 
-Each Heartbeat counts as one Action.
+Each Heartbeat that reaches the Temporal Service counts as one Action.
+The SDK [throttles](/encyclopedia/detecting-activity-failures#throttling) Heartbeats to at most one per throttle interval, so calling Heartbeat more often doesn't add Actions. The Heartbeat Timeout sets the throttle interval, so it controls how often Heartbeats are sent.
 Only use Heartbeats for long-running Activities (10+ minutes) where you need to detect Worker failures and track progress.
 Short-running Activities that complete in seconds or minutes don't need Heartbeats.
 See [Activity Heartbeat documentation](/encyclopedia/detecting-activity-failures#which-activities-should-heartbeat) for guidance.
@@ -89,7 +90,7 @@ Focus optimization efforts on what's driving costs with a specific workload:
 
 - [Many Activities per Workflow](https://temporal.io/blog/how-many-activities-should-i-use-in-my-temporal-workflow)
 - Frequent [Signals, Queries, or Updates](/encyclopedia/workflow-message-passing#choosing-messages)
-- Long-running Activities with [Heartbeats](/cloud/worker-health#manage-worker-heartbeating)
+- Long-running Activities with [Heartbeats](/encyclopedia/detecting-activity-failures#activity-heartbeat)
 - High [Activity retry rates](/demos/activity-retry-simulator)
 - Extensive Query usage
 
@@ -253,12 +254,16 @@ Adjust based on operational and compliance requirements.
 
 See [Namespace retention documentation](/temporal-service/temporal-server#retention-period) for configuration details.
 
-#### Workflow export
+#### Export closed Executions {/* #export */}
 
-Temporal Cloud supports exporting Event Histories to external storage for compliance while maintaining shorter retention periods.
-Note that Workflow export costs one Action per export.
+<a id="workflow-export"></a>
 
-See the [Workflow History export documentation](/cloud/export) for more details.
+Temporal Cloud supports exporting closed Executions to external storage for compliance while maintaining shorter retention periods.
+Each exported Workflow Execution costs one Action.
+Export sinks also export closed Standalone Activity Executions by default, at 0.25 Actions each, billed starting February 1, 2027.
+To export Workflow Executions only, see [Choose which Executions to export](/cloud/export#execution-types).
+
+See [Export closed Executions](/cloud/export) for more details.
 Alternatively, if you are looking to do analysis on closed Workflow Executions, [review this blog post to learn how to gain insights from exported Event Histories](https://temporal.io/blog/get-insights-from-workflow-histories-export-on-temporal-cloud).
 
 ## Validation

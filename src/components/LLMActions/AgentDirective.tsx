@@ -15,8 +15,10 @@ import styles from './AgentDirective.module.css';
  * directive has to appear there too.
  *
  * Hidden with the clip-rect technique rather than `display: none`, which some
- * scrapers strip. `aria-hidden` keeps it out of screen reader output, and
- * `data-nosnippet` keeps it out of search result snippets. Algolia excludes it
+ * scrapers strip. `inert` keeps it out of screen reader output and takes its
+ * links out of the keyboard tab order (`aria-hidden` alone left two invisible
+ * focusable links on every page), and `data-nosnippet` keeps it out of search
+ * result snippets. Algolia excludes it
  * via the crawler's `excludeSelectors` (see MARKDOWN_PIPELINE.md).
  */
 export default function AgentDirective(): JSX.Element | null {
@@ -31,7 +33,7 @@ export default function AgentDirective(): JSX.Element | null {
   const markdownPath = (frontMatter as { llm_exclude?: string }).llm_exclude ? null : getMarkdownPath(metadata.permalink);
 
   return (
-    <div className={styles.agentDirective} aria-hidden="true" data-nosnippet>
+    <div className={styles.agentDirective} inert data-nosnippet>
       For the complete documentation index, see <a href="/llms.txt">/llms.txt</a>.
       {markdownPath && (
         <>
