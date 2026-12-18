@@ -197,6 +197,8 @@ This design puts the following constraints on the Workflow implementation:
 
 - Do not use any mutable global variables because multiple instances of Workflows are executed in parallel.
 - Do not call any non-deterministic functions like non seeded random or `UUID` directly from the Workflow code.
+  To get a UUID, use `yield Workflow::uuid()`, `yield Workflow::uuid4()`, or `yield Workflow::uuid7()`. Each one records
+  the value with a [Side Effect](/develop/php/workflows/side-effects) and returns a promise.
 
 Always do the following in the Workflow implementation code:
 

@@ -112,6 +112,8 @@ a Closed status. Two of the three values are these same operations:
 - **Abandon**: the child isn't affected.
 
 Each child sets its own policy, so a parent can terminate some children, cancel others, and leave the rest running.
+In the PHP SDK, canceling the parent can also cancel Abandon children unless you
+[change a feature flag](/develop/php/workflows/child-workflows#keep-abandoned-children).
 
 ## Related controls
 
