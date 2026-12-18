@@ -1,0 +1,133 @@
+{
+  "guide": "docs/guides/worker-execution-affinity.mdx",
+  "_notes": "Created 2026-12-16 against the structural revision (Code Sandwich with # filename headers). Run is skipped, so claims are code or unverifiable. General statements about Temporal timeouts belong to docs-fact-sweep; these claims are about what this guide's Workflow does with its own settings.",
+  "claims": [
+    {
+      "id": "two-queues-per-worker",
+      "where": "Step 3: Run the Worker on the shared and unique queues",
+      "quote": "`shared_worker` polls the shared queue and handles only `get_available_task_queue` requests from Workflows.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "main creates shared_worker on FILE_PROCESSING_SHARED_QUEUE with only get_available_task_queue, and unique_worker on UNIQUE_WORKER_TASK_QUEUE with download_file, process_file, and upload_file, and runs both with asyncio.gather.",
+      "code_files": [
+        "worker_file_processing.py"
+      ],
+      "code_hash": "b2538e9e512b"
+    },
+    {
+      "id": "unique-name-once",
+      "where": "Step 2: Write the file-processing Activities",
+      "quote": "The name is generated once, when the module loads, so every Activity in this process sees the same value.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "UNIQUE_WORKER_TASK_QUEUE is a module-level constant built from one uuid.uuid4() call.",
+      "code_files": [
+        "worker_file_processing.py"
+      ],
+      "code_hash": "b2538e9e512b"
+    },
+    {
+      "id": "4xx-non-retryable",
+      "where": "Step 2: Write the file-processing Activities",
+      "quote": "the Activity converts a 4xx error into a non-retryable `ApplicationError`",
+      "method": "code",
+      "verdict": "true",
+      "reason": "download_file catches HTTPStatusError and raises ApplicationError(non_retryable=True) for 400-499; other statuses are re-raised.",
+      "code_files": [
+        "worker_file_processing.py"
+      ],
+      "code_hash": "b2538e9e512b"
+    },
+    {
+      "id": "heartbeat-every-second",
+      "where": "Step 2: Write the file-processing Activities",
+      "quote": "sends a Heartbeat every second so that a Worker crash is detected quickly",
+      "method": "code",
+      "verdict": "true",
+      "reason": "process_file sleeps heartbeat_interval = 1 second between heartbeats for processing_duration = 3 seconds.",
+      "code_files": [
+        "worker_file_processing.py"
+      ],
+      "code_hash": "b2538e9e512b"
+    },
+    {
+      "id": "upload-cleanup",
+      "where": "Step 2: Write the file-processing Activities",
+      "quote": "the Activity removes both the processed file and the original download",
+      "method": "code",
+      "verdict": "true",
+      "reason": "upload_file derives original_path by removing \".processed\" and calls os.remove on both paths, ignoring FileNotFoundError.",
+      "code_files": [
+        "worker_file_processing.py"
+      ],
+      "code_hash": "b2538e9e512b"
+    },
+    {
+      "id": "same-queue-every-activity",
+      "where": "Step 4: Route the Workflow's Activities to one Worker",
+      "quote": "Every Activity sets `task_queue=unique_queue`, which keeps the file on one Worker's disk from download to upload.",
+      "method": "code",
+      "verdict": "true",
+      "reason": "download_file, process_file, and upload_file are all executed with task_queue=unique_queue from get_available_task_queue.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "e826ad7725db"
+    },
+    {
+      "id": "three-attempts",
+      "where": "Step 4: Route the Workflow's Activities to one Worker",
+      "quote": "All Workers fail** → Loop exhausts max attempts → Workflow fails after 3 attempts",
+      "method": "code",
+      "verdict": "true",
+      "reason": "max_worker_attempts = 3; on the last attempt the except block re-raises, failing the Workflow. Between attempts it waits 10 seconds with workflow.sleep.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "e826ad7725db"
+    },
+    {
+      "id": "crash-mid-activity-30s",
+      "where": "Step 4: Route the Workflow's Activities to one Worker",
+      "quote": "Worker crashes mid-Activity** → Detected by `heartbeat_timeout` (30s) → Exception caught by try/except → Workflow retries on new Worker",
+      "method": "code",
+      "verdict": "false",
+      "reason": "The Activities set no Retry Policy, so the default (unlimited attempts) applies. A Heartbeat Timeout fails only the attempt; the next attempt is scheduled on the same unique queue, which the crashed Worker no longer polls, and only the 5-minute schedule_to_start_timeout (never retried) fails the Activity. The Workflow sees the error after about 5.5 minutes, not 30 seconds. The same applies to the 'Heartbeat Timeout (fastest)' item, which says the Activity fails within seconds.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "e826ad7725db"
+    },
+    {
+      "id": "crash-before-pickup",
+      "where": "Step 4: Route the Workflow's Activities to one Worker",
+      "quote": "Worker crashes before picking up Task** → Detected by `schedule_to_start_timeout` (5 min) → Exception caught → Workflow retries on new Worker",
+      "method": "code",
+      "verdict": "true",
+      "reason": "Each file Activity sets schedule_to_start_timeout=5 minutes; that timeout isn't retried, so the ActivityError reaches the except block, which starts a new attempt with a fresh get_available_task_queue call.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "e826ad7725db"
+    },
+    {
+      "id": "retry-different-worker",
+      "where": "Step 4: Route the Workflow's Activities to one Worker",
+      "quote": "the Workflow doesn't retry on the failed Worker's queue, but instead requests a new unique queue from a healthy Worker",
+      "method": "code",
+      "verdict": "false",
+      "reason": "A new attempt calls get_available_task_queue on the shared queue, and any Worker polling it can answer, including the Worker whose attempt just failed if it's still running (for example, after a non-retryable 4xx in download_file). Nothing excludes the previous queue, so the retry can land on the same Worker. Only a crashed Worker is excluded, because it no longer polls.",
+      "code_files": [
+        "workflows.py"
+      ],
+      "code_hash": "e826ad7725db"
+    },
+    {
+      "id": "execution-time-80",
+      "where": "Outcomes",
+      "quote": "Reduced execution time by 80%+ for Workflows processing large files",
+      "method": "unverifiable",
+      "reason": "No measurement in the guide; depends on file sizes, network, and storage."
+    }
+  ]
+}
