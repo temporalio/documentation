@@ -41,15 +41,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ ! "$CLI_RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Refusing to generate CLI docs for '${CLI_RELEASE_TAG}': expected a released CLI version of the form vX.Y.Z."
-            exit 1
-          fi
           release_json="$(gh api "repos/temporalio/cli/releases/tags/${CLI_RELEASE_TAG}")"
           if [[ "$(jq -r '.prerelease' <<<"$release_json")" != "false" ]] ||
              [[ "$(jq -r '.draft' <<<"$release_json")" != "false" ]]; then
             echo "::notice::temporalio/cli ${CLI_RELEASE_TAG} is a draft or pre-release; skipping docs generation."
             exit 0
+          fi
+          if [[ ! "$CLI_RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Refusing to generate CLI docs for '${CLI_RELEASE_TAG}': expected a released CLI version of the form vX.Y.Z."
+            exit 1
           fi
           echo "released=true" >> "$GITHUB_OUTPUT"
 
