@@ -134,7 +134,9 @@ Cancellation is cooperative: the Go SDK cancels the Activity's context, and your
 
 `activity.RecordHeartbeat` doesn't return a value, so it can't tell you about the Cancellation. Check `ctx.Done()` or
 `ctx.Err()` instead. A Heartbeat recorded with the canceled context fails, and the Go SDK logs a
-`RecordActivityHeartbeat with error` warning that includes `context canceled`.
+`RecordActivityHeartbeat with error` warning that includes `context canceled`. The Temporal Service doesn't receive
+these Heartbeats. If the Activity has a Heartbeat Timeout and keeps running after Cancellation, it fails with a
+Heartbeat Timeout once that timeout passes after its last successful Heartbeat.
 
 ## Reset a Workflow Execution {/* #reset */}
 
