@@ -1,0 +1,154 @@
+---
+id: locus
+title: Locus integration
+sidebar_label: Locus
+tags:
+  - Python SDK
+  - Temporal SDKs
+description:
+  Run a Locus agent in a Python Workflow, look up an order through an Activity, and inspect the model and tool calls in Event History.
+---
+
+import { ReleaseNoteHeader } from '@site/src/components';
+
+<ReleaseNoteHeader type="prerelease" />
+
+Use the Temporal Plugin for [Locus](https://github.com/oracle/locus) to run an agent that looks up an order's status.
+You can inspect each model and tool call in the Workflow Execution's Event History.
+
+## Install the integration
+
+Use Python 3.11 or later and leave the Temporal development server running at `localhost:7233`.
+For setup instructions, follow the [Python quickstart](/develop/python/set-up-your-local-python).
+
+Install `temporalio-locus`, which you import as `temporalio.locus`, and the `locus-sdk[oci]` extra for Oracle Cloud
+Infrastructure (OCI) Generative AI. For supported versions, see the
+[upstream dependency requirements](https://github.com/temporalio/ai-integrations/blob/main/python/locus/pyproject.toml).
+
+```bash
+python -m pip install temporalio-locus "locus-sdk[oci]"
+```
+
+In the shell where you run the Worker, set `OCI_PROFILE` to a profile in `~/.oci/config`, `OCI_REGION` to a region that
+serves `openai.gpt-5.5`, and `OCI_COMPARTMENT_ID` to your compartment OCID. For authentication setup, see the
+[Locus OCI provider guide](https://github.com/oracle/locus/blob/main/docs/how-to/configure-providers.md#oci-generative-ai).
+
+```bash
+export OCI_PROFILE=DEFAULT
+export OCI_REGION=us-chicago-1
+export OCI_COMPARTMENT_ID="your-compartment-ocid"
+```
+
+## Run the order lookup agent
+
+Save the following script as `locus_support.py`.
+The `lookup_order` Activity returns a sample status. In your application, it can read from an order API or database.
+
+```python
+import asyncio
+from datetime import timedelta
+
+from locus.agent import Agent
+from locus.models import get_model
+from temporalio import activity, workflow
+from temporalio.client import Client
+from temporalio.locus import LocusPlugin, TemporalModel, activity_as_tool
+from temporalio.worker import Worker
+
+
+@activity.defn
+async def lookup_order(order_id: str) -> str:
+    """Return the current status of an order."""
+    return f"Order {order_id} has shipped."
+
+
+@workflow.defn
+class SupportWorkflow:
+    @workflow.run
+    async def run(self, prompt: str) -> str:
+        agent = Agent(
+            model=TemporalModel("default", start_to_close_timeout=timedelta(seconds=60)),
+            tools=[
+                activity_as_tool(lookup_order, start_to_close_timeout=timedelta(seconds=30))
+            ],
+            system_prompt="Use the lookup_order tool to check the order status before answering.",
+        )
+        result = await agent.arun(prompt)
+        return result.message or ""
+
+
+async def main() -> None:
+    plugin = LocusPlugin(models={"default": lambda: get_model("oci:openai.gpt-5.5")})
+    client = await Client.connect("localhost:7233", plugins=[plugin])
+    async with Worker(
+        client,
+        task_queue="locus-support",
+        workflows=[SupportWorkflow],
+        activities=[lookup_order],
+    ):
+        result = await client.execute_workflow(
+            SupportWorkflow.run,
+            "What happened to order ORD-7842?",
+            id="locus-support-1",
+            task_queue="locus-support",
+        )
+        print(result)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+Run `python locus_support.py`. The agent answers that order `ORD-7842` has shipped.
+
+## Inspect Event History
+
+In the local Temporal Web UI at `http://localhost:8233`, open the Workflow Execution with ID `locus-support-1`.
+In Event History, find the first `locus_model_complete` Activity and check that it requests a `lookup_order` call.
+The `lookup_order` Activity returns the status. The second `locus_model_complete` Activity uses that result to produce
+the answer.
+
+You can also view the events with the Temporal CLI.
+
+```bash
+temporal workflow show --workflow-id locus-support-1
+```
+
+## Set timeouts and retries
+
+Wrap tools that call an API or read a database in `activity_as_tool` to run them as Activities.
+`TemporalModel` also runs model calls as Activities.
+The agent loop and tools you pass directly to `Agent` run as part of the Workflow Definition. Keep those tools
+deterministic. The Worker calls the model factory registered as `default` on the Client. Configure provider credentials
+on the Worker to keep them out of Workflow inputs and Event History.
+
+Set `start_to_close_timeout` on `TemporalModel` and `activity_as_tool` to limit each attempt. Temporal uses their
+`retry_policy` settings to retry eligible failures. During replay, the Workflow uses completed Activity results from
+Event History.
+For option details, see [Activity timeouts and Retry Policies](/develop/python/activities/timeouts).
+
+## Call MCP tools
+
+Install `temporalio-locus[mcp]` and register an `mcp.Client` factory by name in `LocusPlugin(mcp_clients=...)`.
+In the Workflow, pass a `TemporalMCPClient` with that name to `Agent(mcp_servers=[...])`.
+Tool discovery and calls run as Activities. See the
+[upstream MCP example](https://github.com/temporalio/ai-integrations/blob/main/python/locus/tests/test_mcp.py).
+
+## Stream live tokens
+
+Create a `WorkflowStream` in your Workflow. Set `streaming_topic` on `TemporalModel`, then call
+`agent.run(prompt, stream_tokens=True)`.
+The model Activity publishes chunks as they arrive, and a `WorkflowStreamClient` can subscribe to the topic.
+See [Workflow Streams in Python](/develop/python/workflows/workflow-streams).
+
+If you use `final_answer_verifier` with `hold_final_answer_tokens=True`, leave `streaming_topic` unset.
+Live token publishing fails with this combination because the model Activity would publish before the verifier accepts
+the answer. Publish the chunks yielded by the agent from the Workflow after verification. See the
+[upstream streaming examples](https://github.com/temporalio/ai-integrations/blob/main/python/locus/tests/test_live_streaming.py).
+
+## Wait for human input
+
+With `completion_mode="explicit"`, the agent can call `ask_user` and yield an `InterruptEvent` with a question.
+Store the question in the Workflow so a caller can read it with a Query. Wait for a Signal handler to store the answer,
+then pass it to `agent.resume()`. See the
+[upstream human input example](https://github.com/temporalio/ai-integrations/blob/main/python/locus/tests/test_human_approval.py).
