@@ -326,9 +326,11 @@ If the Worker crashes, the attempt times out one Heartbeat Timeout after the las
 If the Activity code hangs but the Worker keeps running, the Worker still sends the code's last Heartbeat when the throttle interval ends.
 The attempt then times out between one and about 1.8 Heartbeat Timeouts after the code last called Heartbeat.
 
-The Worker sends each Heartbeat when the [throttle interval](#throttling) ends, at 80% of the Heartbeat Timeout, so the Heartbeat has the remaining 20% to reach the Temporal Service and be recorded.
+A Heartbeat must reach the Temporal Service and be recorded within the Heartbeat Timeout minus the time since the Worker sent the previous one.
+With the default Worker options, and Activity code that calls Heartbeat at least once per [throttle interval](#throttling), the Worker sends each Heartbeat when the interval ends, at 80% of the Heartbeat Timeout.
+That leaves the remaining 20%.
 For a 10-second Heartbeat Timeout, that's 2 seconds.
-Above 75 seconds, the [throttle interval](#throttling) is capped at 60 seconds, so a Heartbeat has the Heartbeat Timeout minus 60 seconds.
+Above 75 seconds, the throttle interval is capped at 60 seconds, so a Heartbeat has the Heartbeat Timeout minus 60 seconds.
 
 A Heartbeat can arrive late, timing out an attempt that's still working, even when the Worker is healthy and the Activity code Heartbeats on time.
 The usual causes are:
