@@ -70,7 +70,8 @@ Similarly, removing [Heartbeats](/encyclopedia/detecting-activity-failures#activ
 
 ### Excessive Activity Heartbeats
 
-Each Heartbeat counts as one Action.
+Each Heartbeat that reaches the Temporal Service counts as one Action.
+The SDK [throttles](/encyclopedia/detecting-activity-failures#throttling) Heartbeats to at most one per throttle interval, so calling Heartbeat more often doesn't add Actions. The Heartbeat Timeout sets the throttle interval, so it controls how often Heartbeats are sent.
 Only use Heartbeats for long-running Activities (10+ minutes) where you need to detect Worker failures and track progress.
 Short-running Activities that complete in seconds or minutes don't need Heartbeats.
 See [Activity Heartbeat documentation](/encyclopedia/detecting-activity-failures#which-activities-should-heartbeat) for guidance.
@@ -89,7 +90,7 @@ Focus optimization efforts on what's driving costs with a specific workload:
 
 - [Many Activities per Workflow](https://temporal.io/blog/how-many-activities-should-i-use-in-my-temporal-workflow)
 - Frequent [Signals, Queries, or Updates](/encyclopedia/workflow-message-passing#choosing-messages)
-- Long-running Activities with [Heartbeats](/cloud/worker-health#manage-worker-heartbeating)
+- Long-running Activities with [Heartbeats](/encyclopedia/detecting-activity-failures#activity-heartbeat)
 - High [Activity retry rates](/demos/activity-retry-simulator)
 - Extensive Query usage
 

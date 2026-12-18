@@ -60,7 +60,7 @@ Only callers attached to an Operation receive its result. While the approval is 
 
 ### An Activity-backed Operation that will not cancel
 
-Cancellation doesn't interrupt an Activity. Without heartbeats and a heartbeat timeout, a cancellation request has no effect and the Operation runs to its timeout. Let the resulting cancellation exception propagate: a cancelled Activity is not retried, but one that swallows the cancellation and throws an ordinary failure is. See [Activity cancellation](/activity-execution#cancellation).
+Cancellation doesn't interrupt an Activity. Without heartbeats, a cancellation request has no effect and the Operation runs to its timeout. Let the resulting cancellation exception propagate: a cancelled Activity is not retried, but one that swallows the cancellation and throws an ordinary failure is. See [Activity cancellation](/activity-execution#cancellation).
 
 ### Duplicate side effects on retry
 

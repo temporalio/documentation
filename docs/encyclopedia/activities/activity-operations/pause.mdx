@@ -47,6 +47,11 @@ The SDK indicates a pause by raising an exception or canceling the Activity's co
 An Activity without Heartbeat can keep running after you pause it. If the attempt succeeds, Temporal delivers the
 result as usual. If the attempt fails with retries remaining, Pause holds the next attempt.
 
+Pausing doesn't move the Heartbeat deadline. A paused Activity doesn't time out on its
+[Heartbeat Timeout](/encyclopedia/detecting-activity-failures#after-a-heartbeat-timeout), but the deadline stays at its
+last recorded Heartbeat plus the Heartbeat Timeout. If you unpause after that deadline while an attempt is still
+running, the attempt times out immediately and the next attempt starts.
+
 ## CLI usage
 
 ```bash
