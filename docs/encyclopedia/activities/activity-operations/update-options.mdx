@@ -34,6 +34,10 @@ and Task Queue. Only the fields you specify are changed. All other options remai
   is regenerated with the updated configuration.
 - **If the Activity is currently running,** settings such as Task Queue apply to the next attempt. The in-flight
   execution isn't interrupted.
+- **A new Heartbeat Timeout applies to the running attempt right away.** The Temporal Service recomputes the attempt's
+  Heartbeat deadline, but the Worker keeps the throttle interval of the original timeout. Shortening the Heartbeat
+  Timeout can therefore time out the attempt. See
+  [Give Heartbeats more time](/troubleshooting/activity-heartbeat-timeouts#lengthen-timeout).
 - **If the Activity is paused,** settings such as Task Queue apply to the next attempt after you unpause it.
 - **Update the Schedule-To-Close Timeout to change the deadline immediately,** even while the Activity is paused. See
   [when a paused Activity can time out](/activity-operations/pause#what-happens-when-you-pause-an-activity).

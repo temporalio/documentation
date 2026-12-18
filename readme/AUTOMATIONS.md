@@ -76,6 +76,8 @@ the `Vercel` check, so every job in this table can be merged past.
 
 `notify-automation-failures.yml` posts to Slack when a workflow that has nowhere else to report fails. Pull request
 checks are deliberately excluded, since they already surface on the pull request.
+CLI Docs Update skips generation successfully when its CLI release is still a draft or pre-release, including releases
+with suffixed tags. Release lookup errors, invalid published release tags, and generation failures still fail the workflow.
 
 Two things to know:
 

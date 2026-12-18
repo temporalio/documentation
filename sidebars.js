@@ -1958,6 +1958,7 @@ module.exports = {
         id: 'troubleshooting/index',
       },
       items: [
+        'troubleshooting/activity-heartbeat-timeouts',
         'troubleshooting/blob-size-limit-error',
         'troubleshooting/deadline-exceeded-error',
         'troubleshooting/last-connection-error',
@@ -1975,7 +1976,7 @@ module.exports = {
             id: 'troubleshooting/serverless-workers/index',
           },
           items: [
-            'troubleshooting/serverless-workers/aws-lambda',
+            'troubleshooting/serverless-workers/aws',
             'troubleshooting/serverless-workers/modal',
             'troubleshooting/serverless-workers/cloud-run',
           ],
