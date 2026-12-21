@@ -36,7 +36,7 @@
       "where": "Step 9: Inspect Activities in place of Flower",
       "quote": "If you ran the scripts from Steps 6, 7, and 8, the output shows three executions",
       "method": "unverifiable",
-      "reason": "The harness doesn't run the Step 8 '(updated)' execute_activity.py, so its run lists two executions. By hand on 2026-12-07, running Steps 6, 7, and 8 in order and then Step 9 printed welcome-email-42, welcome-email-delay, welcome-email-42 and 'Total activities: 3'."
+      "reason": "The harness runs only Steps 6, 7, and 9, so its run lists two executions. The code repo's test_inspect_lists_three_executions runs Steps 6, 7, and 8 and then Step 9, and asserts welcome-email-42, welcome-email-delay, welcome-email-42 and 'Total activities: 3'."
     },
     {
       "id": "no-workflow-code",
@@ -52,7 +52,7 @@
         "start_activity.py",
         "inspect_activities.py"
       ],
-      "code_hash": "45a6c6cc5321"
+      "code_hash": "bf390e120d9b"
     },
     {
       "id": "single-dataclass-arg",
@@ -64,7 +64,7 @@
       "code_files": [
         "my_activity.py"
       ],
-      "code_hash": "6fb7d7dc69f9"
+      "code_hash": "f87a4ab18b22"
     },
     {
       "id": "sync-activity-thread-pool",
@@ -77,7 +77,7 @@
         "my_activity.py",
         "worker.py"
       ],
-      "code_hash": "0296a4b4fc31"
+      "code_hash": "f9a969268c97"
     },
     {
       "id": "shared-task-queue",
@@ -92,7 +92,7 @@
         "start_activity.py",
         "inspect_activities.py"
       ],
-      "code_hash": "c83a7a683f59"
+      "code_hash": "c34077cc35da"
     },
     {
       "id": "step7-different-id",
@@ -105,7 +105,7 @@
         "execute_activity.py",
         "start_activity.py"
       ],
-      "code_hash": "87f099b0ab4c"
+      "code_hash": "e5ea1e9d184c"
     },
     {
       "id": "mock-never-fails",
@@ -117,14 +117,14 @@
       "code_files": [
         "my_activity.py"
       ],
-      "code_hash": "6fb7d7dc69f9"
+      "code_hash": "f87a4ab18b22"
     },
     {
       "id": "max-attempts-matches-celery",
       "where": "Step 8: Migrate task retries to a Retry Policy",
       "quote": "you'll set `maximum_attempts` to 6, which mimics Celery's `max_retries` of 5",
       "method": "unverifiable",
-      "reason": "The Step 8 '(updated)' execute_activity.py isn't extracted. By hand: it sets maximum_attempts=6, and the Celery task in Step 4 sets max_retries=5."
+      "reason": "The Celery task in Step 4 isn't extracted, so the comparison can't be checked from code. By hand: execute_activity_with_retry.py sets maximum_attempts=6, and the Celery task sets max_retries=5."
     },
     {
       "id": "non-retryable-type-matches",

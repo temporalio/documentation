@@ -58,11 +58,12 @@ Your project will grow into the following files as you work through the tutorial
 
 ```
 temporal-standalone/
-├── my_activity.py        # The Activity (your former Celery task)
-├── worker.py             # Runs the Worker
-├── execute_activity.py   # Runs the Activity and waits for the result
-├── start_activity.py     # Starts the Activity without waiting
-└── inspect_activities.py # Lists and counts Activities
+├── my_activity.py                 # The Activity (your former Celery task)
+├── worker.py                      # Runs the Worker
+├── execute_activity.py            # Runs the Activity and waits for the result
+├── execute_activity_with_retry.py # Runs the Activity with a Retry Policy
+├── start_activity.py              # Starts the Activity without waiting
+└── inspect_activities.py          # Lists and counts Activities
 ```
 
 With the directory in place, you can install the tools you need.
@@ -136,8 +137,9 @@ def send_welcome_email(self, user_id):
 
 Create `my_activity.py` and add the Temporal equivalent:
 
-```python
-# my_activity.py
+<!--SNIPSTART python-guide-celery-my-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/my_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/my_activity.py)
+```py
 from dataclasses import dataclass
 from temporalio import activity
 
@@ -172,6 +174,7 @@ def send_welcome_email(input: WelcomeEmailInput) -> str:
     deliver_email(user.email, "Welcome!")
     return f"sent to {user.email}"
 ```
+<!--SNIPEND-->
 
 Two changes are worth noting. First, the retry boilerplate is gone: you no longer catch `TransientError` or call `self.retry()`, because Temporal retries a failed Activity automatically. You will configure how it retries in Step 8. Second, the Activity takes a single `dataclass` argument instead of positional parameters. Passing one structured argument is the recommended Temporal pattern, because it lets you add fields later without breaking callers.
 
@@ -183,8 +186,9 @@ Just as `celery worker` pulls jobs from a broker, a Temporal Worker polls a Task
 
 Create `worker.py`:
 
-```python
-# worker.py
+<!--SNIPSTART python-guide-celery-worker-->
+[python-sandbox/guides/celery-to-standalone-activity/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/worker.py)
+```py
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
@@ -210,6 +214,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 The `task_queue` name is the routing key that ties your Worker and your invocation scripts together, similar to a Celery queue name. Because your Activity is a synchronous function, you pass a `ThreadPoolExecutor` as the `activity_executor`; `max_workers` controls how many Activities run concurrently, much like Celery's `--concurrency` flag.
 
@@ -227,8 +232,9 @@ In Celery, running a task and waiting for its result looks like `send_welcome_em
 
 Create `execute_activity.py`:
 
-```python
-# execute_activity.py
+<!--SNIPSTART python-guide-celery-execute-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/execute_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/execute_activity.py)
+```py
 import asyncio
 from datetime import timedelta
 
@@ -253,6 +259,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 
@@ -277,8 +284,9 @@ Celery's `.delay()` is fire-and-forget: it enqueues the task and returns immedia
 
 Create `start_activity.py`:
 
-```python
-# start_activity.py
+<!--SNIPSTART python-guide-celery-start-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/start_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/start_activity.py)
+```py
 import asyncio
 from datetime import timedelta
 
@@ -307,6 +315,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 
@@ -329,10 +338,11 @@ In Celery, retries are your responsibility: you set `max_retries` and call `self
 
 However, if you want to replicate the Celery workflow exactly, migrating means adding a limit back in to match Celery's `max_retries`. In this step, you will attach a retry policy to the invocation. Note that Celery counts *retries* after the first attempt, whereas Temporal counts total attempts. Therefore, you'll set `maximum_attempts` to 6, which mimics Celery's `max_retries` of 5.
 
-Update `execute_activity.py` to pass a `retry_policy`:
+Create `execute_activity_with_retry.py`, a copy of `execute_activity.py` that adds a `retry_policy` argument:
 
-```python
-# execute_activity.py (updated)
+<!--SNIPSTART python-guide-celery-execute-activity-with-retry-->
+[python-sandbox/guides/celery-to-standalone-activity/execute_activity_with_retry.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/execute_activity_with_retry.py)
+```py
 import asyncio
 from datetime import timedelta
 
@@ -363,6 +373,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Here, `maximum_attempts=6` is similar to Celery's `max_retries`, and `maximum_interval` caps the backoff between attempts. The `non_retryable_error_types` list names errors that should fail immediately without retrying — the equivalent of *not* calling `self.retry()` for a permanent failure. To raise such an error from the Activity, use `ApplicationError` with `non_retryable=True` in `my_activity.py`:
 
@@ -379,6 +390,12 @@ def send_welcome_email(input: WelcomeEmailInput) -> str:
     return f"sent to {user.email}"
 ```
 
+With the Worker from Step 5 still running, run the script:
+
+```bash
+python execute_activity_with_retry.py
+```
+
 Because the mock `deliver_email` in this tutorial never fails, the happy path completes on the first attempt. To watch a retry happen, make `deliver_email` raise an exception on its first call or two; Temporal will re-run the Activity automatically according to the policy above. The same `retry_policy` argument works on `start_activity` as well.
 
 ## Step 9: Inspect Activities in place of Flower
@@ -387,8 +404,9 @@ Celery users reach for Flower or `celery inspect` to see what is running. Tempor
 
 Create `inspect_activities.py`:
 
-```python
-# inspect_activities.py
+<!--SNIPSTART python-guide-celery-inspect-activities-->
+[python-sandbox/guides/celery-to-standalone-activity/inspect_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/inspect_activities.py)
+```py
 import asyncio
 
 from temporalio.client import Client
@@ -411,6 +429,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 

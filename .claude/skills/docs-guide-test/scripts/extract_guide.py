@@ -26,6 +26,11 @@ so it doesn't duplicate the file the incremental snippets already assembled.
 In every mode, a block whose fence carries the `excerpt` marker (```typescript excerpt)
 is left out: it shows a change or a variant, not part of a file the reader builds.
 
+In every mode, a block synced by Snipsync is named by the source link Snipsync writes
+on the line above its fence (`[python-sandbox/guides/x/worker.py](https://github.com/...)`).
+The link's basename is the filename, as if the block's first line were `# worker.py`.
+Consecutive synced blocks from the same file are appended to it.
+
 Alternate mode ("comment-header"): a fenced block in the target language whose first
 non-empty line is a `# name.ext` (or `// name.ext`) comment is treated as a complete
 file. The first block for a given filename wins; later blocks with the same name are
@@ -58,6 +63,10 @@ from pathlib import Path, PurePosixPath
 # A filename header comment: "# models.py", "// client.ts", "# sub/dir/file.go".
 # The name must have an extension so prose comments aren't mistaken for filenames.
 _HEADER_RE = re.compile(r"^(?:#|//)\s*([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)\s*$")
+
+# The source link Snipsync writes above a synced block:
+# [python-sandbox/guides/x/worker.py](https://github.com/temporalio/repo/blob/main/...)
+_SOURCE_LINK_RE = re.compile(r"^\[([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)\]\(https://github\.com/[^)]+\)\s*$")
 
 # A backtick-quoted filename in prose: `models.py`, `worker/main.py`.
 _PROSE_NAME_RE = re.compile(r"`([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")
@@ -135,6 +144,14 @@ def _name_from_comment_header(block: list[str]) -> str | None:
     first = next((ln for ln in block if ln.strip()), "")
     m = _HEADER_RE.match(first.strip())
     return m.group(1) if m else None
+
+
+def _name_from_source_link(lines: list[str], open_index: int) -> str | None:
+    """Return the basename from a Snipsync source link right above the fence, or None."""
+    if open_index == 0:
+        return None
+    m = _SOURCE_LINK_RE.match(lines[open_index - 1].strip())
+    return PurePosixPath(m.group(1)).name if m else None
 
 
 def _safe_relpath(name: str) -> str | None:
@@ -242,17 +259,22 @@ def extract(guide: Path, out_dir: Path, lang: str, exclude: set[str], mode: str 
         current: str | None = None  # file the current run of blocks belongs to
         current_excluded = False
         current_restated = False  # current run restates a file already built; skip it
-        for info, block, _ in _iter_code_blocks(text):
+        for info, block, open_index in _iter_code_blocks(text):
             kind = _block_kind(info, lang)
             if kind == "excerpt":
                 excerpts += 1
                 continue
             if kind != "code":
                 continue
-            header = _name_from_comment_header(block)
+            linked = _name_from_source_link(all_lines, open_index)
+            header = linked or _name_from_comment_header(block)
             if header:
                 rel = _safe_relpath(header)
                 if rel is None:  # unusable/escaping header: don't start a file
+                    continue
+                if linked and rel == current and not current_excluded and not current_restated:
+                    # Another synced snippet from the file being built: keep building it.
+                    _append_block(files[current], block)
                     continue
                 current = rel
                 current_excluded = _is_excluded(rel, exclude)
@@ -285,7 +307,10 @@ def extract(guide: Path, out_dir: Path, lang: str, exclude: set[str], mode: str 
                 continue
             if kind != "code":
                 continue
-            if mode == "prose-filename":
+            name = _name_from_source_link(all_lines, open_index)
+            if name:
+                pass
+            elif mode == "prose-filename":
                 name = _name_from_prose(all_lines, open_index)
             else:
                 name = _name_from_comment_header(block)
