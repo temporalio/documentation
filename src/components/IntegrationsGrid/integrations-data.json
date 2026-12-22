@@ -243,6 +243,15 @@
     "href": "/develop/python/integrations/mcp"
   },
   {
+    "name": "NestJS",
+    "description": "The community-maintained @usex/nestjs-temporal package injects NestJS providers into Activities and starts and stops Workers with your app.",
+    "tags": [
+      "Framework"
+    ],
+    "sdk": "TypeScript",
+    "href": "https://github.com/ali-master/nestjs-temporal/blob/master/README.md"
+  },
+  {
     "name": "New Relic",
     "description": "Export Temporal Cloud metrics to New Relic via the nri-flex infrastructure agent integration.",
     "tags": [
