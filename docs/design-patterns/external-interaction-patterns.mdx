@@ -26,6 +26,12 @@ These patterns cover how a Workflow waits on or interacts with the world outside
     description: "Reports progress via heartbeats and resumes after failures, with cancellation support, for Activities that run for minutes to hours.",
   },
   {
+    href: "/design-patterns/kafka-consumption",
+    icon: "kafka-consumption-icon.svg",
+    title: "Kafka Consumption",
+    description: "Starts one Workflow per message from a Kafka topic, with the consumer in an external application, a Workflow, or an Activity.",
+  },
+  {
     href: "/design-patterns/approval",
     icon: "approval-icon.svg",
     title: "Approval",
@@ -50,6 +56,8 @@ These patterns cover how a Workflow waits on or interacts with the world outside
 **The external system offers no notification**: use [Polling External Services](/design-patterns/polling) and tune the interval to the expected latency.
 
 **One Activity runs for a long time**: use a [Long-Running Activity](/design-patterns/long-running-activity) with heartbeats so failures resume instead of restarting.
+
+**Events arrive on a message topic**: use [Kafka Consumption](/design-patterns/kafka-consumption) to start a Workflow per message.
 
 **A person or external system must decide**: use [Approval](/design-patterns/approval) to block on a Signal.
 

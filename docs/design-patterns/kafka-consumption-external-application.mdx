@@ -1,0 +1,84 @@
+---
+id: kafka-consumption-external-application
+title: "Kafka Consumption with an External Application"
+sidebar_label: "External Application"
+description: "Run a conventional Kafka consumer outside Temporal that starts one Workflow per record, the lowest-cost option at one Action per message."
+tags:
+  - Design Patterns
+  - Workflows
+---
+
+## Overview
+
+A conventional consumer application reads from the Kafka topic and starts a Workflow for each record.
+This is the least expensive option of the [Kafka Consumption](/design-patterns/kafka-consumption) pattern at one Action per message, and the closest to how you already deploy consumers.
+Temporal records nothing between the poll and the Workflow start.
+
+## Implementation
+
+The entire pattern fits in one method, and everything else is configuration around it:
+
+```java
+@KafkaListener(
+    topics = "${app.consumer.topic}",
+    groupId = "${app.consumer.group-id}",
+    containerFactory = "kafkaListenerContainerFactory")
+public void onOrderCompleted(ConsumerRecord<String, OrderCompleted> record, Acknowledgment ack) {
+    OrderCompleted event = record.value();
+
+    // Start first, acknowledge second. If the start throws, the offset is never
+    // committed and the error handler retries the same record, so a Temporal
+    // outage delays events instead of dropping them.
+    starter.start(event);
+
+    ack.acknowledge();
+}
+```
+
+The Workflow start carries the idempotency guarantees:
+
+```java
+public StartOutcome start(OrderCompleted event) {
+    String workflowId = "order-email-" + event.orderId();
+
+    OrderEmailWorkflow workflow = client.newWorkflowStub(
+        OrderEmailWorkflow.class,
+        WorkflowOptions.newBuilder()
+            .setTaskQueue(TaskQueues.ORDER_EMAIL)
+            .setWorkflowId(workflowId)
+            .setWorkflowIdReusePolicy(
+                WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY)
+            .build());
+
+    try {
+        // start(), not execute(): hand the work to Temporal and move on. Blocking
+        // until the email is sent would tie consumption throughput to downstream latency.
+        WorkflowExecution execution = WorkflowClient.start(workflow::sendOrderEmail, event);
+        return new StartOutcome(workflowId, execution.getRunId(), false);
+    } catch (WorkflowExecutionAlreadyStarted alreadyStarted) {
+        // This event was already handled. Commit the offset and move on.
+        return new StartOutcome(workflowId, null, true);
+    }
+}
+```
+
+To scale this option, run more instances in the consumer group, as you would for any consumer.
+The partition count on the topic still limits how many instances do useful work.
+
+## When to use
+
+This option is a good fit when you don't need visibility into individual messages inside Temporal, when you want the lowest Action cost per message, and when you already have consumer deployment and scaling practices you want to keep.
+
+It is not a good fit when you need the read-to-start step recorded durably, because you would have to build that yourself.
+
+## Related
+
+### Patterns
+
+- **[Kafka Consumption](/design-patterns/kafka-consumption)**: The pattern overview, including how to make at-least-once delivery safe.
+- **[Consumer Workflow](/design-patterns/kafka-consumption-consumer-workflow)**: Record every message in Event History.
+- **[Long-Running Activity (Kafka)](/design-patterns/kafka-consumption-long-running-activity)**: Let Temporal own the consumer's lifecycle.
+
+### Sample code
+
+- [Java: External application](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/consumer-external): A consumer application that starts a Workflow per message.
