@@ -661,6 +661,151 @@ temporal worker deployment version compute-config [command] [options]
 
 Note: This is an experimental feature and may change in the future.
 
+##### aws-agentcore
+
+Amazon Bedrock AgentCore commands set the compute configuration of a
+Worker Deployment Version for an Amazon Bedrock AgentCore Runtime that
+spawns a Worker in the Worker Deployment:
+
+```
+temporal worker deployment version compute-config aws-agentcore [command] [options]
+```
+
+Note: This is an experimental feature and may change in the future.
+
+###### create
+
+Create a new Worker Deployment Version with compute configuration for an
+Amazon Bedrock AgentCore Runtime that spawns a Worker in the Worker
+Deployment:
+
+```
+temporal worker deployment version compute-config aws-agentcore create \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --endpoint-arn YourAgentCoreRuntimeEndpointARN \
+    --assume-role-arn YourAssumeRoleARN \
+    --assume-role-external-id YourExternalID
+```
+
+To tune when Workers are started, pass any of the scaler flags (the
+--scale-up-* and --suppress-* flags, --max-worker-lifetime-ms, and
+--metrics-poll-interval-ms). Each one that is not set keeps the
+server default:
+
+```
+temporal worker deployment version compute-config aws-agentcore create \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --endpoint-arn YourAgentCoreRuntimeEndpointARN \
+    --assume-role-arn YourAssumeRoleARN \
+    --assume-role-external-id YourExternalID \
+    --scale-up-backlog-threshold 5 \
+    --scale-up-cooloff-ms 500 \
+    --max-worker-lifetime-ms 300000
+```
+
+The Worker Deployment must already exist; create it with
+`temporal worker deployment create`.
+
+If a Worker Deployment Version with the supplied BuildID already exists,
+this command will return an error. To update its compute configuration,
+use `temporal worker deployment version compute-config aws-agentcore update`.
+
+Note: This is an experimental feature and may change in the future.
+
+Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
+
+| Flag | Required | Description |
+|------|----------|-------------|
+| `--assume-role-arn` | No | **string** AWS IAM role ARN that the Temporal server will assume when calling the compute provider that spawns a new Worker in this Worker Deployment Version. Required when setting the compute provider, and must be omitted when --skip-role-and-external-id is passed. |
+| `--assume-role-external-id` | No | **string** Temporal server will enforce that the AWS IAM trust policy associated with the AWS IAM role specified in --assume-role-arn has an aws:ExternalId condition that matches the supplied value. Required when setting the compute provider, and must be omitted when --skip-role-and-external-id is passed. |
+| `--build-id` | Yes | **string** Build ID of the Worker Deployment Version. |
+| `--deployment-name` | Yes | **string** Name of the Worker Deployment. |
+| `--endpoint-arn` | Yes | **string** Amazon Bedrock AgentCore Runtime endpoint ARN to invoke when there are no active pollers for task queue targets in the Worker Deployment. The endpoint ARN encodes the runtime, endpoint name, and region. |
+| `--max-worker-lifetime-ms` | No | **int** While there is a backlog, start a new Worker at least this often, in milliseconds, even within --scale-up-cooloff-ms. A value of 0 disables this. Defaults to 600000 (10 minutes) when unset. |
+| `--metrics-poll-interval-ms` | No | **int** How often Task Queue metrics are checked to decide whether to start a Worker, in milliseconds. Must be at least 10000, and at least --scale-up-cooloff-ms. Defaults to 60000 (1 minute) when unset. |
+| `--scale-up-backlog-threshold` | No | **int** At each Task Queue metrics check (see --metrics-poll-interval-ms), start a new Worker if the backlog is larger than this number of tasks. Defaults to 0 when unset. A task that arrives while no Worker is waiting for it still starts a Worker, subject to --scale-up-cooloff-ms. |
+| `--scale-up-cooloff-ms` | No | **int** Minimum time between two Worker starts, in milliseconds. A value of 0 disables the wait. Defaults to 100 when unset. |
+| `--scale-up-dispatch-rate-epsilon` | No | **float** Band around the dispatch rate, as a fraction of it, of at most 0.1. While a Task Queue type has a backlog and its dispatch rate stays within this band, Worker starts for it are paused. Starts from --max-worker-lifetime-ms are not paused. Defaults to 0 when unset, which disables pausing. |
+| `--scale-up-dispatch-rate-epsilon-confirm-ms` | No | **int** How long the dispatch rate must stay within --scale-up-dispatch-rate-epsilon before Worker starts are paused, in milliseconds. Must be longer than --metrics-poll-interval-ms. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 90000 when unset. |
+| `--scaling-group` | No | **string** Key of the scaling group. |
+| `--skip-role-and-external-id` | No | **bool** When setting the compute provider, --assume-role-arn and --assume-role-external-id are required unless this flag is passed, in which case both must be omitted. |
+| `--suppress-poll-interval-ms` | No | **int** How often Task Queue metrics are checked while Worker starts are paused, in milliseconds. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 90000 when unset. |
+| `--suppress-scale-up-ms` | No | **int** How long Worker starts stay paused each time the dispatch rate is found within --scale-up-dispatch-rate-epsilon, in milliseconds. Must be longer than --suppress-poll-interval-ms. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 120000 when unset. |
+
+###### update
+
+Update a scaling group in the compute configuration of a Worker
+Deployment Version, for an Amazon Bedrock AgentCore Runtime that spawns a
+Worker in the Worker Deployment. Only the scaling group named by
+--scaling-group ("default" when unset) changes; other scaling groups
+are not affected.
+
+To update the Amazon Bedrock AgentCore Runtime endpoint associated with an
+existing Worker Deployment Version:
+
+```
+temporal worker deployment version compute-config aws-agentcore update \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --endpoint-arn YourAgentCoreRuntimeEndpointARN \
+    --assume-role-arn YourAssumeRoleARN \
+    --assume-role-external-id YourExternalID
+```
+
+To update only the scaler of an existing scaling group, supply the
+scaler flags without the provider flags. The scaler is replaced as a
+whole, so scaler flags that are not passed go back to their
+defaults:
+
+```
+temporal worker deployment version compute-config aws-agentcore update \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --scale-up-backlog-threshold 5 \
+    --max-worker-lifetime-ms 300000
+```
+
+The provider flags are --endpoint-arn, --assume-role-arn,
+--assume-role-external-id, and --skip-role-and-external-id. The
+scaler flags are the --scale-up-* and --suppress-* flags,
+--max-worker-lifetime-ms, and --metrics-poll-interval-ms. The
+provider flags are only needed when changing the compute provider,
+and they must be passed together: --endpoint-arn with either both
+role flags or --skip-role-and-external-id. Changing the provider
+also resets the scaler: scaler flags passed with it are applied, and
+the rest, or all of them if none are passed, go back to their
+defaults.
+
+If a Worker Deployment Version with the supplied BuildID does not exist,
+this command will return an error. To create it, use
+`temporal worker deployment version compute-config aws-agentcore create`.
+
+Returns an error if all compute configuration fields are empty.
+
+Note: This is an experimental feature and may change in the future.
+
+Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
+
+| Flag | Required | Description |
+|------|----------|-------------|
+| `--assume-role-arn` | No | **string** AWS IAM role ARN that the Temporal server will assume when calling the compute provider that spawns a new Worker in this Worker Deployment Version. Required when setting the compute provider, and must be omitted when --skip-role-and-external-id is passed. |
+| `--assume-role-external-id` | No | **string** Temporal server will enforce that the AWS IAM trust policy associated with the AWS IAM role specified in --assume-role-arn has an aws:ExternalId condition that matches the supplied value. Required when setting the compute provider, and must be omitted when --skip-role-and-external-id is passed. |
+| `--build-id` | Yes | **string** Build ID of the Worker Deployment Version. |
+| `--deployment-name` | Yes | **string** Name of the Worker Deployment. |
+| `--endpoint-arn` | No | **string** Amazon Bedrock AgentCore Runtime endpoint ARN to invoke when there are no active pollers for task queue targets in the Worker Deployment. The endpoint ARN encodes the runtime, endpoint name, and region. Required when changing the compute provider. |
+| `--max-worker-lifetime-ms` | No | **int** While there is a backlog, start a new Worker at least this often, in milliseconds, even within --scale-up-cooloff-ms. A value of 0 disables this. Defaults to 600000 (10 minutes) when unset. |
+| `--metrics-poll-interval-ms` | No | **int** How often Task Queue metrics are checked to decide whether to start a Worker, in milliseconds. Must be at least 10000, and at least --scale-up-cooloff-ms. Defaults to 60000 (1 minute) when unset. |
+| `--scale-up-backlog-threshold` | No | **int** At each Task Queue metrics check (see --metrics-poll-interval-ms), start a new Worker if the backlog is larger than this number of tasks. Defaults to 0 when unset. A task that arrives while no Worker is waiting for it still starts a Worker, subject to --scale-up-cooloff-ms. |
+| `--scale-up-cooloff-ms` | No | **int** Minimum time between two Worker starts, in milliseconds. A value of 0 disables the wait. Defaults to 100 when unset. |
+| `--scale-up-dispatch-rate-epsilon` | No | **float** Band around the dispatch rate, as a fraction of it, of at most 0.1. While a Task Queue type has a backlog and its dispatch rate stays within this band, Worker starts for it are paused. Starts from --max-worker-lifetime-ms are not paused. Defaults to 0 when unset, which disables pausing. |
+| `--scale-up-dispatch-rate-epsilon-confirm-ms` | No | **int** How long the dispatch rate must stay within --scale-up-dispatch-rate-epsilon before Worker starts are paused, in milliseconds. Must be longer than --metrics-poll-interval-ms. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 90000 when unset. |
+| `--scaling-group` | No | **string** Key of the scaling group. |
+| `--skip-role-and-external-id` | No | **bool** When setting the compute provider, --assume-role-arn and --assume-role-external-id are required unless this flag is passed, in which case both must be omitted. |
+| `--suppress-poll-interval-ms` | No | **int** How often Task Queue metrics are checked while Worker starts are paused, in milliseconds. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 90000 when unset. |
+| `--suppress-scale-up-ms` | No | **int** How long Worker starts stay paused each time the dispatch rate is found within --scale-up-dispatch-rate-epsilon, in milliseconds. Must be longer than --suppress-poll-interval-ms. Only valid with --scale-up-dispatch-rate-epsilon. Defaults to 120000 when unset. |
+
 ##### aws-lambda
 
 AWS Lambda commands set the compute configuration of a Worker Deployment
@@ -826,6 +971,154 @@ Use the following options to change the behavior of this command. You can also u
 |------|----------|-------------|
 | `--build-id` | Yes | **string** Build ID of the Worker Deployment Version. |
 | `--deployment-name` | Yes | **string** Name of the Worker Deployment. |
+
+##### gcp-cloud-run
+
+GCP Cloud Run commands set the compute configuration of a Worker
+Deployment Version for a GCP Cloud Run worker pool that spawns a Worker
+in the Worker Deployment:
+
+```
+temporal worker deployment version compute-config gcp-cloud-run [command] [options]
+```
+
+Note: This is an experimental feature and may change in the future.
+
+###### create
+
+Create a new Worker Deployment Version with compute configuration for a
+GCP Cloud Run worker pool that spawns a Worker in the Worker Deployment:
+
+```
+temporal worker deployment version compute-config gcp-cloud-run create \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --project YourGCPProject \
+    --worker-pool-region us-central1 \
+    --worker-pool YourWorkerPool \
+    --service-account YourServiceAccount@proj.iam.gserviceaccount.com
+```
+
+To tune how the worker pool is scaled, pass any of the scaler flags
+(--min-instances, --max-instances, --initial-instances,
+--utilization-target, --scale-down-stabilization-ms,
+--scale-up-cooldown-ms, --scale-down-cooldown-ms, and
+--metrics-poll-interval-ms). Each one that is not set keeps the
+server default:
+
+```
+temporal worker deployment version compute-config gcp-cloud-run create \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --project YourGCPProject \
+    --worker-pool-region us-central1 \
+    --worker-pool YourWorkerPool \
+    --service-account YourServiceAccount@proj.iam.gserviceaccount.com \
+    --min-instances 1 \
+    --max-instances 3 \
+    --utilization-target 0.75
+```
+
+The Worker Deployment must already exist; create it with
+`temporal worker deployment create`.
+
+If a Worker Deployment Version with the supplied BuildID already exists,
+this command will return an error. To update its compute configuration,
+use `temporal worker deployment version compute-config gcp-cloud-run update`.
+
+Note: This is an experimental feature and may change in the future.
+
+Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
+
+| Flag | Required | Description |
+|------|----------|-------------|
+| `--build-id` | Yes | **string** Build ID of the Worker Deployment Version. |
+| `--deployment-name` | Yes | **string** Name of the Worker Deployment. |
+| `--initial-instances` | No | **int** Number of instances in the worker pool (Cloud Run) the scaler starts with. Must be between the minimum and maximum instances (inclusive). Defaults to 0 when unset. |
+| `--max-instances` | No | **int** Maximum number of instances in the worker pool (Cloud Run) the scaler may scale up to. Defaults to 30 when unset. |
+| `--metrics-poll-interval-ms` | No | **int** How often Task Queue metrics are checked to decide whether to scale, in milliseconds. Must be at least 30000, and at least --scale-up-cooldown-ms and --scale-down-cooldown-ms. Defaults to 60000 (1 minute) when unset. |
+| `--min-instances` | No | **int** Minimum number of instances in the worker pool (Cloud Run) the scaler keeps running. Defaults to 0 when unset. |
+| `--project` | Yes | **string** GCP project ID hosting the Cloud Run worker pool. |
+| `--scale-down-cooldown-ms` | No | **int** Minimum time between two scale-downs of the worker pool (Cloud Run), in milliseconds. Must not exceed --metrics-poll-interval-ms. A value of 0 disables the wait. Defaults to 60000 (1 minute) when unset. |
+| `--scale-down-stabilization-ms` | No | **int** Duration the scaler waits after it last saw unmet task demand before it may scale the worker pool (Cloud Run) down, in milliseconds. Raise this to keep the worker pool from scaling down before long-running or bursty activities finish. A value of 0 disables the wait. Defaults to 90000 (90 seconds) when unset. |
+| `--scale-up-cooldown-ms` | No | **int** Minimum time between two scale-ups of the worker pool (Cloud Run), in milliseconds. Must not exceed --metrics-poll-interval-ms. A value of 0 disables the wait. Defaults to 2000 when unset. |
+| `--scaling-group` | No | **string** Key of the scaling group. |
+| `--service-account` | Yes | **string** Email of the customer GCP service account the Temporal server impersonates to manage the Cloud Run worker pool, such as YourServiceAccount@proj.iam.gserviceaccount.com. |
+| `--utilization-target` | No | **float** Target average worker utilization the scaler aims for, as a fraction in the range (0, 1]. Lower values keep more spare capacity per worker. Defaults to 0.8 when unset. |
+| `--worker-pool` | Yes | **string** GCP Cloud Run worker pool name to scale when there are no active pollers for task queue targets in the Worker Deployment. |
+| `--worker-pool-region` | Yes | **string** Region of the Cloud Run worker pool. |
+
+###### update
+
+Update a scaling group in the compute configuration of a Worker
+Deployment Version, for a GCP Cloud Run worker pool that spawns a Worker
+in the Worker Deployment. Only the scaling group named by
+--scaling-group ("default" when unset) changes; other scaling groups are
+not affected.
+
+To update the GCP Cloud Run worker pool associated with an existing
+Worker Deployment Version:
+
+```
+temporal worker deployment version compute-config gcp-cloud-run update \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --project YourGCPProject \
+    --worker-pool-region us-central1 \
+    --worker-pool YourWorkerPool \
+    --service-account YourServiceAccount@proj.iam.gserviceaccount.com
+```
+
+To update only the scaler of an existing scaling group, supply the
+scaler flags without the provider flags. The scaler is replaced as a
+whole, so scaler flags that are not passed go back to their
+defaults:
+
+```
+temporal worker deployment version compute-config gcp-cloud-run update \
+    --deployment-name YourDeploymentName \
+    --build-id YourBuildID \
+    --max-instances 5 \
+    --utilization-target 0.75
+```
+
+The provider flags are --project, --worker-pool-region, --worker-pool,
+and --service-account. The scaler flags are --min-instances,
+--max-instances, --initial-instances, --utilization-target,
+--scale-down-stabilization-ms, --scale-up-cooldown-ms,
+--scale-down-cooldown-ms, and --metrics-poll-interval-ms. The
+provider flags are only needed when changing the compute provider,
+and they must all be passed together. Changing the provider also
+resets the scaler: scaler flags passed with it are applied, and the
+rest, or all of them if none are passed, go back to their defaults.
+
+If a Worker Deployment Version with the supplied BuildID does not exist,
+this command will return an error. To create it, use
+`temporal worker deployment version compute-config gcp-cloud-run create`.
+
+Returns an error if all compute configuration fields are empty.
+
+Note: This is an experimental feature and may change in the future.
+
+Use the following options to change the behavior of this command. You can also use any of the [global flags](#global-flags) that apply to all subcommands.
+
+| Flag | Required | Description |
+|------|----------|-------------|
+| `--build-id` | Yes | **string** Build ID of the Worker Deployment Version. |
+| `--deployment-name` | Yes | **string** Name of the Worker Deployment. |
+| `--initial-instances` | No | **int** Number of instances in the worker pool (Cloud Run) the scaler starts with. Must be between the minimum and maximum instances (inclusive). Defaults to 0 when unset. |
+| `--max-instances` | No | **int** Maximum number of instances in the worker pool (Cloud Run) the scaler may scale up to. Defaults to 30 when unset. |
+| `--metrics-poll-interval-ms` | No | **int** How often Task Queue metrics are checked to decide whether to scale, in milliseconds. Must be at least 30000, and at least --scale-up-cooldown-ms and --scale-down-cooldown-ms. Defaults to 60000 (1 minute) when unset. |
+| `--min-instances` | No | **int** Minimum number of instances in the worker pool (Cloud Run) the scaler keeps running. Defaults to 0 when unset. |
+| `--project` | No | **string** GCP project ID hosting the Cloud Run worker pool. Required when changing the compute provider. |
+| `--scale-down-cooldown-ms` | No | **int** Minimum time between two scale-downs of the worker pool (Cloud Run), in milliseconds. Must not exceed --metrics-poll-interval-ms. A value of 0 disables the wait. Defaults to 60000 (1 minute) when unset. |
+| `--scale-down-stabilization-ms` | No | **int** Duration the scaler waits after it last saw unmet task demand before it may scale the worker pool (Cloud Run) down, in milliseconds. Raise this to keep the worker pool from scaling down before long-running or bursty activities finish. A value of 0 disables the wait. Defaults to 90000 (90 seconds) when unset. |
+| `--scale-up-cooldown-ms` | No | **int** Minimum time between two scale-ups of the worker pool (Cloud Run), in milliseconds. Must not exceed --metrics-poll-interval-ms. A value of 0 disables the wait. Defaults to 2000 when unset. |
+| `--scaling-group` | No | **string** Key of the scaling group. |
+| `--service-account` | No | **string** Email of the customer GCP service account the Temporal server impersonates to manage the Cloud Run worker pool, such as YourServiceAccount@proj.iam.gserviceaccount.com. Required when changing the compute provider. |
+| `--utilization-target` | No | **float** Target average worker utilization the scaler aims for, as a fraction in the range (0, 1]. Lower values keep more spare capacity per worker. Defaults to 0.8 when unset. |
+| `--worker-pool` | No | **string** GCP Cloud Run worker pool name to scale when there are no active pollers for task queue targets in the Worker Deployment. Required when changing the compute provider. |
+| `--worker-pool-region` | No | **string** Region of the Cloud Run worker pool. Required when changing the compute provider. |
 
 ##### modal-function
 

@@ -143,6 +143,15 @@ Worker(
 )
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [Python SDK 1.38.0](https://github.com/temporalio/sdk-python/releases/tag/1.38.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.Python>
 <SdkTabs.TypeScript>
 <AnnotatedCode
@@ -179,6 +188,15 @@ const myWorker = await Worker.create({
 });
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [TypeScript SDK 1.28.0](https://github.com/temporalio/sdk-typescript/releases/tag/v1.28.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.TypeScript>
 <SdkTabs.DotNet>
 <AnnotatedCode
@@ -215,6 +233,15 @@ var myWorker = new TemporalWorker(
     }.AddWorkflow<MyWorkflow>());
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [.NET SDK 1.23.0](https://github.com/temporalio/sdk-dotnet/releases/tag/1.23.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.DotNet>
 <SdkTabs.Ruby>
 <AnnotatedCode
@@ -255,5 +282,14 @@ worker = Temporalio::Worker.new(
 )
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [Ruby SDK 1.13.0](https://github.com/temporalio/sdk-ruby/releases/tag/v1.13.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.Ruby>
 </SdkTabs>

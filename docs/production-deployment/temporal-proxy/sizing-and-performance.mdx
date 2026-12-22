@@ -1,8 +1,10 @@
 ---
 id: sizing-and-performance
-title: Sizing and performance
+title: Size Temporal Proxy deployments
 sidebar_label: Sizing and performance
-description: Size Temporal Proxy CPU, memory, connection pools, and replicas using reference measurements, then validate capacity with your workload.
+description:
+  Reference throughput and CPU measurements for Temporal Proxy, with starting memory limits, connection pool settings,
+  and replica counts for zone loss.
 tags:
   - Temporal Service
   - Self-hosting
@@ -22,8 +24,8 @@ use **4 CPUs and 12 GiB of memory**, with `GOMEMLIMIT=11GiB`, and plan for each 
 behind a gRPC-compatible load balancer.
 
 The 3,000-request planning target leaves 40% headroom below the measured ceiling for large encrypted payloads. The
-100-Worker target comes from small-payload tests; the report does not establish capacity for 100 Workers with large
-payloads. Load-test that combination before relying on it.
+100-Worker target comes from small-payload tests, which did not measure 100 Workers with large payloads. Load-test that
+combination before relying on it.
 
 For Kubernetes installation and configuration, see
 [Deploy to Kubernetes](/production-deployment/temporal-proxy/deploy-kubernetes).
@@ -33,13 +35,13 @@ For Kubernetes installation and configuration, see
 The tests used one 4-CPU replica with a `12Gi` memory limit, `GOMEMLIMIT=11GiB`, and 32 upstream connections, running on
 AWS Graviton arm64 nodes. Traffic used Go SDK Workers, random-byte payloads, mutual TLS on both connections, and a
 Temporal Cloud upstream whose Namespace limits did not constrain throughput. Encryption tests enabled the decrypted
-key cache. The test report does not identify the pre-release proxy version or commit.
+key cache. The tests ran on a pre-release build of the proxy.
 
 | Workload | Measured throughput ceiling | CPU cores per 1,000 requests per second |
 | --- | --- | --- |
-| Small payloads, no encryption | About 12,900 requests per second | 0.29 to 0.31 |
-| Small payloads, encryption | About 10,500 to 11,400 requests per second | 0.33 to 0.36 |
-| Encrypted payloads averaging about 900 KB, up to 1.9 MB | About 5,000 requests per second | About 0.8 |
+| Small payloads, no encryption | 12,900 requests per second | 0.29 to 0.31 |
+| Small payloads, encryption | 10,500 to 11,400 requests per second | 0.33 to 0.36 |
+| Encrypted payloads averaging 900 KB, up to 1.9 MB | 5,000 requests per second | 0.8 |
 
 CPU use depends on both request rate and the payload bytes processed per second, especially with encryption enabled.
 At the same request rate, larger payloads require more CPU. Compare requests-per-second figures only for similar
@@ -54,7 +56,7 @@ re-measure if you change replica size, hardware, or memory limits.
 
 ## Choose memory limits
 
-Set `GOMEMLIMIT` to about 85% to 90% of the container memory limit as a starting point. The Go runtime does not derive
+Set `GOMEMLIMIT` to 85% to 90% of the container memory limit as a starting point. The Go runtime does not derive
 this setting from the container limit. Without it, heap growth during a reconnect burst can cause an out-of-memory kill.
 
 | Workload | Provisional memory limit | `GOMEMLIMIT` |
@@ -113,7 +115,7 @@ If you need to tolerate losing a zone, spread replicas evenly across zones and v
 can handle peak traffic at no more than 75% of their measured ceiling. In the example above, six replicas across three
 zones leave four survivors, each handling 7,500 requests per second, about 71% of the ceiling.
 
-**Check load on each replica.** Long-lived Client connections do not redistribute automatically when you add a replica.
+Check the load on each replica, because long-lived Client connections do not redistribute when you add a replica.
 One test left two replicas carrying 99.6% and 0.4% of requests after a rollout. A few high-traffic Clients can overload
 one replica while others remain idle. Provision for peak traffic rather than relying on autoscaling to relieve a hot
 replica.

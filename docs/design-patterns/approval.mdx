@@ -73,9 +73,11 @@ Define a type to hold the approver's identity, the decision, any comments, and a
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# models.py
+<!--SNIPSTART python-pattern-approval-data-->
+[python-sandbox/design-patterns/approval/models.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/approval/models.py)
+```py
 from dataclasses import dataclass
+
 
 @dataclass
 class ApprovalData:
@@ -84,40 +86,43 @@ class ApprovalData:
     comments: str
     timestamp: int
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-approval-data-->
+[go-sandbox/design-patterns/approval/types.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/approval/types.go)
 ```go
-// types.go
 type ApprovalData struct {
-    Approver  string
-    Decision  string // "APPROVED", "REJECTED", "ESCALATED"
-    Comments  string
-    Timestamp int64
+	Approver  string
+	Decision  string // "APPROVED", "REJECTED", "ESCALATED"
+	Comments  string
+	Timestamp int64
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-approval-data-->
+[java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/ApprovalData.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/ApprovalData.java)
 ```java
-// ApprovalData.java
-public class ApprovalData {
-  private String approver;
-  private String decision; // "APPROVED", "REJECTED", "ESCALATED"
-  private String comments;
-  private long timestamp;
-
-  // Constructor, getters, setters
-}
+public record ApprovalData(
+    String approver,
+    String decision, // "APPROVED", "REJECTED", "ESCALATED"
+    String comments,
+    long timestamp) {}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// types.ts
+<!--SNIPSTART typescript-pattern-approval-data-->
+[typescript-sandbox/src/design-patterns/approval/types.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/approval/types.ts)
+```ts
 export interface ApprovalData {
   approver: string;
   decision: 'APPROVED' | 'REJECTED' | 'ESCALATED';
@@ -125,6 +130,7 @@ export interface ApprovalData {
   timestamp: number;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -137,12 +143,16 @@ The Workflow blocks until either the approval data arrives via Signal or the tim
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-approval-workflow-->
+[python-sandbox/design-patterns/approval/approval_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/approval/approval_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
+
 from models import ApprovalData
+
 
 @workflow.defn
 class ApprovalWorkflow:
@@ -174,52 +184,63 @@ class ApprovalWorkflow:
     def get_status(self) -> str:
         return self.status
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-approval-workflow-->
+[go-sandbox/design-patterns/approval/approval_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/approval/approval_workflow.go)
 ```go
-// workflow.go
+import (
+	"fmt"
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func ApprovalWorkflow(ctx workflow.Context, requestId string, timeout time.Duration) (string, error) {
-    var approvalData *ApprovalData
-    status := "PENDING"
+	var approvalData *ApprovalData
+	status := "PENDING"
 
-    // Query handler: expose current status without mutating state
-    err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
-        return status, nil
-    })
-    if err != nil {
-        return "", err
-    }
+	// Query handler: expose current status without mutating state
+	err := workflow.SetQueryHandler(ctx, "getStatus", func() (string, error) {
+		return status, nil
+	})
+	if err != nil {
+		return "", err
+	}
 
-    // Receive the approval signal in a goroutine
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
-        signalChan.Receive(ctx, &approvalData)
-    })
+	// Receive the approval signal in a goroutine
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
+		signalChan.Receive(ctx, &approvalData)
+	})
 
-    // Block until the signal sets approvalData, or time out (ok=false)
-    approved, err := workflow.AwaitWithTimeout(ctx, timeout, func() bool {
-        return approvalData != nil
-    })
-    if err != nil {
-        return "", err
-    }
+	// Block until the signal sets approvalData, or time out (ok=false)
+	approved, err := workflow.AwaitWithTimeout(ctx, timeout, func() bool {
+		return approvalData != nil
+	})
+	if err != nil {
+		return "", err
+	}
 
-    if approved {
-        status = approvalData.Decision
-        return fmt.Sprintf("Request %s %s by %s", requestId, status, approvalData.Approver), nil
-    }
-    status = "TIMEOUT"
-    return fmt.Sprintf("Request %s timed out", requestId), nil
+	if approved {
+		status = approvalData.Decision
+		return fmt.Sprintf("Request %s %s by %s", requestId, status, approvalData.Approver), nil
+	}
+	status = "TIMEOUT"
+	return fmt.Sprintf("Request %s timed out", requestId), nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-approval-workflow-->
+[java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/ApprovalWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/ApprovalWorkflowImpl.java)
 ```java
-// ApprovalWorkflowImpl.java
 public class ApprovalWorkflowImpl implements ApprovalWorkflow {
   private ApprovalData approvalData;
   private String status = "PENDING";
@@ -230,8 +251,8 @@ public class ApprovalWorkflowImpl implements ApprovalWorkflow {
     boolean approved = Workflow.await(timeout, () -> approvalData != null);
 
     if (approved) {
-      status = approvalData.getDecision();
-      return "Request " + requestId + " " + status + " by " + approvalData.getApprover();
+      status = approvalData.decision();
+      return "Request " + requestId + " " + status + " by " + approvalData.approver();
     } else {
       status = "TIMEOUT";
       return "Request " + requestId + " timed out";
@@ -251,12 +272,15 @@ public class ApprovalWorkflowImpl implements ApprovalWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-approval-workflow-->
+[typescript-sandbox/src/design-patterns/approval/approval-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/approval/approval-workflow.ts)
+```ts
+import type { Duration } from '@temporalio/common';
 import * as wf from '@temporalio/workflow';
 import { ApprovalData } from './types';
 
@@ -265,7 +289,7 @@ export const getStatusQuery = wf.defineQuery<string>('getStatus');
 
 export async function approvalWorkflow(
   requestId: string,
-  timeout: string | number, // ms or Duration string
+  timeout: Duration, // ms or Duration string, like '1 hour'
 ): Promise<string> {
   let approvalData: ApprovalData | undefined;
   let status = 'PENDING';
@@ -290,6 +314,7 @@ export async function approvalWorkflow(
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -311,10 +336,9 @@ The following implementation iterates through a list of required approval levels
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# models.py
-from dataclasses import dataclass
-
+<!--SNIPSTART python-pattern-approval-multi-level-data-->
+[python-sandbox/design-patterns/approval/models.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/approval/models.py)
+```py
 @dataclass
 class MultiLevelApprovalData:
     level: str  # "L1", "L2", "L3"
@@ -322,38 +346,43 @@ class MultiLevelApprovalData:
     decision: str
     comments: str
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-approval-multi-level-data-->
+[go-sandbox/design-patterns/approval/types.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/approval/types.go)
 ```go
-// types.go
 type MultiLevelApprovalData struct {
-    Level    string // "L1", "L2", "L3"
-    Approver string
-    Decision string
-    Comments string
+	Level    string // "L1", "L2", "L3"
+	Approver string
+	Decision string
+	Comments string
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-approval-multi-level-data-->
+[java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/MultiLevelApprovalData.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/MultiLevelApprovalData.java)
 ```java
-// MultiLevelApprovalData.java
-public class MultiLevelApprovalData {
-  private String level; // "L1", "L2", "L3"
-  private String approver;
-  private String decision;
-  private String comments;
-}
+public record MultiLevelApprovalData(
+    String level, // "L1", "L2", "L3"
+    String approver,
+    String decision,
+    String comments) {}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// types.ts
+<!--SNIPSTART typescript-pattern-approval-multi-level-data-->
+[typescript-sandbox/src/design-patterns/approval/types.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/approval/types.ts)
+```ts
 export interface MultiLevelApprovalData {
   level: 'L1' | 'L2' | 'L3';
   approver: string;
@@ -361,6 +390,7 @@ export interface MultiLevelApprovalData {
   comments: string;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -370,12 +400,16 @@ This data type extends the basic approval data with a `level` field that identif
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-approval-multi-level-workflow-->
+[python-sandbox/design-patterns/approval/multi_level_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/approval/multi_level_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
+
 from models import MultiLevelApprovalData
+
 
 @workflow.defn
 class MultiLevelApprovalWorkflow:
@@ -410,68 +444,79 @@ class MultiLevelApprovalWorkflow:
     def submit_approval(self, data: MultiLevelApprovalData) -> None:
         self.approvals.append(data)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-approval-multi-level-workflow-->
+[go-sandbox/design-patterns/approval/multi_level_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/approval/multi_level_workflow.go)
 ```go
-// workflow.go
+import (
+	"fmt"
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func MultiLevelApprovalWorkflow(ctx workflow.Context, requestId string, timeoutPerLevel time.Duration) (string, error) {
-    var approvals []MultiLevelApprovalData
-    requiredLevels := []string{"L1", "L2", "L3"}
+	var approvals []MultiLevelApprovalData
+	requiredLevels := []string{"L1", "L2", "L3"}
 
-    // Collect every approval Signal as it arrives
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
-        for {
-            var data MultiLevelApprovalData
-            signalChan.Receive(ctx, &data)
-            approvals = append(approvals, data)
-        }
-    })
+	// Collect every approval Signal as it arrives
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
+		for {
+			var data MultiLevelApprovalData
+			signalChan.Receive(ctx, &data)
+			approvals = append(approvals, data)
+		}
+	})
 
-    // Require approval at each level in sequence
-    for _, level := range requiredLevels {
-        lv := level
-        // Wait for a Signal carrying this level's approval
-        ok, err := workflow.AwaitWithTimeout(ctx, timeoutPerLevel, func() bool {
-            for _, a := range approvals {
-                if a.Level == lv {
-                    return true
-                }
-            }
-            return false
-        })
-        if err != nil {
-            return "", err
-        }
-        if !ok {
-            return fmt.Sprintf("Timeout at %s", lv), nil
-        }
+	// Require approval at each level in sequence
+	for _, level := range requiredLevels {
+		lv := level
+		// Wait for a Signal carrying this level's approval
+		ok, err := workflow.AwaitWithTimeout(ctx, timeoutPerLevel, func() bool {
+			for _, a := range approvals {
+				if a.Level == lv {
+					return true
+				}
+			}
+			return false
+		})
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return fmt.Sprintf("Timeout at %s", lv), nil
+		}
 
-        var approval MultiLevelApprovalData
-        for _, a := range approvals {
-            if a.Level == lv {
-                approval = a
-                break
-            }
-        }
-        // Stop the chain early if any level rejects
-        if approval.Decision == "REJECTED" {
-            return fmt.Sprintf("Rejected at %s by %s", lv, approval.Approver), nil
-        }
-    }
+		var approval MultiLevelApprovalData
+		for _, a := range approvals {
+			if a.Level == lv {
+				approval = a
+				break
+			}
+		}
+		// Stop the chain early if any level rejects
+		if approval.Decision == "REJECTED" {
+			return fmt.Sprintf("Rejected at %s by %s", lv, approval.Approver), nil
+		}
+	}
 
-    return "Fully approved through all levels", nil
+	return "Fully approved through all levels", nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-approval-multi-level-workflow-->
+[java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/MultiLevelApprovalWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/MultiLevelApprovalWorkflowImpl.java)
 ```java
-// MultiLevelApprovalWorkflowImpl.java
-public class MultiLevelApprovalWorkflowImpl implements ApprovalWorkflow {
+public class MultiLevelApprovalWorkflowImpl implements MultiLevelApprovalWorkflow {
   private List<MultiLevelApprovalData> approvals = new ArrayList<>();
   private String[] requiredLevels = {"L1", "L2", "L3"};
 
@@ -480,9 +525,7 @@ public class MultiLevelApprovalWorkflowImpl implements ApprovalWorkflow {
     // Require approval at each level in sequence
     for (String level : requiredLevels) {
       // Wait for a Signal carrying this level's approval
-      boolean received = Workflow.await(
-          timeoutPerLevel,
-          () -> hasApprovalForLevel(level));
+      boolean received = Workflow.await(timeoutPerLevel, () -> hasApprovalForLevel(level));
 
       if (!received) {
         return "Timeout at " + level;
@@ -490,8 +533,8 @@ public class MultiLevelApprovalWorkflowImpl implements ApprovalWorkflow {
 
       MultiLevelApprovalData approval = getApprovalForLevel(level);
       // Stop the chain early if any level rejects
-      if (approval.getDecision().equals("REJECTED")) {
-        return "Rejected at " + level + " by " + approval.getApprover();
+      if (approval.decision().equals("REJECTED")) {
+        return "Rejected at " + level + " by " + approval.approver();
       }
     }
 
@@ -505,32 +548,28 @@ public class MultiLevelApprovalWorkflowImpl implements ApprovalWorkflow {
   }
 
   private boolean hasApprovalForLevel(String level) {
-    return approvals.stream().anyMatch(a -> a.getLevel().equals(level));
+    return approvals.stream().anyMatch(a -> a.level().equals(level));
   }
 
   private MultiLevelApprovalData getApprovalForLevel(String level) {
-    return approvals.stream()
-        .filter(a -> a.getLevel().equals(level))
-        .findFirst()
-        .orElse(null);
+    return approvals.stream().filter(a -> a.level().equals(level)).findFirst().orElse(null);
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-approval-multi-level-workflow-->
+[typescript-sandbox/src/design-patterns/approval/multi-level-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/approval/multi-level-workflow.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import { MultiLevelApprovalData } from './types';
 
 export const submitApprovalSignal = wf.defineSignal<[MultiLevelApprovalData]>('submitApproval');
 
-export async function multiLevelApprovalWorkflow(
-  requestId: string,
-  timeoutPerLevelMs: number,
-): Promise<string> {
+export async function multiLevelApprovalWorkflow(requestId: string, timeoutPerLevelMs: number): Promise<string> {
   const approvals: MultiLevelApprovalData[] = [];
   const requiredLevels = ['L1', 'L2', 'L3'] as const;
 
@@ -542,10 +581,7 @@ export async function multiLevelApprovalWorkflow(
   // Require approval at each level in sequence
   for (const level of requiredLevels) {
     // Wait for a Signal carrying this level's approval
-    const received = await wf.condition(
-      () => approvals.some((a) => a.level === level),
-      timeoutPerLevelMs,
-    );
+    const received = await wf.condition(() => approvals.some((a) => a.level === level), timeoutPerLevelMs);
 
     if (!received) {
       return `Timeout at ${level}`;
@@ -561,6 +597,7 @@ export async function multiLevelApprovalWorkflow(
   return 'Fully approved through all levels';
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -578,15 +615,19 @@ The following implementation adds an escalation step with an extended timeout:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-approval-escalation-->
+[python-sandbox/design-patterns/approval/escalating_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/approval/escalating_workflow.py)
+```py
 import asyncio
 from datetime import timedelta
+
 from temporalio import workflow
+
 from models import ApprovalData
 
 with workflow.unsafe.imports_passed_through():
     from activities import send_escalation_email
+
 
 @workflow.defn
 class EscalatingApprovalWorkflow:
@@ -629,70 +670,81 @@ class EscalatingApprovalWorkflow:
     def submit_approval(self, data: ApprovalData) -> None:
         self.approval_data = data
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-approval-escalation-->
+[go-sandbox/design-patterns/approval/escalating_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/approval/escalating_workflow.go)
 ```go
-// workflow.go
+import (
+	"fmt"
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
 func EscalatingApprovalWorkflow(ctx workflow.Context, requestId string, initialTimeout time.Duration) (string, error) {
-    var approvalData *ApprovalData
-    escalated := false
+	var approvalData *ApprovalData
+	escalated := false
 
-    workflow.Go(ctx, func(ctx workflow.Context) {
-        signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
-        signalChan.Receive(ctx, &approvalData)
-    })
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		signalChan := workflow.GetSignalChannel(ctx, "submitApproval")
+		signalChan.Receive(ctx, &approvalData)
+	})
 
-    // Wait for the first approval within the initial timeout
-    ok, err := workflow.AwaitWithTimeout(ctx, initialTimeout, func() bool {
-        return approvalData != nil
-    })
-    if err != nil {
-        return "", err
-    }
+	// Wait for the first approval within the initial timeout
+	ok, err := workflow.AwaitWithTimeout(ctx, initialTimeout, func() bool {
+		return approvalData != nil
+	})
+	if err != nil {
+		return "", err
+	}
 
-    if !ok {
-        // No response in time: escalate to a manager, then wait longer
-        escalated = true
+	if !ok {
+		// No response in time: escalate to a manager, then wait longer
+		escalated = true
 
-        ao := workflow.ActivityOptions{
-            StartToCloseTimeout: 10 * time.Second,
-        }
-        actCtx := workflow.WithActivityOptions(ctx, ao)
-        // Notify the manager via an Activity
-        err = workflow.ExecuteActivity(actCtx, SendEscalationEmail).Get(ctx, nil)
-        if err != nil {
-            return "", err
-        }
+		ao := workflow.ActivityOptions{
+			StartToCloseTimeout: 10 * time.Second,
+		}
+		actCtx := workflow.WithActivityOptions(ctx, ao)
+		// Notify the manager via an Activity
+		err = workflow.ExecuteActivity(actCtx, SendEscalationEmail).Get(ctx, nil)
+		if err != nil {
+			return "", err
+		}
 
-        // Extended wait for the escalated approval
-        ok, err = workflow.AwaitWithTimeout(ctx, 24*time.Hour, func() bool {
-            return approvalData != nil
-        })
-        if err != nil {
-            return "", err
-        }
-        if !ok {
-            return "Escalation timeout - auto-rejected", nil
-        }
-    }
+		// Extended wait for the escalated approval
+		ok, err = workflow.AwaitWithTimeout(ctx, 24*time.Hour, func() bool {
+			return approvalData != nil
+		})
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "Escalation timeout - auto-rejected", nil
+		}
+	}
 
-    escalationNote := ""
-    if escalated {
-        escalationNote = " (escalated)"
-    }
+	escalationNote := ""
+	if escalated {
+		escalationNote = " (escalated)"
+	}
 
-    return fmt.Sprintf("%s by %s%s", approvalData.Decision, approvalData.Approver, escalationNote), nil
+	return fmt.Sprintf("%s by %s%s", approvalData.Decision, approvalData.Approver, escalationNote), nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-approval-escalation-->
+[java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/EscalatingApprovalWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/approval/src/main/java/io/temporal/docs/designpatterns/approval/EscalatingApprovalWorkflowImpl.java)
 ```java
-// EscalatingApprovalWorkflowImpl.java
-public class EscalatingApprovalWorkflowImpl implements ApprovalWorkflow {
+public class EscalatingApprovalWorkflowImpl implements EscalatingApprovalWorkflow {
   private ApprovalData approvalData;
   private boolean escalated = false;
 
@@ -707,17 +759,15 @@ public class EscalatingApprovalWorkflowImpl implements ApprovalWorkflow {
       sendEscalationNotification();
 
       // Extended wait for the escalated approval
-      received = Workflow.await(
-          Duration.ofHours(24),
-          () -> approvalData != null);
+      received = Workflow.await(Duration.ofHours(24), () -> approvalData != null);
 
       if (!received) {
         return "Escalation timeout - auto-rejected";
       }
     }
 
-    String decision = approvalData.getDecision();
-    String approver = approvalData.getApprover();
+    String decision = approvalData.decision();
+    String approver = approvalData.approver();
     String escalationNote = escalated ? " (escalated)" : "";
 
     return decision + " by " + approver + escalationNote;
@@ -729,21 +779,22 @@ public class EscalatingApprovalWorkflowImpl implements ApprovalWorkflow {
   }
 
   private void sendEscalationNotification() {
-    ActivityOptions options = ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(10))
-        .build();
+    ActivityOptions options =
+        ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(10)).build();
     NotificationActivities activities =
         Workflow.newActivityStub(NotificationActivities.class, options);
     activities.sendEscalationEmail();
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-approval-escalation-->
+[typescript-sandbox/src/design-patterns/approval/escalating-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/approval/escalating-workflow.ts)
+```ts
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 import { ApprovalData } from './types';
@@ -754,10 +805,7 @@ const { sendEscalationEmail } = wf.proxyActivities<typeof activities>({
 
 export const submitApprovalSignal = wf.defineSignal<[ApprovalData]>('submitApproval');
 
-export async function escalatingApprovalWorkflow(
-  requestId: string,
-  initialTimeoutMs: number,
-): Promise<string> {
+export async function escalatingApprovalWorkflow(requestId: string, initialTimeoutMs: number): Promise<string> {
   let approvalData: ApprovalData | undefined;
   let escalated = false;
 
@@ -766,10 +814,7 @@ export async function escalatingApprovalWorkflow(
   });
 
   // Wait for the first approval within the initial timeout
-  let received = await wf.condition(
-    () => approvalData !== undefined,
-    initialTimeoutMs,
-  );
+  let received = await wf.condition(() => approvalData !== undefined, initialTimeoutMs);
 
   if (!received) {
     // No response in time: escalate to a manager, then wait longer
@@ -777,10 +822,7 @@ export async function escalatingApprovalWorkflow(
     await sendEscalationEmail();
 
     // Extended wait for the escalated approval
-    received = await wf.condition(
-      () => approvalData !== undefined,
-      '24 hours',
-    );
+    received = await wf.condition(() => approvalData !== undefined, '24 hours');
 
     if (!received) {
       return 'Escalation timeout - auto-rejected';
@@ -793,6 +835,7 @@ export async function escalatingApprovalWorkflow(
   return `${decision} by ${approver}${escalationNote}`;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

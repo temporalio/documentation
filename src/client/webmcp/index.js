@@ -15,6 +15,7 @@ import {
   describeSdkSelection,
   findSectionPages,
   formatSectionPages,
+  withUsageBeacon,
 } from './lib';
 
 const SDK_IDS = SDKS.map(({ id }) => id);
@@ -169,10 +170,37 @@ const getSectionPages = {
   },
 };
 
+// Counts the call at /api/webmcp-log: the tool name, whether it succeeded, and the
+// page path. Nothing the agent sent or got back. See readme/WEBMCP.md#measuring-use.
+function sendUsage(tool, ok) {
+  const body = JSON.stringify({ tool, ok, path: window.location.pathname });
+  try {
+    if (navigator.sendBeacon?.('/api/webmcp-log', body)) return;
+  } catch {
+    // Fall through to fetch.
+  }
+  fetch('/api/webmcp-log', { method: 'POST', body, keepalive: true }).catch(() => {});
+}
+
+// Wraps registerTool so every tool registered on the page from here on, including the
+// Kapa widget's search tool, sends a usage beacon when it runs. A tool registered
+// before this module loads isn't counted.
+function countToolCalls(modelContext) {
+  const register = modelContext.registerTool;
+  try {
+    modelContext.registerTool = function registerCounted(tool, ...rest) {
+      return register.call(this, withUsageBeacon(tool, sendUsage), ...rest);
+    };
+  } catch (error) {
+    console.error('Failed to count WebMCP tool calls:', error);
+  }
+}
+
 function registerTools() {
   // The Kapa widget looks for document.modelContext. Earlier drafts of the proposal used navigator.
   const modelContext = document.modelContext ?? navigator.modelContext;
   if (!modelContext?.registerTool) return;
+  countToolCalls(modelContext);
   for (const tool of [getPageMarkdown, getSectionPages, reportDocsProblem, setSdkLanguage]) {
     try {
       Promise.resolve(modelContext.registerTool(tool)).catch((error) =>

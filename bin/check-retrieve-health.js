@@ -10,6 +10,12 @@
 // first question catches both an outage and lost custom Q&A answers; the second
 // catches lost GitHub repository files.
 //
+// The MCP endpoint (/api/mcp) and the discovery documents that point to it get
+// a check too: the AI Catalog and the server card must resolve and agree, the
+// endpoint must list both tools, and one search must return passages. That
+// search sends the user agent "healthcheck", which the endpoint logs as
+// src=healthcheck and Kapa counts as the one internal user.
+//
 // Two freshness checks then ask for the newest temporal.io blog post and the
 // newest docs page that are at least three days old, and fail when the post or
 // page isn't in the results. From 2026-03 to 2026-11 the blog's Kapa web crawl
@@ -113,6 +119,122 @@ function evaluate(check, response) {
   const valid = response.body.filter((result) => result && typeof result.source_url === 'string');
   if (!valid.some(check.matches)) problems.push(`${check.missing} ${check.ifMissing}`);
   return problems;
+}
+
+// --- MCP endpoint and discovery documents ---
+
+const MCP_URL = `${DOCS_ORIGIN}/api/mcp`;
+const MCP_QUESTION = 'how do I retry an Activity with exponential backoff in Go';
+const CATALOG_TYPE = 'application/ai-catalog+json';
+const CARD_TYPE = 'application/mcp-server-card+json';
+const MCP_TOOLS = ['search_temporal_knowledge_sources', 'give_feedback'];
+
+// Problems with the AI Catalog response, or [] when it lists an MCP server card
+// by URL. `response` is { status, type, body } or { error }.
+function catalogProblems(response) {
+  if (response.error) return [`Request failed: ${response.error}`];
+  if (response.status !== 200) return [`HTTP ${response.status} for /.well-known/ai-catalog.json.`];
+  const problems = [];
+  if (!(response.type || '').includes(CATALOG_TYPE)) problems.push(`Content-Type is "${response.type}", expected ${CATALOG_TYPE}.`);
+  const entries = Array.isArray(response.body?.entries) ? response.body.entries : [];
+  if (!entries.some((entry) => entry?.type === CARD_TYPE && typeof entry.url === 'string')) {
+    problems.push(`No catalog entry of type ${CARD_TYPE} has a url.`);
+  }
+  return problems;
+}
+
+// Problems with the server card response, or [] when it points at the MCP endpoint.
+function cardProblems(response) {
+  if (response.error) return [`Request failed: ${response.error}`];
+  if (response.status !== 200) return [`HTTP ${response.status} for the server card.`];
+  const problems = [];
+  if (!(response.type || '').includes(CARD_TYPE)) problems.push(`Content-Type is "${response.type}", expected ${CARD_TYPE}.`);
+  const remote = response.body?.remotes?.[0];
+  if (remote?.type !== 'streamable-http' || remote?.url !== MCP_URL) {
+    problems.push(`remotes[0] is not a streamable-http remote at ${MCP_URL}.`);
+  }
+  return problems;
+}
+
+// Problems with the MCP endpoint's tools/list response, or [] when both tools are listed.
+function toolsProblems(response) {
+  if (response.error) return [`Request failed: ${response.error}`];
+  if (response.status !== 200) return [`HTTP ${response.status} for tools/list.`];
+  const names = (response.body?.result?.tools || []).map((tool) => tool.name);
+  const missing = MCP_TOOLS.filter((name) => !names.includes(name));
+  return missing.length > 0 ? [`tools/list is missing ${missing.join(', ')}.`] : [];
+}
+
+// Problems with the MCP search response, or [] when it returned passages.
+function searchProblems(response) {
+  if (response.error) return [`Request failed: ${response.error}`];
+  if (response.status !== 200) return [`HTTP ${response.status} for tools/call.`];
+  const result = response.body?.result;
+  const text = result?.content?.[0]?.text;
+  if (result?.isError || typeof text !== 'string') {
+    return [`The search returned an error: ${JSON.stringify(response.body).slice(0, 200)}`];
+  }
+  const passages = (text.match(/^## https?:\/\//gm) || []).length;
+  return passages < 3 ? [`${passages} passages with a page URL, expected at least 3.`] : [];
+}
+
+async function fetchJson(url, init = {}) {
+  try {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const text = await res.text();
+    let body = text;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Leave a non-JSON body as text.
+    }
+    return { status: res.status, type: res.headers.get('content-type'), body };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+const mcpCall = (id, method, params) =>
+  fetchJson(`${BASE_URL}/api/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'healthcheck' },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  });
+
+// Whether to skip the MCP checks: only on a pull request run
+// (MCP_CHECKS_OPTIONAL=true), and only while production answers tools/list with
+// a 404, which means the endpoint isn't deployed there yet. This lets the pull
+// request that adds the endpoint pass, since the workflow checks production. A
+// scheduled or manual run always enforces the checks, so a 404 after launch
+// still fails.
+function mcpNotDeployed(optional, toolsResponse) {
+  return optional && toolsResponse.status === 404;
+}
+
+// Runs the MCP checks and returns [{ label, problems, skipped? }]. Only the last
+// one asks Kapa a question.
+async function mcpChecks(optional = false) {
+  const tools = await mcpCall(1, 'tools/list');
+  if (mcpNotDeployed(optional, tools)) {
+    return [{ label: 'MCP endpoint and discovery documents', problems: [], skipped: "/api/mcp isn't deployed to production yet" }];
+  }
+
+  const results = [];
+  const catalog = await fetchJson(`${BASE_URL}/.well-known/ai-catalog.json`);
+  results.push({ label: 'AI Catalog lists the server card', problems: catalogProblems(catalog) });
+
+  // The card is fetched from the catalog's URL, on this host so a preview checks itself.
+  const entry = (catalog.body?.entries || []).find((item) => item?.type === CARD_TYPE && typeof item.url === 'string');
+  const cardUrl = entry ? `${BASE_URL}${new URL(entry.url).pathname}` : null;
+  const card = cardUrl ? await fetchJson(cardUrl, { headers: { Accept: CARD_TYPE } }) : { error: 'no card URL in the catalog' };
+  results.push({ label: 'Server card points at the MCP endpoint', problems: cardProblems(card) });
+
+  results.push({ label: 'MCP tools/list has both tools', problems: toolsProblems(tools) });
+
+  await sleep(PAUSE_MS);
+  const search = await mcpCall(2, 'tools/call', { name: MCP_TOOLS[0], arguments: { query: MCP_QUESTION } });
+  results.push({ label: `MCP search "${MCP_QUESTION}"`, problems: searchProblems(search) });
+  return results;
 }
 
 // --- Freshness checks ---
@@ -442,6 +564,19 @@ async function main() {
     }
   }
 
+  lines.push('', 'MCP endpoint and discovery documents:', '');
+  for (const { label, problems, skipped } of await mcpChecks(process.env.MCP_CHECKS_OPTIONAL === 'true')) {
+    if (skipped) {
+      lines.push(`- SKIP ${label}: ${skipped}`);
+    } else if (problems.length === 0) {
+      lines.push(`- PASS ${label}`);
+    } else {
+      failed = true;
+      lines.push(`- FAIL ${label}`);
+      for (const problem of problems) lines.push(`  - ${problem}`);
+    }
+  }
+
   lines.push('', 'Freshness: is the newest page at least 3 days old in the results?', '');
   const now = Date.now();
   for (const check of FRESHNESS_CHECKS) {
@@ -482,8 +617,12 @@ if (require.main === module) main();
 module.exports = {
   CHECKS,
   FRESHNESS_CHECKS,
+  cardProblems,
+  catalogProblems,
   evaluate,
   evaluateFreshness,
+  mcpChecks,
+  mcpNotDeployed,
   normalizeUrl,
   parseSitemap,
   blogCandidates,
@@ -494,4 +633,6 @@ module.exports = {
   docUrl,
   parseAddedDocs,
   pickDocsPage,
+  searchProblems,
+  toolsProblems,
 };

@@ -28,7 +28,7 @@ The code that follows is part of a working message passing [sample](https://gith
 
 Follow these guidelines when writing your message handlers:
 
-- Message handlers are defined as methods on the Workflow class, using one of the three decorators: [`@workflow.query`](https://python.temporal.io/temporalio.workflow.html#query), [`@workflow.signal`](https://python.temporal.io/temporalio.workflow.html#signal), and [`@workflow.update`](https://python.temporal.io/temporalio.workflow.html#update).
+- Message handlers are defined as methods on the Workflow class, using one of the three decorators: [`@workflow.query`](https://python.temporal.io/temporalio.workflow._handlers.html#query), [`@workflow.signal`](https://python.temporal.io/temporalio.workflow._handlers.html#signal), and [`@workflow.update`](https://python.temporal.io/temporalio.workflow._handlers.html#update).
 - The parameters and return values of handlers and the main Workflow function must be [serializable](/dataconversion).
 - Prefer [data classes](https://docs.python.org/3/library/dataclasses.html) to multiple input parameters. Data class parameters allow you to add fields without changing the calling signature. Keep in mind that serialization and deserialization can fail with the default data converter if the new field does not have a default value.
 
@@ -75,7 +75,7 @@ class GreetingWorkflow:
 <!--SNIPEND-->
 
 - The Query decorator can accept arguments.
-  Refer to the API docs: [`@workflow.query`](https://python.temporal.io/temporalio.workflow.html#query).
+  Refer to the API docs: [`@workflow.query`](https://python.temporal.io/temporalio.workflow._handlers.html#query).
 
 - A Query handler uses `def`, not `async def`.
   You can't perform async operations like executing an Activity in a Query handler.
@@ -104,13 +104,13 @@ class GreetingWorkflow:
 <!--SNIPEND-->
 
 - The Signal decorator can accept arguments.
-  Refer to the API docs: [`@workflow.signal`](https://python.temporal.io/temporalio.workflow.html#signal).
+  Refer to the API docs: [`@workflow.signal`](https://python.temporal.io/temporalio.workflow._handlers.html#signal).
 
 - The handler should not return a value.
   The response is sent immediately from the server, without waiting for the Workflow to process the Signal.
 
 - Signal (and Update) handlers can be `async def`.
-  This allows you to use Activities, Child Workflows, durable [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow.html#wait_condition) conditions, and more.
+  This allows you to use Activities, Child Workflows, durable [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow._context.html#wait_condition) conditions, and more.
   See [Async handlers](#async-handlers) and [Workflow message passing](/encyclopedia/workflow-message-passing) for guidelines on safely using async Signal and Update handlers.
 
 ### Update handlers and validators {/* #updates */}
@@ -149,7 +149,7 @@ class GreetingWorkflow:
 ```
 <!--SNIPEND-->
 
-- The Update decorator can take arguments (like, `name`, `dynamic` and `unfinished_policy`) as described in the API reference docs for [`workflow.update`](https://python.temporal.io/temporalio.workflow.html#update).
+- The Update decorator can take arguments (like, `name`, `dynamic` and `unfinished_policy`) as described in the API reference docs for [`workflow.update`](https://python.temporal.io/temporalio.workflow._handlers.html#update).
 
 - About validators:
   - Use validators to reject an Update before it is written to History.
@@ -166,9 +166,9 @@ class GreetingWorkflow:
   - When a Validator raises an error, the Update is rejected and `WorkflowExecutionUpdateAccepted` _won't_ be added to the Event History.
     The caller receives an "Update failed" error.
 
-- Use [`workflow.current_update_info`](https://python.temporal.io/temporalio.workflow.html#current_update_info) to obtain information about the current Update.
+- Use [`workflow.current_update_info`](https://python.temporal.io/temporalio.workflow._context.html#current_update_info) to obtain information about the current Update.
   This includes the Update ID, which can be useful for deduplication when using Continue-As-New: see [Ensuring your messages are processed exactly once](/handling-messages#exactly-once-message-processing).
-- Update (and Signal) handlers can be `async def`, letting them use Activities, Child Workflows, durable [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow.html#wait_condition) conditions, and more.
+- Update (and Signal) handlers can be `async def`, letting them use Activities, Child Workflows, durable [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow._context.html#wait_condition) conditions, and more.
   See [Async handlers](#async-handlers) and [Workflow message passing](/encyclopedia/workflow-message-passing) for safe usage guidelines.
 
 ## Send messages {/* #send-messages */}
@@ -246,7 +246,7 @@ await workflow_handle.signal(GreetingWorkflow.approve, ApproveInput(name="me"))
 
 A Workflow can send a Signal to another Workflow, known as an _External Signal_.
 You'll need a Workflow handle for the external Workflow.
-Use [`get_external_workflow_handle_for`](https://python.temporal.io/temporalio.workflow.html#get_external_workflow_handle_for):
+Use [`get_external_workflow_handle_for`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#get_external_workflow_handle_for):
 
 <!--SNIPSTART python-message-passing-external-signal {"highlightedLines": "20-25"}-->
 [python-sandbox/workflows/message_passing/external_signal.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/message_passing/external_signal.py)
@@ -437,7 +437,7 @@ Pass method names instead of method objects to:
 Use these non-type safe APIs:
 
 - [`get_workflow_handle`](https://python.temporal.io/temporalio.client.Client.html#get_workflow_handle)
-- [`get_external_workflow_handle`](https://python.temporal.io/temporalio.workflow.html#get_external_workflow_handle).
+- [`get_external_workflow_handle`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#get_external_workflow_handle).
 
 :::
 
@@ -455,7 +455,7 @@ For additional information, see [Inject work into the main Workflow](/handling-m
 ### Use async handlers {/* #async-handlers */}
 
 Signal and Update handlers can be `async def` as well as `def`.
-Using `async def` allows you to use `await` with Activities, Child Workflows, [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow.html#wait_condition) conditions, and so on.
+Using `async def` allows you to use `await` with Activities, Child Workflows, [`asyncio.sleep`](https://docs.python.org/3/library/asyncio-task.html#asyncio.sleep) Timers, [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow._context.html#wait_condition) conditions, and so on.
 This expands the possibilities for what can be done by a handler but it also means that handler executions and your main Workflow method are all running concurrently, with switching occurring between them at `await` calls.
 To use `async def` handlers safely, understand what can go wrong.
 See [Workflow message passing](/encyclopedia/workflow-message-passing) for guidance on safe usage of async Signal and Update handlers, the [Safe message handlers](https://github.com/temporalio/samples-python/tree/main/message_passing/safe_message_handlers) sample, and the [Controlling handler concurrency](#control-handler-concurrency) and [Waiting for message handlers to finish](#wait-for-message-handlers) sections below.
@@ -516,7 +516,7 @@ This lets your client track the progress of asynchronous work performed by the U
 ### Add wait conditions to block
 
 Sometimes, `async def` Signal or Update handlers need to meet certain conditions before they should continue.
-You can use [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow.html#wait_condition) to prevent the code from proceeding until a condition is true.
+You can use [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow._context.html#wait_condition) to prevent the code from proceeding until a condition is true.
 You specify the condition by passing a function that returns `True` or `False`, and you can optionally set a timeout.
 This is an important feature that helps you control your handler logic.
 
@@ -587,7 +587,7 @@ This allows you to write handlers that pause at multiple points, each time waiti
 Workflow wait conditions can ensure your handler completes before a Workflow finishes.
 When your Workflow uses `async def` Signal or Update handlers, your main Workflow method can return or continue-as-new while a handler is still waiting on an async task, such as an Activity result.
 The Workflow completing may interrupt the handler before it finishes crucial work and cause client errors when trying retrieve Update results.
-Use [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow.html#wait_condition) and [`all_handlers_finished`](https://python.temporal.io/temporalio.workflow.html#all_handlers_finished) to address this problem and allow your Workflow to end smoothly:
+Use [`workflow.wait_condition`](https://python.temporal.io/temporalio.workflow._context.html#wait_condition) and [`all_handlers_finished`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#all_handlers_finished) to address this problem and allow your Workflow to end smoothly:
 
 <!--SNIPSTART python-message-passing-wait-all-handlers-->
 [python-sandbox/workflows/message_passing/wait_conditions.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/message_passing/wait_conditions.py)
@@ -603,7 +603,7 @@ class MyWorkflow:
 <!--SNIPEND-->
 
 By default, your Worker will log a warning when you allow a Workflow Execution to finish with unfinished handler executions.
-You can silence these warnings on a per-handler basis by passing the `unfinished_policy` argument to the [`@workflow.signal`](https://python.temporal.io/temporalio.workflow.html#signal) / [`workflow.update`](https://python.temporal.io/temporalio.workflow.html#update) decorator:
+You can silence these warnings on a per-handler basis by passing the `unfinished_policy` argument to the [`@workflow.signal`](https://python.temporal.io/temporalio.workflow._handlers.html#signal) / [`workflow.update`](https://python.temporal.io/temporalio.workflow._handlers.html#update) decorator:
 
 <!--SNIPSTART python-message-passing-unfinished-policy-->
 [python-sandbox/workflows/message_passing/wait_conditions.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/message_passing/wait_conditions.py)
@@ -720,10 +720,11 @@ class MyWorkflow:
 When sending a Signal, Update, or Query to a Workflow, your Client might encounter the following errors:
 
 - **The client can't contact the server**:
-  You'll receive a [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.service.RPCStatusCode.html) `UNAVAILABLE` (after some retries; see the `retry_config` argument to [`Client.connect`](https://python.temporal.io/temporalio.client.Client.html#connect)).
+  You'll receive a [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.client.RPCError.html) on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.client.RPCStatusCode.html) `UNAVAILABLE` (after some retries; see the `retry_config` argument to [`Client.connect`](https://python.temporal.io/temporalio.client.Client.html#connect)).
 
 - **The workflow does not exist**:
-  You'll receive an [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) exception on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.service.RPCStatusCode.html) `NOT_FOUND`.
+  You'll receive an [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.client.RPCError.html) exception on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.client.RPCStatusCode.html) `NOT_FOUND`.
+  Sending a Signal or an Update to a closed Workflow Execution raises the same error, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 
 See [Exceptions in message handlers](/handling-messages#exceptions) for a non–Python-specific discussion of this topic.
 
@@ -760,7 +761,7 @@ When working with Updates, in addition to the `RPCError`s described above, you m
 
 - **The handler caused the Workflow Task to fail**:
   A [Workflow Task Failure](/references/failures#errors-in-workflows) causes the server to retry Workflow Tasks indefinitely. What happens to your Update request depends on its stage:
-  - If the request hasn't been accepted by the server, you receive a `FAILED_PRECONDITION` [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) exception.
+  - If the request hasn't been accepted by the server, you receive a `FAILED_PRECONDITION` [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.client.RPCError.html) exception.
   - If the request has been accepted, it is durable.
     Once the Workflow is healthy again after a code deploy, use an [`UpdateHandle`](https://python.temporal.io/temporalio.client.WorkflowUpdateHandle.html) to fetch the Update result.
 
@@ -777,7 +778,7 @@ When working with Updates, in addition to the `RPCError`s described above, you m
 When working with Queries, in addition to the `RPCError`s described above, you may encounter these errors:
 
 - **There is no Workflow Worker polling the Task Queue**:
-  You'll receive a [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.service.RPCError.html) exception on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.service.RPCStatusCode.html) `FAILED_PRECONDITION`.
+  You'll receive a [`temporalio.service.RPCError`](https://python.temporal.io/temporalio.client.RPCError.html) exception on which the `status` attribute is [`RPCStatusCode`](https://python.temporal.io/temporalio.client.RPCStatusCode.html) `FAILED_PRECONDITION`.
 
 - **Query failed**:
   You'll receive a [`temporalio.client.WorkflowQueryFailedError`](https://python.temporal.io/temporalio.client.WorkflowQueryFailedError.html) exception if something goes wrong during a Query.
@@ -825,7 +826,7 @@ If found, the Worker uses that instead.
 You must opt handlers into dynamic access.
 Add `dynamic=True` to the handler decorator (for example, `@workflow.signal(dynamic=True)`) to make a handler dynamic.
 The handler's signature must accept `(self, name: str, args: Sequence[RawValue])`.
-Use a [payload_converter](https://python.temporal.io/temporalio.workflow.html#payload_converter) function to convert `RawValue` objects to your required type.
+Use a [payload_converter](https://python.temporal.io/temporalio.workflow._context.html#payload_converter) function to convert `RawValue` objects to your required type.
 For example:
 
 <!--SNIPSTART python-message-passing-dynamic-signal {"selectedLines": ["1-3", "17-20"]}-->
@@ -861,7 +862,7 @@ Adding `dynamic=True` to the `@workflow.defn` decorator makes the Workflow Defin
 You must register the Workflow with the [Worker](https://python.temporal.io/temporalio.worker.html) before it can be invoked.
 
 The Workflow Definition's primary Workflow method must accept a single argument of type `Sequence[temporalio.common.RawValue]`.
-Use a [payload_converter](https://python.temporal.io/temporalio.workflow.html#payload_converter) function to convert `RawValue` objects to your required type.
+Use a [payload_converter](https://python.temporal.io/temporalio.workflow._context.html#payload_converter) function to convert `RawValue` objects to your required type.
 For example:
 
 <!--SNIPSTART python-message-passing-dynamic-workflow {"highlightedLines": "19-28"}-->

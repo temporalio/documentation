@@ -33,7 +33,7 @@ const LIMITS = {
 };
 const REJECT_OVER_LIMIT = ['title', 'message', 'expected', 'context', 'comment', 'page_url'];
 
-// The agent categories and severities match the Temporal Docs MCP server's
+// The agent categories and severities match the Kapa-hosted MCP server's
 // give_feedback tool, so reports from both can be read together.
 const CATEGORIES = ['documentation', 'docs_search', 'product', 'other'];
 const SEVERITIES = ['high', 'medium', 'low'];

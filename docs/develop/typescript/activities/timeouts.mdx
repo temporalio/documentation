@@ -103,6 +103,7 @@ See [Activity namespace reference](https://typescript.temporal.io/api/namespaces
 :::
 
 Heartbeats may not always be sent to the Temporal Service—they may be [throttled](/encyclopedia/detecting-activity-failures#throttling) by the Worker.
+To change the throttle interval, set `maxHeartbeatThrottleInterval` and `defaultHeartbeatThrottleInterval` in `WorkerOptions`.
 Heartbeat throttling may lead to Cancellation getting delivered later than expected.
 
 To Heartbeat an Activity Execution in TypeScript, call the [`heartbeat()`](https://typescript.temporal.io/api/namespaces/activity#heartbeat) function from the Activity implementation.

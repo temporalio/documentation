@@ -59,6 +59,11 @@
   color: var(--ifm-font-color-base);
 }
 
+/* Content before the fence, such as a Snipsync source link. Long file paths wrap. */
+.source {
+  overflow-wrap: anywhere;
+}
+
 .codeWrap {
   /* Background/color come from usePrismTheme (same as .theme-code-block) */
   box-shadow: var(--ifm-global-shadow-lw);

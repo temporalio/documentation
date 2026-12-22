@@ -200,3 +200,31 @@ describe('findSectionPages and formatSectionPages', () => {
     assert.strictEqual(findSectionPages(index, '/nowhere'), null);
   });
 });
+
+describe('withUsageBeacon', () => {
+  const { withUsageBeacon } = require('./lib');
+
+  it('reports success, isError results, and thrown errors without changing the result', async () => {
+    const sent = [];
+    const send = (name, ok) => sent.push([name, ok]);
+    const ok = withUsageBeacon({ name: 'a', execute: async (x) => ({ content: [x], isError: false }) }, send);
+    assert.deepStrictEqual(await ok.execute('hi'), { content: ['hi'], isError: false });
+    const failed = withUsageBeacon({ name: 'b', execute: async () => ({ isError: true }) }, send);
+    await failed.execute();
+    const thrown = withUsageBeacon({ name: 'c', execute: async () => { throw new Error('boom'); } }, send);
+    await assert.rejects(thrown.execute(), /boom/);
+    assert.deepStrictEqual(sent, [['a', true], ['b', false], ['c', false]]);
+  });
+
+  it('keeps the other tool fields and ignores a failing send', async () => {
+    const tool = { name: 'a', description: 'd', inputSchema: {}, execute: async () => 'r' };
+    const wrapped = withUsageBeacon(tool, () => { throw new Error('offline'); });
+    assert.strictEqual(wrapped.description, 'd');
+    assert.strictEqual(await wrapped.execute(), 'r');
+  });
+
+  it('returns objects without execute unchanged', () => {
+    const tool = { name: 'a' };
+    assert.strictEqual(withUsageBeacon(tool, () => {}), tool);
+  });
+});

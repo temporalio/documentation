@@ -1,4 +1,5 @@
 import React from 'react';
+import { FiExternalLink } from 'react-icons/fi';
 
 export function PageIcon() {
   return (
@@ -27,5 +28,13 @@ export function TreeBranch({ isLast }: { isLast: boolean }) {
         )}
       </g>
     </svg>
+  );
+}
+
+export function ExternalSiteIcon() {
+  return (
+    <span className="sdk-reference-external-icon" aria-hidden="true">
+      <FiExternalLink size={12} focusable={false} />
+    </span>
   );
 }

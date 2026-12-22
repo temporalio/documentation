@@ -508,6 +508,9 @@ def approval_callback(request: MCPToolApprovalRequest) -> MCPToolApprovalFunctio
 ```
 <!--SNIPEND-->
 
+To make an Activity-backed tool wait for a person's approval when a NeMo Relay guardrail asks for it, use a
+[governed tool](/develop/python/integrations/nemo-relay#wait-for-a-persons-approval).
+
 ## Sandbox
 
 :::caution
