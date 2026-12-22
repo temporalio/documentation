@@ -244,7 +244,7 @@
   },
   {
     "name": "NestJS",
-    "description": "The community-maintained @usex/nestjs-temporal package injects NestJS providers into Activities and starts and stops Workers with your app.",
+    "description": "Use the community-maintained @usex/nestjs-temporal package to inject typed Workflow clients, run Activities with NestJS providers, and manage Schedules.",
     "tags": [
       "Framework"
     ],
