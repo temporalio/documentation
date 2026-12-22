@@ -36,14 +36,14 @@ Temporal's Spring Boot integration currently supports Spring Boot 2.x, 3.x, and 
 <dependency>
     <groupId>io.temporal</groupId>
     <artifactId>temporal-spring-boot-starter</artifactId>
-    <version>1.31.0</version>
+    <version>1.42.0</version>
 </dependency>
 ```
 
 **[Gradle Groovy DSL](https://gradle.org/):**
 
 ```groovy
-implementation ("io.temporal:temporal-spring-boot-starter:1.31.0")
+implementation ("io.temporal:temporal-spring-boot-starter:1.42.0")
 ```
 
 ## Connect {/* #connect */}
@@ -133,15 +133,26 @@ Auto Discovery allows you to skip specifying Workflow classes, Activity beans, a
 ```
 spring.temporal:
   workers-auto-discovery:
-    packages:
+    workflow-packages:
       - your.package # enumerate all the packages that contain your workflow implementations.
+    register-activity-beans: true
+    register-nexus-service-beans: true
 ```
+
+These properties require `temporal-spring-boot-starter` 1.35.0 or later. `workflow-packages` scans only for Workflow
+classes. Set `register-activity-beans` and `register-nexus-service-beans` to
+register Activity and Nexus Service beans too. If all your implementations are Spring beans, set
+`workers-auto-discovery.enabled: true` instead; it registers every annotated bean, Workflow classes included, without
+scanning packages.
+
+Replace the deprecated `packages` property rather than adding the newer properties beside it: setting both throws an
+exception at startup. `packages` scans the listed packages and also registers Activity and Nexus Service beans.
 
 #### What is auto-discovered:
 
 - Workflow implementation classes annotated with `io.temporal.spring.boot.WorkflowImpl`
-- Activity beans present Spring context whose implementations are annotated with `io.temporal.spring.boot.ActivityImpl`
-- Nexus Service beans present in Spring context whose implementations are annotated with `io.temporal.spring.boot.NexusServiceImpl`
+- Activity beans present in Spring context whose implementations are annotated with `io.temporal.spring.boot.ActivityImpl`, when `register-activity-beans` or `enabled` is `true`
+- Nexus Service beans present in Spring context whose implementations are annotated with `io.temporal.spring.boot.NexusServiceImpl`, when `register-nexus-service-beans` or `enabled` is `true`
 - Workers if a Task Queue is referenced by the annotations but not explicitly configured. Default configuration will be used.
 
 :::note

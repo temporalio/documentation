@@ -929,6 +929,11 @@ Workflow replays from the top each time it progresses:
     Worker worker = factory.newWorker("task-queue");
     ```
     {/* SNIPEND */}
+
+    In Java, set `WorkerOptions.setStickyQueueScheduleToStartTimeout(Duration.ZERO)` to turn off sticky execution. Each
+    Workflow Task then arrives with the full Event History, so the Workflow replays from the beginning. Don't use
+    `setWorkflowCacheSize(0)` for this: it
+    [falls back to the default size](/troubleshooting/worker-capacity#sticky-cache-holding-zero-entries-under-load).
   </SdkTabs.Java>
   <SdkTabs.TypeScript>
     {/* SNIPSTART typescript-worker-max-cached-workflows */}
