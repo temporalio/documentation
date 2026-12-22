@@ -96,6 +96,13 @@ codec. Payload data passes through untouched unless you configure encryption or 
 always restores Payloads that another proxy compressed. Payload compression is separate from gRPC transport compression:
 the gateway also accepts gzip-compressed requests, so a Client with gRPC compression turned on works through it.
 
+Time the proxy spends on a Workflow or Activity Task poll response, such as opening encrypted Payloads, uses part of
+that Task's [Workflow Task Timeout](/encyclopedia/detecting-workflow-failures#workflow-task-timeout) or
+[Start-To-Close Timeout](/encyclopedia/detecting-activity-failures#start-to-close-timeout).
+
+If the proxy delays a Client's Start response, a Worker can already be executing the new Workflow when the response
+arrives. See [Workflow Execution](/workflow-execution#workflow-execution).
+
 :::note Version note
 
 Before v0.9.0, the gateway and each per-upstream proxy were connected by unix sockets. v0.9.0 serves every upstream in
