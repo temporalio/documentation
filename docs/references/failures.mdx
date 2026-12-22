@@ -274,6 +274,13 @@ For example, if the Activity Execution times out, the `cause` is a [Timeout Fail
 - PHP: [ActivityFailure](https://php.temporal.io/classes/Temporal-Exception-Failure-ActivityFailure.html)
 - Proto: [ActivityFailureInfo](https://api-docs.temporal.io/#temporal.api.failure.v1.ActivityFailureInfo) and [Failure](https://api-docs.temporal.io/#temporal.api.failure.v1.Failure)
 
+### Local Activity failures {/* #local-activity-failures */}
+
+When your Workflow calls a [Local Activity](/local-activity) in the Go, Python, TypeScript, or .NET SDK, catch the error the Local Activity raises as well as the Activity Failure.
+In those SDKs, an error that a Local Activity raises, such as an Application Failure, reaches the Workflow without an Activity Failure around it.
+The Python, TypeScript, and .NET SDKs still wrap a Local Activity timeout or cancellation in an Activity Failure.
+The Java SDK wraps every Local Activity failure in an Activity Failure.
+
 ## Nexus Operation Failure
 
 The Workflow Execution receives a Nexus Operation Failure when a Nexus Operation fails.

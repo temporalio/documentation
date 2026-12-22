@@ -128,6 +128,9 @@ The Activity Failure provides context about the failure, including the Activity 
 
 The original error is in the `cause` field.
 For example, if an Activity throws an Application Failure with `type: "InvalidInput"`, the Workflow receives an Activity Failure whose `cause` is that Application Failure.
+
+A Local Activity's error can reach the Workflow without this wrapper, depending on the SDK.
+See [Local Activity failures](/references/failures#local-activity-failures).
 If an Activity times out instead, the `cause` is a Timeout Failure.
 
 This wrapping pattern applies to other execution types as well.
