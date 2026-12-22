@@ -964,6 +964,11 @@
   "description": "Learn about the downsides of legacy orchestration tooling alongside examples from real companies and get advice to help your team improve your dev efficiency.",
   "url": "https://temporal.io/blog/bpmn-legacy-orchestration-tools-holding-you-back"
  },
+ "https://temporal.io/blog/bridging-kafka-to-temporal-with-signals": {
+  "title": "Bridging Kafka to Temporal with Signals",
+  "description": "See how Avalara uses Temporal Signals to route Kafka replies to waiting Child Workflows, with durable timeouts and idempotent command handling.",
+  "url": "https://temporal.io/blog/bridging-kafka-to-temporal-with-signals"
+ },
  "https://temporal.io/blog/bridging-pub-sub-to-temporal-with-standalone-activities": {
   "title": "Bridging Pub/Sub to Temporal with Standalone Activities",
   "description": "How a Temporal Standalone Activity bridges Pub/Sub to Durable Execution, keeping your event handler thin.",
@@ -1138,6 +1143,11 @@
   "title": "Dealing with failure",
   "description": "I recently gave a talk at the CodeMesh conference, and I spent half of it reflecting on the seemingly boring topic of dealing with failures.",
   "url": "https://temporal.io/blog/dealing-with-failure"
+ },
+ "https://temporal.io/blog/december-2026-temporal-product-edition": {
+  "title": "The December 2026 Temporal Product Edition",
+  "description": "Temporal Labs is here, Temporal Cloud gets a monthly usage credit, and a round of updates to help you build, ship, and run durable apps and agents.",
+  "url": "https://temporal.io/blog/december-2026-temporal-product-edition"
  },
  "https://temporal.io/blog/deep-dive-temporal-access-control-strategy-aws": {
   "title": "A deep dive into Temporal's access control strategy in AWS",
@@ -1699,6 +1709,11 @@
   "description": "How to get your manager to send you to Temporal Replay 2026: use data, talks, and takeaways to boost reliability and developer productivity.",
   "url": "https://temporal.io/blog/how-to-get-your-boss-to-send-you-to-replay"
  },
+ "https://temporal.io/blog/how-to-keep-docs-code-examples-from-breaking-when-sdks-change": {
+  "title": "How Temporal’s docs team keeps code examples from breaking",
+  "description": "Temporal’s docs team now tests about 80% of the code on docs.temporal.io in CI. See how snipsync keeps examples working when an SDK changes.",
+  "url": "https://temporal.io/blog/how-to-keep-docs-code-examples-from-breaking-when-sdks-change"
+ },
  "https://temporal.io/blog/how-to-migrate-your-self-hosted-service-to-temporal-cloud": {
   "title": "How to Migrate to Temporal Cloud from Self-Hosted",
   "description": "Learn how migrating to Temporal Cloud enhances scalability, availability, and reduces latency, offering a more efficient, consumption-based solution.",
@@ -1718,6 +1733,11 @@
   "title": "How to build scheduled Workflows",
   "description": "Building scheduled workflows has never been easier when using Temporal. It allows for overlapping runs and includes a schedule-specific API that devs will love.",
   "url": "https://temporal.io/blog/how-we-build-it-building-scheduled-workflows-in-temporal"
+ },
+ "https://temporal.io/blog/how-we-built-durable-terabyte-scale-data-sync-with-temporal": {
+  "title": "How we built durable, terabyte-scale data sync with Temporal",
+  "description": "See how Sprinto uses Temporal Activities, S3 streaming, and dedicated Task Queues to run about 380,000 Workflows a day and recover from sync failures.",
+  "url": "https://temporal.io/blog/how-we-built-durable-terabyte-scale-data-sync-with-temporal"
  },
  "https://temporal.io/blog/how-we-built-it-running-replay-on-temporal": {
   "title": "How we built it: Running Replay on Temporal",
@@ -1821,7 +1841,7 @@
  },
  "https://temporal.io/blog/introducing-temporal-developer-skill": {
   "title": "Introducing the Temporal Developer Skill",
-  "description": "Supercharge your AI coding agent with the Temporal Developer Skill. Get expert-level guidance on Workflow determinism, retry policies, and SDK best practices in real-time.",
+  "description": "Supercharge your AI coding agent with the Temporal Developer Skill. Get expert-level guidance on Workflow determinism, retry policies, and SDK best practices.",
   "url": "https://temporal.io/blog/introducing-temporal-developer-skill"
  },
  "https://temporal.io/blog/introducing-temporal-dotnet": {
@@ -2435,8 +2455,8 @@
   "url": "https://temporal.io/blog/temporal-a-students-dream"
  },
  "https://temporal.io/blog/temporal-agent-harness-durable-agent-infrastructure": {
-  "title": "Temporal Agent Harness: An early look at durable agent infrastructure",
-  "description": "Temporal's new Agent Harness brings durable execution, tool-call approvals, and typed interfaces to production AI agents. An early look.",
+  "title": "Temporal Agent Kit: An early look at durable agent infrastructure",
+  "description": "Temporal's new Agent Kit brings durable execution, tool-call approvals, and typed interfaces to production AI agents. An early look.",
   "url": "https://temporal.io/blog/temporal-agent-harness-durable-agent-infrastructure"
  },
  "https://temporal.io/blog/temporal-ai-partner-ecosystem": {
@@ -2478,6 +2498,11 @@
   "title": "Temporal Cloud metrics in Datadog: Easy, out-of-the-box observability",
   "description": "Monitor Temporal Cloud with Datadog metrics. Gain deeper visibility into workflow performance and reliability.",
   "url": "https://temporal.io/blog/temporal-cloud-metrics-in-datadog"
+ },
+ "https://temporal.io/blog/temporal-cloud-monthly-usage-credit": {
+  "title": "Get $5 of Temporal Cloud usage free every month",
+  "description": "Paygo accounts with Developer support now get $5 in Temporal Cloud usage credit every month, about 100,000 Actions, so small projects keep running for free.",
+  "url": "https://temporal.io/blog/temporal-cloud-monthly-usage-credit"
  },
  "https://temporal.io/blog/temporal-cloud-pricing-update-2024": {
   "title": "Temporal Cloud Pricing Update",
