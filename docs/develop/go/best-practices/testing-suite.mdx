@@ -10,6 +10,8 @@ tags:
 description: The Testing section of the Temporal Application development guide details frameworks for Workflow and integration testing. Create end-to-end, integration, unit tests, and more for Workflows and Activities. Each test runs in an isolated environment, ensuring accurate and reliable testing. Discover how to mock and override Activities, test
 ---
 
+import { ReleaseNoteHeader } from '@site/src/components';
+
 The Testing section of the Temporal Application development guide describes the frameworks that facilitate Workflow and integration testing.
 
 In the context of Temporal, you can create these types of automated tests:
@@ -23,7 +25,9 @@ In the context of Temporal, you can create these types of automated tests:
 
 We generally recommend writing the majority of your tests as integration tests.
 
-Because the test server supports skipping time, use the test server for both end-to-end and integration tests with Workers.
+Use `testsuite.TestWorkflowEnvironment` to test Workflow logic in memory.
+For integration and end-to-end tests, run real Activities with Workers against a development server or a dedicated Temporal Cloud test Namespace.
+The [server-based time-skipping prerelease](#skip-time-on-a-server) lets these tests advance through long waits without waiting for the equivalent real time to pass.
 
 ## Test frameworks {/* #test-frameworks */}
 
@@ -539,10 +543,15 @@ Implementing the test framework allows your Workflow code to skip time and compl
 For example, if you have a Workflow sleep for a day, or have an Activity failure with a long retry interval, you don't need to wait the entire length of the sleep period to test whether the sleep function works.
 Instead, test the logic that happens after the sleep by skipping forward in time and complete your tests in a timely manner.
 
-The test framework included in most SDKs is an in-memory implementation of Temporal Server that supports skipping time.
-Time is a global property of an instance of `TestWorkflowEnvironment`: skipping time (either automatically or manually) applies to all currently running tests.
-If you need different time behaviors for different tests, run your tests in a series or with separate instances of the test server.
-For example, you could run all tests with automatic time skipping in parallel, and then all tests with manual time skipping in series, and then all tests without time skipping in parallel.
+Choose the environment that matches your test requirements for long-running code:
+
+| Environment | Use it to | How time advances |
+| --- | --- | --- |
+| `testsuite.TestWorkflowEnvironment` | Test Workflow logic in memory, with mocked or registered Activities. | The environment advances a mock clock automatically. Use delayed callbacks to inject events at specified times. |
+| `timeskipping` package (prerelease) | Run integration and end-to-end tests with a full Temporal Service, a Client, and Workers. | Enable time skipping per Workflow Execution or Schedule. Each has an independent virtual clock. |
+
+The next two sections describe the in-memory test environment: [Skip time automatically](#automatic-method) and [Skip time manually](#manual-method).
+For the prerelease of time skipping on a full Temporal Service, see [Skip time on a server](#skip-time-on-a-server).
 
 #### Skip time automatically {/* #automatic-method */}
 
@@ -631,6 +640,81 @@ func TestSleepForDaysWorkflow(t *testing.T) {
 }
 ```
 <!--SNIPEND-->
+
+### Skip time on a server {/* #skip-time-on-a-server */}
+
+<ReleaseNoteHeader type="prerelease">
+APIs and configuration may change before the stable release.
+Server-based time skipping requires a compatible Go SDK build and time skipping enabled on your test Namespace. Time skipping can be enabled on Temporal Server v1.33.0 or higher.
+To request Pre-release access on Temporal Cloud, create a [support ticket](/evaluate/cloud/support#support-ticket) or contact your account team.
+Use this feature for test and evaluation workloads.
+</ReleaseNoteHeader>
+
+Use [`timeskipping.StartDevServer()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#StartDevServer) to start a Temporal CLI development server with the configuration required for time skipping.
+This requires a compatible CLI build.
+Use `server.Client()` to start Workflows and create Workers for your tests.
+
+Use [`client.Dial()`](https://pkg.go.dev/go.temporal.io/sdk/client#Dial) to connect to an existing development server or an enabled Temporal Cloud test Namespace.
+Pass that Client to your Workers and the `timeskipping` functions; these functions don't start a server.
+
+Set [`StartWorkflowOptions.TimeSkippingConfig`](https://pkg.go.dev/go.temporal.io/sdk/client#StartWorkflowOptions) to `&client.TimeSkippingConfig{Enabled: true}` to enable skipping when starting a Workflow.
+Skipping begins when the Workflow starts; you don't need to call `run.Get()`.
+
+Use [`timeskipping.FastForwardWorkflow()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#FastForwardWorkflow) with a positive `Duration` to advance a specific Workflow's clock by a bounded amount.
+Skipping switches off when the target time is reached.
+To control those advances, such as before sending a Signal, start the Workflow without `TimeSkippingConfig` and then call `FastForwardWorkflow`.
+The function enables skipping for that execution.
+
+Use [`timeskipping.FastForwardSchedule()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#FastForwardSchedule) to advance a Schedule's clock by a specified duration.
+Schedules require a positive `Duration` because they have no terminal state to skip to.
+
+Use [`timeskipping.GetWorkflowCurrentTime()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#GetWorkflowCurrentTime) or [`timeskipping.GetScheduleCurrentTime()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#GetScheduleCurrentTime) to read the target's virtual clock.
+
+Supported waits include Workflow Timers, Workflow and Activity retry backoff, Workflow Run and Execution Timeouts, Workflow start delays, and cron intervals.
+In-flight Activities and Workflow Tasks still need to complete before time can skip.
+Time skipping doesn't accelerate Activity code or external services.
+Standalone Activities are outside the prerelease scope.
+
+Like the automatic time-skipping example, this test runs `MyWorkflow` and checks that it completes without an error.
+It uses a development server with [Temporal CLI v1.10.4](https://github.com/temporalio/cli/releases/tag/v1.10.4) and enables time skipping when starting the Workflow:
+
+```go
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/timeskipping"
+	"go.temporal.io/sdk/worker"
+)
+
+func TestWorkflow_AutoTimeSkippingOnServer(t *testing.T) {
+	server, err := timeskipping.StartDevServer(context.Background(), testsuite.DevServerOptions{
+		CachedDownload: testsuite.CachedDownload{Version: "v1.10.4"},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, server.Stop()) })
+	c := server.Client()
+	w := worker.New(c, "time-skipping-test", worker.Options{})
+	w.RegisterWorkflow(MyWorkflow)
+	require.NoError(t, w.Start())
+	defer w.Stop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID:                 "server-time-skipping-example",
+		TaskQueue:          "time-skipping-test",
+		TimeSkippingConfig: &client.TimeSkippingConfig{Enabled: true},
+	}, MyWorkflow)
+	require.NoError(t, err)
+	require.NoError(t, run.Get(ctx, nil))
+}
+```
 
 ## How to Replay a Workflow Execution {/* #replay */}
 
