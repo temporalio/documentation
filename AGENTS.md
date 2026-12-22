@@ -249,6 +249,7 @@ yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitH
 yarn report:retrieve-log  # summarize the /api/retrieve request log; needs BLOB_READ_WRITE_TOKEN, see AGENT-RETRIEVE.md
 yarn report:webmcp-log    # count WebMCP tool calls on docs pages; needs BLOB_READ_WRITE_TOKEN, see WEBMCP.md
 yarn report:callouts      # admonition and ReleaseNoteHeader usage in docs/; --where lists every match, see UTILITIES.md
+yarn report:docs-outputs FY27  # docs team outputs per fiscal quarter, with a ledger; --tsv for DevRel's planning sheet, see UTILITIES.md
 yarn generate:diagrams    # render static/diagrams SVGs from bin/diagrams/definitions; --check reports stale ones, see UTILITIES.md
 yarn perf:run --label X   # Lighthouse via PageSpeed on the sample pages, saved to perf/runs; needs PSI_API_KEY, see UTILITIES.md
 yarn perf:compare         # changes between two saved perf runs beyond run-to-run noise
