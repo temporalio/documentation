@@ -24,6 +24,7 @@ The Temporal Platform handles these types of problems, allowing you to focus on 
 <CaptionedImage
     src="/diagrams/temporal-system-simple.svg"
     title="The Temporal System"
+    alt="A Temporal Application. Workflows you develop run as Workflow Executions 1 through n, and the application can scale to millions and billions of Workflow Executions. The Temporal Platform runtime preserves the state of each Workflow Execution."
     />
 
 ## Durable Execution {/* #durable-execution */}
@@ -51,6 +52,7 @@ Together these components create a runtime for your [Temporal Application](/temp
 <CaptionedImage
     src="/diagrams/temporal-platform-simple.svg"
     title="The Temporal Platform"
+    alt="The Temporal Platform runtime. Worker Processes 1 through n, operated by you, connect to a Temporal Service. You operate the open source Temporal Service yourself, or Temporal operates it for you as Temporal Cloud."
     />
 
 A Temporal Service consists of the [Temporal Server](https://github.com/temporalio/temporal), written in Go, and a database.
