@@ -69,6 +69,24 @@ When a Namespace is using a replica, you may notice that the Action count in `te
 2x what it was before adding a replica. This happens because Actions are replicated; they occur on both the primary and
 the replica.
 
+## Check whether a Workflow Start has replicated {/* #check-whether-a-workflow-start-has-replicated */}
+
+Replication lag metrics track progress across a Namespace. To check an individual Run, read it from the replica.
+
+For a Namespace replicated to another region or cloud, check one Run by sending `DescribeWorkflowExecution` to the
+passive region's [Regional Endpoint](/cloud/high-availability/ha-connectivity#regional-endpoint). Use the Namespace and
+Workflow ID from the Start request and the exact Run ID from its response. The Namespace must have
+[passive poller forwarding disabled](/cloud/high-availability/enable#change-forwarding-behavior) for the passive replica
+to answer the request locally.
+
+A successful local Describe confirms that the specified Run's Start is present in that region. Later history,
+such as Signals, Updates, and Activity results, can still be in transit. A `NotFound` response while replication is
+in progress means the replica could not find the Run at the time of the check. Visibility results can
+also lag because Visibility uses a separate index.
+
+If a failover changes which region is active, verify which replica serves the check before interpreting the result.
+A fixed Regional Endpoint targets a region even when its role changes.
+
 ## Failover audit log
 
 When Temporal triggers failovers, the [audit log](/cloud/audit-logs) will update with details.
