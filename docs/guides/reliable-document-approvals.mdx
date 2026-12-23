@@ -1229,8 +1229,8 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-The Worker reads its connection settings from [environment configuration](/develop/environment-configuration): a `temporal.toml` profile or `TEMPORAL_*` environment variables, the same settings the Temporal CLI uses.
-With nothing configured, it connects to a development server at `localhost:7233` and uses the `default` Namespace.
+The Worker reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
 
 To run the Worker locally, start the Temporal development server in one terminal.
 The `--search-attribute` flags register the three custom Search Attributes that the Workflow and the starter program set:
@@ -1242,7 +1242,7 @@ temporal server start-dev \
   --search-attribute ApprovalStatus=Keyword
 ```
 
-To use a self-hosted Temporal Service or Temporal Cloud instead, set its address and Namespace in a `temporal.toml` profile or with `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE`.
+To connect to a self-hosted Temporal Service or Temporal Cloud instead, set the address, Namespace, and credentials in the profile or environment variables.
 Then add the same three Keyword Search Attributes to that Namespace.
 On a self-hosted Temporal Service, run `temporal operator search-attribute create` as described in [Manage custom Search Attributes](/self-hosted-guide/visibility/custom-search-attributes#create-custom-search-attributes).
 On Temporal Cloud, follow [Add custom Search Attributes to a Namespace](/cloud/namespaces#custom-search-attributes).
