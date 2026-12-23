@@ -720,6 +720,15 @@ def _run_project(
         driver_list = manifest["driver"] if isinstance(manifest["driver"], list) else [manifest["driver"]]
         for spec in [*manifest.get("setup", []), manifest["worker"], *driver_list]:
             Step(spec, guide_text, python)
+        # A manifest can start the server with the guide's own command, so the
+        # flags it tells the reader to pass (Namespaces, Search Attributes) are
+        # what the run gets. Without one, the harness runs a plain start-dev.
+        server_spec = manifest.get("server")
+        server_argv = (
+            Step(server_spec, guide_text, python).argv
+            if server_spec
+            else ["temporal", "server", "start-dev"]
+        )
 
         # 3. Fresh local server on 7233.
         if port_open(TEMPORAL_HOST, TEMPORAL_PORT):
@@ -728,10 +737,10 @@ def _run_project(
                 f"Temporal server and re-run so the test gets a clean, isolated server."
             )
             return 1
-        log("starting temporal server start-dev…")
+        log("starting the Temporal dev server" + (" from the guide's command…" if server_spec else "…"))
         with open(server_log, "w") as slog:
             server_proc = subprocess.Popen(
-                ["temporal", "server", "start-dev"],
+                server_argv,
                 stdout=slog,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,

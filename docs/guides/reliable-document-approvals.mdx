@@ -97,11 +97,12 @@ For Activities that may take minutes (PDF report generation, rate-limited API ca
 
 - Python **3.11** or later
 - Temporal Python SDK (`temporalio`) **1.7.0** or later
-- A running Temporal Server — either the [Temporal CLI](/cli) development server (`temporal server start-dev`) or [Temporal Cloud](https://temporal.io/cloud)
+- A Temporal Service: the [Temporal CLI](/cli) development server, a self-hosted Temporal Service, or [Temporal Cloud](https://temporal.io/cloud)
 - `uv` or `pip` to install the SDK (`uv add "temporalio>=1.7.0"` or `pip install "temporalio>=1.7.0"`)
 
 ### Resources and access privileges
 
+- Permission to add custom Search Attributes to your Namespace (self-hosted Temporal Service or Temporal Cloud only)
 - (Optional) SMTP server or third-party notification API credentials for the notification Activity
 
 ### Required concepts
@@ -1173,6 +1174,7 @@ import logging
 import os
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
 from activities import (
@@ -1184,7 +1186,6 @@ from activities import (
 from workflows import DocumentApprovalWorkflow
 
 TASK_QUEUE = os.getenv("TEMPORAL_TASK_QUEUE", "document-approval")
-NAMESPACE = os.getenv("TEMPORAL_NAMESPACE", "document-approval")
 
 
 async def main() -> None:
@@ -1193,8 +1194,14 @@ async def main() -> None:
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     )
 
-    logging.info(f"Connecting to Temporal Server with namespace: {NAMESPACE}")
-    client = await Client.connect("localhost:7233", namespace=NAMESPACE)
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    logging.info(
+        "Connecting to %s, Namespace %s",
+        connect_config["target_host"],
+        connect_config.get("namespace", "default"),
+    )
+    client = await Client.connect(**connect_config)
 
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=50
@@ -1222,13 +1229,27 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-To run the Worker, start the Temporal development server in one terminal and the Worker in another:
+The Worker reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
 
-```
-temporal server start-dev
+To run the Worker locally, start the Temporal development server in one terminal.
+The `--search-attribute` flags register the three custom Search Attributes that the Workflow and the starter program set:
+
+```bash
+temporal server start-dev \
+  --search-attribute DocumentId=Keyword \
+  --search-attribute SubmitterEmail=Keyword \
+  --search-attribute ApprovalStatus=Keyword
 ```
 
-```
+To connect to a self-hosted Temporal Service or Temporal Cloud instead, set the address, Namespace, and credentials in the profile or environment variables.
+Then add the same three Keyword Search Attributes to that Namespace.
+On a self-hosted Temporal Service, run `temporal operator search-attribute create` as described in [Manage custom Search Attributes](/self-hosted-guide/visibility/custom-search-attributes#create-custom-search-attributes).
+On Temporal Cloud, follow [Add custom Search Attributes to a Namespace](/cloud/namespaces#custom-search-attributes).
+
+Then start the Worker in another terminal:
+
+```bash
 python worker.py
 ```
 
@@ -1250,6 +1271,7 @@ from temporalio.common import (
     SearchAttributePair,
     TypedSearchAttributes,
 )
+from temporalio.envconfig import ClientConfig
 
 from models import (
     ApprovalDecision,
@@ -1260,7 +1282,6 @@ from models import (
 from workflows import APPROVAL_STATUS_KEY, DocumentApprovalWorkflow
 
 TASK_QUEUE = os.getenv("TEMPORAL_TASK_QUEUE", "document-approval")
-NAMESPACE = os.getenv("TEMPORAL_NAMESPACE", "document-approval")
 
 DOCUMENT_ID_KEY = SearchAttributeKey.for_keyword("DocumentId")
 SUBMITTER_EMAIL_KEY = SearchAttributeKey.for_keyword("SubmitterEmail")
@@ -1268,7 +1289,9 @@ SUBMITTER_EMAIL_KEY = SearchAttributeKey.for_keyword("SubmitterEmail")
 
 async def main() -> None:
     """Start an approval Workflow and demonstrate Signal and Query interactions."""
-    client = await Client.connect("localhost:7233", namespace=NAMESPACE)
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     document = DocumentSubmission(
         document_id="doc-2026-001",
