@@ -38,7 +38,7 @@ This guide requires Python, the Temporal Python SDK, a Temporal Service, and Wor
 
 ### Required software and infrastructure
 
-- Temporal Service (Self-hosted or Temporal Cloud)
+- A Temporal Service: the [Temporal CLI](/cli) development server, a self-hosted Temporal Service, or Temporal Cloud
 - Python 3.8 or later
 - Temporal Python SDK v1.0.0 or later (`pip install temporalio`)
 - File storage accessible to Workers (local disk, shared filesystem, or cloud storage)
@@ -101,6 +101,7 @@ import logging
 import os
 from pathlib import Path
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import Worker
 from temporalio import activity
@@ -246,6 +247,7 @@ At the end of `worker_file_processing.py`, add the `main` function:
 ```python
 async def main():
     config = ClientConfig.load_client_connect_config()
+    config.setdefault("target_host", "localhost:7233")
     client = await Client.connect(**config)
 
     shared_worker = Worker(
@@ -276,6 +278,10 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+
+The `main` function reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+To connect to a self-hosted Temporal Service or Temporal Cloud, set the address, Namespace, and credentials in the profile or environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
 
 `shared_worker` polls the shared queue and handles only `get_available_task_queue` requests from Workflows. `unique_worker` polls this process's unique queue and handles the file operations, with `max_concurrent_activities` limiting how many run at once to protect disk I/O. `asyncio.gather` runs both Workers concurrently.
 

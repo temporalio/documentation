@@ -12,7 +12,7 @@
       "code_files": [
         "worker_file_processing.py"
       ],
-      "code_hash": "b2538e9e512b"
+      "code_hash": "a0da890ff575"
     },
     {
       "id": "unique-name-once",
@@ -24,7 +24,7 @@
       "code_files": [
         "worker_file_processing.py"
       ],
-      "code_hash": "b2538e9e512b"
+      "code_hash": "a0da890ff575"
     },
     {
       "id": "4xx-non-retryable",
@@ -36,7 +36,7 @@
       "code_files": [
         "worker_file_processing.py"
       ],
-      "code_hash": "b2538e9e512b"
+      "code_hash": "a0da890ff575"
     },
     {
       "id": "heartbeat-every-second",
@@ -48,7 +48,7 @@
       "code_files": [
         "worker_file_processing.py"
       ],
-      "code_hash": "b2538e9e512b"
+      "code_hash": "a0da890ff575"
     },
     {
       "id": "upload-cleanup",
@@ -60,7 +60,7 @@
       "code_files": [
         "worker_file_processing.py"
       ],
-      "code_hash": "b2538e9e512b"
+      "code_hash": "a0da890ff575"
     },
     {
       "id": "same-queue-every-activity",
