@@ -72,7 +72,7 @@ To complete the implementation plan, you will need:
     - Temporal Python SDK 1.7 or later ([github](https://github.com/temporalio/sdk-python)); in a `uv init` project, run `uv add "temporalio>=1.7"`
     - `uv` 0.9.18 for Python dependency management ([install](https://docs.astral.sh/uv/))
     - Temporal CLI 1.6.2 for the local development server ([install](/cli))
-    - Access to a Temporal Cluster 1.3.2 (local development server or Temporal Cloud).
+    - A Temporal Service 1.3.2: the Temporal CLI development server, a self-hosted Temporal Service, or Temporal Cloud
 - **Resources and access privileges**:
     - A Temporal Namespace where you can register Workers and start Workflows.
     - For Temporal Cloud: an API key with the Namespace Admin role for the target Namespace.
@@ -152,12 +152,16 @@ def permit_workflow_id(resource: str, slot: str) -> str:
     return f"{PERMIT_WORKFLOW_ID_PREFIX}:{resource}:{slot}"
 
 async def connect_temporal_client() -> Client:
-    return await Client.connect(**ClientConfig.load_client_connect_config())
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    return await Client.connect(**connect_config)
 ```
 
 The `permit_workflow_id` function produces IDs like `permit:gpu-pool:2`. That string is the lock: Temporal will reject any second attempt to start a Workflow with the same ID while the first is running.
 The default lease and backoff values are conservative starting points. Adjust these values based on the resource you're gating.
-The `connect_temporal_client` function delegates to `temporalio.envconfig`, which reads connection settings from a TOML profile at `~/.config/temporalio/temporal.toml` (or the path in `TEMPORAL_CONFIG_FILE`) and applies environment variable overrides such as `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY`, and the `TEMPORAL_TLS_*` family. This is the same configuration source the Temporal CLI uses, so a developer's existing CLI profile drives both the CLI and this Worker. API-key authentication enables Transport Layer Security (TLS) automatically; for self-hosted TLS without an API key, set the relevant `TEMPORAL_TLS_*` variables; for `temporal server start-dev`, leave the variables unset and the connection falls back to plain Transmission Control Protocol (TCP).
+The `connect_temporal_client` function reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+To connect to a self-hosted Temporal Service or Temporal Cloud, set the address, Namespace, and credentials in the profile or environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
 
 ### Define the permit primitive
 
@@ -340,7 +344,7 @@ if __name__ == "__main__":
 ```
 
 `PermitSlotWorkflow` is in the `workflows=[...]` list and the `activities=[]` list is empty.
-The permit lifecycle is pure Workflow code, so this library needs no Activities. `worker.run()` blocks until the awaited Task is cancelled, which is sufficient for `temporal server start-dev` and CI: Ctrl-C raises `KeyboardInterrupt` and the Worker drains in-flight work as the cancellation propagates. For containerized production deployments, add a `SIGTERM` handler that cancels the run Task so pod restarts and rolling deploys also drain gracefully. The `connect_temporal_client` function picks up environment variables to choose between Temporal Cloud API key auth, self-hosted TLS, and plain TCP for `temporal server start-dev`, so the same Worker source runs against any environment.
+The permit lifecycle is pure Workflow code, so this library needs no Activities. `worker.run()` blocks until the awaited Task is cancelled, which is sufficient for `temporal server start-dev` and CI: Ctrl-C raises `KeyboardInterrupt` and the Worker drains in-flight work as the cancellation propagates. For containerized production deployments, add a `SIGTERM` handler that cancels the run Task so pod restarts and rolling deploys also drain gracefully.
 
 ### Example application Workflows
 
