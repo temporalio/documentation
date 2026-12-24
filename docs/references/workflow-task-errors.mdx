@@ -237,7 +237,7 @@ Reduce the number of Child Workflows the Workflow runs at the same time.
 ### Pending Nexus Operations Limit Exceeded {/* #pending-nexus-operations-limit-exceeded */}
 
 - Cause: `WORKFLOW_TASK_FAILED_CAUSE_PENDING_NEXUS_OPERATIONS_LIMIT_EXCEEDED`
-- Default limit: 30 pending Nexus Operations
+- Default limit: 2,000 pending Nexus Operations on Temporal Cloud. A self-hosted Temporal Service defaults to 30 through Temporal Server v1.33.x and 2,000 on v1.34.0 and later.
 
 Scheduling another Nexus Operation would exceed the Workflow Execution's limit of pending Nexus Operations.
 
