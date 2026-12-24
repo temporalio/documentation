@@ -123,7 +123,7 @@ The Worker issues this Command when the caller Workflow executes a Nexus Operati
 
 - Awaitable: Yes
 - Corresponding Event: [NexusOperationScheduled](/references/events#nexusoperationscheduled)
-- Limit: 30 pending Nexus Operations.
+- Limit: 2,000 pending Nexus Operations on Temporal Cloud. A self-hosted Temporal Service defaults to 30 through Temporal Server v1.33.x and 2,000 on v1.34.0 and later.
   See [Nexus Operation limits](/workflow-execution/limits#workflow-execution-nexus-operation-limits).
 
 ### RequestCancelNexusOperation
