@@ -387,8 +387,11 @@ Each definition must be one of `cassandra`, `sql`, `elasticsearch`, or `customDa
     With `private`, each database connection uses its own cache instead of a shared one.
     Use `private` with the Temporal Server.
   - `setup`: When set, the Temporal Server creates the SQLite database schema at startup.
-- `maxConns`: The maximum number of connections to this data store.
-- `maxIdleConns`: The maximum number of idle connections to this data store.
+- `maxConns`: The maximum number of connections in each connection pool to this data store.
+  For MySQL and PostgreSQL, every Temporal Server service instance opens its own pool, even when services share a process.
+  For example, with one instance each of the Frontend, History, Matching, and Worker Services, `maxConns: 20` on the default store allows up to 80 connections.
+  Keep the total for all data stores on a database server below its `max_connections` limit.
+- `maxIdleConns`: The maximum number of idle connections in each pool.
 - `maxConnLifetime`: The maximum time a connection stays open.
 - `tls`: TLS settings. See [tls](#tls-1).
 
