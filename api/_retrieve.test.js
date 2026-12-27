@@ -9,6 +9,7 @@ const Module = require('node:module');
 const HANDLER_PATH = require.resolve('./retrieve');
 // The shared log module loads @vercel/blob, so it's reloaded with the handler.
 const LOG_PATH = require.resolve('./_log');
+const CORE_PATH = require.resolve('./_retrieve-core');
 const DOCS = 'https://docs.temporal.io';
 
 const BASE_ENV = {
@@ -20,7 +21,7 @@ const BASE_ENV = {
   BLOB_READ_WRITE_TOKEN: 'token',
 };
 // KAPA_SOURCE_IDS is no longer read, but one test sets it to prove that.
-const ENV_KEYS = [...Object.keys(BASE_ENV), 'KAPA_SOURCE_IDS'];
+const ENV_KEYS = [...Object.keys(BASE_ENV), 'KAPA_SOURCE_IDS', 'KAPA_INTEGRATION_ID_MCP'];
 
 const originalLoad = Module._load;
 const originalFetch = global.fetch;
@@ -76,11 +77,13 @@ afterEach(() => {
   }
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
 });
 
 function load() {
   delete require.cache[HANDLER_PATH];
   delete require.cache[LOG_PATH];
+  delete require.cache[CORE_PATH];
   return require('./retrieve');
 }
 
@@ -227,6 +230,12 @@ describe('results', () => {
 
   // Kapa rejects every request whose source_ids_include names a deleted
   // source, so a leftover KAPA_SOURCE_IDS must not reach it.
+  it('ignores KAPA_INTEGRATION_ID_MCP, which is for the MCP endpoint', async () => {
+    kapaResults([]);
+    await call('?q=hello', { env: { KAPA_INTEGRATION_ID_MCP: 'mcp-integration' } });
+    assert.strictEqual(kapaCalls[0].body.integration_id, 'integration');
+  });
+
   it('sends no source filter, even with KAPA_SOURCE_IDS set', async () => {
     const res = await call('?q=x', { env: { KAPA_SOURCE_IDS: 'a,b' } });
     assert.strictEqual(res.statusCode, 200);

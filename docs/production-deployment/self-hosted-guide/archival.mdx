@@ -145,8 +145,18 @@ supports only a single Archival URI, but each Namespace can use a different URI.
 between `enabled` and `disabled` states as long as Archival is enabled at the Temporal Service level.
 
 Archival is supported in [Global Namespaces](/global-namespace) (Namespaces that span multiple clusters). When Archival
-is running in a Global Namespace, it first runs on the active cluster; later it runs on the standby cluster. Before
-archiving, a history check is done to see what has been previously archived.
+is running in a Global Namespace, each Temporal Service independently creates and processes Archival tasks. When all
+participating Temporal Services have Archival enabled and use the same URI, each sends requests to the shared
+backend. For example, the S3 History Archiver checks whether each history blob already exists before uploading it.
+
+Monitor `history_archiver_archive_transient_error` and `visibility_archiver_archive_transient_error` on every
+Temporal Service when using S3 or Google Cloud Storage. For S3, `history_archiver_blob_exists` counts checks that
+found an existing history blob. If the backend throttles requests, use `history.archivalBackendMaxRPS` to limit the
+rate at which each History Service host starts Archival operations. Use `history.archivalProcessorArchiveDelay` to
+spread out Archival tasks for newly closed Workflow Executions, up to the Namespace retention period. Both settings
+are dynamic.
+
+A change to a Global Namespace's Archival settings replicates to the other participating Temporal Services.
 
 #### Test your Archival setup {/* #test-your-archival-setup */}
 

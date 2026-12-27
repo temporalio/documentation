@@ -16,5 +16,6 @@ Nexus pricing:
   Underlying primitives (Workflows, Activities, Signals) and their retries created by the handler result in normal Actions.
 - **No Action for handling or retrying the Nexus Operation itself**.
   However, billable actions initiated by the handler (such as Activities) are charged if they fail and retry.
+- **[Standalone Nexus Operations](/standalone-nexus-operation) count toward [Active and Retained Storage](/cloud/pricing#storage)** in the caller Namespace, like Workflow Executions.
 
 See [Pricing](/cloud/pricing) for details.

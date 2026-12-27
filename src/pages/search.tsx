@@ -6,11 +6,18 @@ import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import aa from '../theme/SearchBar/algoliaInsights';
 import { useAnalyticsConsent } from '../theme/SearchBar/useAnalyticsConsent';
 import { trackSearchClick, trackNoResults } from '../theme/SearchBar/trackSearchEvent';
+import { SearchAnalyticsProvider, useSearchAnalytics, useSearchResultsAnalytics } from '../theme/SearchBar/SearchAnalytics';
 import {
   SDK_LANGUAGES,
   getInitialLanguageFilter,
   SDK_LANGUAGE_STORAGE_KEY,
 } from '../theme/SearchBar/SDKLanguageFilter';
+import {
+  DOCS_BEFORE_FILTERED_REFERENCES,
+  referenceSectionId,
+  SdkReferenceResults,
+  useReferenceSearch,
+} from '../theme/SearchBar/SdkReferenceResults';
 import { getLanguageLabel, getSectionLabel } from '../theme/SearchBar/sectionLabel';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../constants/algolia';
 import '../theme/SearchBar/styles.css';
@@ -63,14 +70,15 @@ function SearchResultItem({
   sendEvent: (eventType: string, hit: any, eventName: string) => void;
 }) {
   const history = useHistory();
+  const analytics = useSearchAnalytics();
   const hierarchyAttr = getHierarchyAttribute(hit);
   const breadcrumbs = getBreadcrumbPath(hit);
   const resultTitle = hit.hierarchy?.[hierarchyAttr.replace('hierarchy.', '')] || '';
   const sectionLabel = getSectionLabel(resultTitle, hit, getLanguageLabel(hit));
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    trackSearchClick(sendEvent, hit);
+    trackSearchClick(sendEvent, hit, analytics?.clickProperties(e.currentTarget));
     const fullUrl = hit.url || hit.objectID;
     try {
       const url = new URL(fullUrl, window.location.origin);
@@ -86,7 +94,7 @@ function SearchResultItem({
   };
 
   return (
-    <a href={hit.url || hit.objectID} onClick={handleClick} className="search-page-result">
+    <a href={hit.url || hit.objectID} onClick={handleClick} className="search-page-result" data-search-hit-id={hit.objectID}>
       <div className="search-page-result-title">
         <Highlight attribute={hierarchyAttr} hit={hit} />
         {sectionLabel && <span className="search-page-result-section"> - {sectionLabel}</span>}
@@ -109,17 +117,69 @@ function SearchResultItem({
 // registers an insights-aware widget, and with `insights: true` on the tree
 // that auto-fires a "Hits Viewed" event for whatever it renders — including
 // the default browse results Algolia returns for an empty query.
-function SearchResultsSection() {
+function SearchResultsSection({ selectedLanguages }: { selectedLanguages: string[] }) {
   const { query } = useSearchBox();
+  const references = useReferenceSearch(query, selectedLanguages);
+  const { nbHits } = useStats();
+  const hasReferences = references.count > 0;
+  useSearchResultsAnalytics(query, selectedLanguages, references.settled);
+
+  useEffect(() => {
+    if (query && references.settled && nbHits === 0 && !hasReferences) {
+      trackNoResults(query);
+    }
+  }, [query, references.settled, nbHits, hasReferences]);
 
   if (!query) {
     return <div className="search-page-empty">Enter a search term to find documentation</div>;
   }
 
-  return <SearchResultsList query={query} />;
+  const relatedGroups = references.groups.filter((group) => group.count > 0 && !group.promoted);
+  const referenceSections = references.groups.map((group) => ({
+    promoted: group.promoted,
+    section: <SdkReferenceResults key={group.id} group={group} query={query} />,
+  }));
+  const showReferenceSidebar = relatedGroups.length > 0 && !references.prioritizeRelated;
+
+  return (
+    <>
+      {showReferenceSidebar && relatedGroups.map(({ id, label }) => (
+        <a className="sdk-reference-jump-link" key={id} href={`#${referenceSectionId(id)}`}>
+          Jump to {label}
+        </a>
+      ))}
+      <div
+        className={showReferenceSidebar ? 'search-page-columns' : undefined}
+        style={{ '--sdk-reference-panel-count': relatedGroups.length } as React.CSSProperties}
+      >
+        <SearchResultsList
+          query={query}
+          settled={references.settled}
+          hasReferences={hasReferences}
+          leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
+          promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
+          relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
+        />
+      </div>
+    </>
+  );
 }
 
-function SearchResultsList({ query }: { query: string }) {
+function SearchResultsList({
+  query,
+  settled,
+  hasReferences,
+  leadCount,
+  promotedReferences,
+  relatedReferences,
+}: {
+  query: string;
+  settled: boolean;
+  hasReferences: boolean;
+  leadCount?: number;
+  promotedReferences: React.ReactNode[];
+  relatedReferences: React.ReactNode[];
+}) {
   const { items, isLastPage, showMore, sendEvent } = useInfiniteHits();
   const { nbHits } = useStats();
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -142,32 +202,43 @@ function SearchResultsList({ query }: { query: string }) {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isLastPage, showMore]);
+  }, [isLastPage, showMore, items.length, leadCount]);
 
-  useEffect(() => {
-    if (items.length === 0) {
-      trackNoResults(query);
-    }
-  }, [query, items.length]);
-
-  if (items.length === 0) {
-    return <div className="search-page-no-results">No results found for "{query}"</div>;
-  }
-
-  return (
-    <>
-      <div className="search-page-stats">{nbHits.toLocaleString()} documents found</div>
-      <div className="search-page-results">
-        {items.map((hit: any) => (
-          <SearchResultItem key={hit.objectID} hit={hit} sendEvent={sendEvent} />
-        ))}
-      </div>
-      {/* Sentinel element for infinite scroll */}
-      <div ref={sentinelRef} className="search-page-sentinel">
-        {!isLastPage && <div className="search-page-loading">Loading more results...</div>}
-      </div>
-    </>
+  const lead = leadCount === undefined ? items : items.slice(0, leadCount);
+  const remaining = items.slice(lead.length);
+  const renderHits = (hits: typeof items) => (
+    <div className="search-page-results">
+      {hits.map((hit) => <SearchResultItem key={hit.objectID} hit={hit} sendEvent={sendEvent} />)}
+    </div>
   );
+  const sentinel = (
+    <div ref={sentinelRef} className="search-page-sentinel">
+      {!isLastPage && <div className="search-page-loading">Loading more results...</div>}
+    </div>
+  );
+  const docs = items.length ? (
+    <div key="docs" className="search-page-docs">
+      <div className="search-page-stats">{nbHits.toLocaleString()} documents found</div>
+      {renderHits(lead)}
+      {remaining.length === 0 && sentinel}
+    </div>
+  ) : settled && (
+    <div key="docs" className="search-page-no-results">
+      No {hasReferences ? 'documentation ' : ''}results found for "{query}"
+    </div>
+  );
+
+  return [
+    ...promotedReferences,
+    docs,
+    ...relatedReferences,
+    remaining.length > 0 && (
+      <div key="remaining-docs" className="search-page-docs">
+        {renderHits(remaining)}
+        {sentinel}
+      </div>
+    ),
+  ];
 }
 
 function SearchInput() {
@@ -222,14 +293,19 @@ function LanguageFilter({
   selectedLanguages: string[];
   onLanguageChange: (languages: string[]) => void;
 }) {
+  const analytics = useSearchAnalytics();
+
   const toggleLanguage = (langId: string) => {
-    const newSelection = selectedLanguages.includes(langId)
+    const selected = selectedLanguages.includes(langId);
+    const newSelection = selected
       ? selectedLanguages.filter((id) => id !== langId)
       : [...selectedLanguages, langId];
+    analytics?.filterChanged(newSelection, selected ? 'deselect' : 'select', langId);
     onLanguageChange(newSelection);
   };
 
   const clearAll = () => {
+    analytics?.filterChanged([], 'clear');
     onLanguageChange([]);
   };
 
@@ -273,6 +349,7 @@ function SearchPageContent() {
   const initialQuery = params.get('q') || '';
 
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(() => getInitialLanguageFilter());
+  const searchRoot = useRef<HTMLDivElement>(null);
   // Without analytics consent, InstantSearch's insights middleware never
   // fires (no insightsClient), so no "Hits Viewed"/click events reach Algolia.
   const hasAnalyticsConsent = useAnalyticsConsent();
@@ -293,7 +370,7 @@ function SearchPageContent() {
       : undefined;
 
   return (
-    <div className="search-page-container">
+    <div className="search-page-container" ref={searchRoot}>
       <h1 className="search-page-title">Search results{initialQuery && <> for "{initialQuery}"</>}</h1>
       <InstantSearch
         searchClient={searchClient}
@@ -320,8 +397,10 @@ function SearchPageContent() {
           ]}
         />
         <SearchInput />
-        <LanguageFilter selectedLanguages={selectedLanguages} onLanguageChange={handleLanguageChange} />
-        <SearchResultsSection />
+        <SearchAnalyticsProvider surface="page" enabled={hasAnalyticsConsent} root={searchRoot}>
+          <LanguageFilter selectedLanguages={selectedLanguages} onLanguageChange={handleLanguageChange} />
+          <SearchResultsSection selectedLanguages={selectedLanguages} />
+        </SearchAnalyticsProvider>
       </InstantSearch>
     </div>
   );

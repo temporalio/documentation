@@ -12,7 +12,7 @@ tags:
 
 import { ReleaseNoteHeader } from '@site/src/components';
 
-<ReleaseNoteHeader type="prerelease" languages={["Go", "Java", "Python", "TypeScript", ".NET"]} guidePath="nexus/feature-guide">
+<ReleaseNoteHeader type="prerelease" languages={["Go", "Java", "Python", "TypeScript", ".NET", "Rust"]} guidePath="nexus/feature-guide">
   APIs are experimental and may be subject to backwards-incompatible changes.
 </ReleaseNoteHeader>
 

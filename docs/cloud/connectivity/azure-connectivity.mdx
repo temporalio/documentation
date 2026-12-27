@@ -37,6 +37,8 @@ One Private Endpoint can reach any Namespace in its Temporal Cloud region, and o
 Include the Azure regions containing your Namespaces or replicas.
 
 Azure service aliases are account-specific and are not published in documentation.
+You can create multiple Private Endpoints using the same Private Link service (PLS) alias assigned to your account for a region, including endpoints in different VNets.
+Reuse that alias when creating each endpoint, then create a separate Connectivity Rule for each endpoint's resource ID to approve its connection.
 Azure limits the number of connections to each Private Link service, so Temporal assigns each account its own set of aliases instead of publishing a shared list like the AWS PrivateLink and GCP Private Service Connect service names.
 During Public Preview, Temporal Dev Success is the only way to get your aliases. They cannot be retrieved through the Cloud Ops API, the Temporal CLI, or Terraform.
 

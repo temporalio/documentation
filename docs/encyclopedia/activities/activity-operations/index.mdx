@@ -88,7 +88,8 @@ Requests that can't apply to the Activity's current state return an error rather
 
 Pause and Unpause interact with timers in a way worth knowing before you use them together:
 
-- **Timers keep running while an Activity is Paused.** Pausing doesn't stop the Schedule-To-Close Timeout.
+- **Time spent paused counts toward the Schedule-To-Close Timeout.** See
+  [when a paused Activity can time out](/activity-operations/pause#what-happens-when-you-pause-an-activity).
 - **No new attempt is scheduled while Paused.**
 - **On Unpause, a retry that's already past due starts immediately.**
 - **Before the first attempt, Unpause honors the Activity's original Start Delay deadline.** If that deadline has

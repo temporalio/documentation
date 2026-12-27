@@ -2,7 +2,9 @@
 id: deploy-kubernetes
 title: Deploy Temporal Proxy to Kubernetes
 sidebar_label: Deploy to Kubernetes
-description: Deploy the Temporal Proxy with the Helm chart, including configuration, secrets, TLS, and KMS access.
+description:
+  Helm chart values that supply Temporal Proxy configuration and Secrets, mount TLS material, set gRPC probes, and bind
+  a workload identity for KMS.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -22,6 +24,9 @@ The [Helm chart](https://github.com/temporalio/helm-charts/tree/main/charts/temp
 proxy needs: a Deployment, a Service, the ConfigMap that holds your configuration, a ServiceAccount, and an optional
 HorizontalPodAutoscaler and PodDisruptionBudget. The `extraObjects` value renders additional manifests as-is, for
 example an ExternalSecret that supplies upstream credentials.
+
+The chart requires Kubernetes 1.30 or later. Set `image.tag` to the proxy release you want, because the chart's default
+can be older than the latest release. See [Install the proxy](/production-deployment/temporal-proxy#install-the-proxy).
 
 ## Supply the configuration
 
@@ -116,33 +121,48 @@ Keep upstream `name` values DNS-safe, meaning lowercase alphanumeric characters 
 name from them. To manage certificate files yourself instead, skip `secretName` and mount them with the chart's generic
 `volumes` and `volumeMounts` values.
 
+The chart mounts each Secret as a directory, so when cert-manager or anything else updates the Secret, Kubernetes
+updates the files in the pod and the proxy picks them up without a restart. See
+[Rotate certificates](/production-deployment/temporal-proxy/configure#rotate-certificates). If you mount certificate
+files yourself, don't use `subPath`, because Kubernetes doesn't update `subPath` mounts when the Secret changes.
+
 ## Probe the gateway
 
-The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart passes
-`livenessProbe` and `readinessProbe` through to the container as written, and its defaults are HTTP GETs against the
-gateway port, which a gRPC listener does not answer:
+The gateway serves the standard gRPC health service, so a Kubernetes gRPC probe can read it directly. The chart's default
+`livenessProbe` and `readinessProbe` are `tcpSocket` probes, which only check that the gateway port accepts a
+connection. Replace them with `grpc` probes to read the health status. Helm merges your values into the defaults, so
+set `tcpSocket: null` to remove the default handler. Kubernetes rejects a probe that has two:
 
 ```yaml
 livenessProbe:
+  tcpSocket: null # Remove the chart's default handler.
   grpc:
     port: 8443 # Must be numeric. Match service.port.
 readinessProbe:
+  tcpSocket: null
   grpc:
     port: 8443
     service: temporal.api.workflowservice.v1.WorkflowService
 ```
 
 Naming a service is optional; omit it to check the empty service name. Either way the answer is the same, because the
-proxy's health is process-wide, and a service your configuration does not allow returns `NOT_FOUND`. See
-[Health checks](/production-deployment/temporal-proxy/configure#health-checks) for what the gateway publishes.
+proxy's health is process-wide, and a service your configuration does not allow returns `NOT_FOUND`.
 
 The status your probe reads is refreshed by a check the proxy runs against itself every 30 seconds, tunable under the
-`health` block. The two cover different scenarios, which is why you want both. The internal check exercises the
-interceptor chain every forwarded request travels, and your probe proves the gateway still accepts a connection and
-completes a handshake, which the internal check deliberately skips.
+`health` block. Configure the probe anyway: only an outside probe proves the gateway still accepts a connection and
+completes a handshake. See [Check proxy health](/production-deployment/temporal-proxy/configure#health-checks) for what
+the internal check covers.
 
 Kubernetes gRPC probes connect in plaintext, so they cannot reach a gateway that terminates TLS. When `config.tls` is
 set, probe the proxy some other way, such as an exec probe running a client that presents the right certificate.
+
+When you expose the [codec server](/production-deployment/temporal-proxy/codec-server) through an Ingress or load
+balancer, point the balancer's health check, or a Kubernetes `httpGet` probe, at the HTTP listener's
+[`/healthz`](/production-deployment/temporal-proxy/codec-server#http-health-check) route. The route needs no
+credential. Beyond loopback the listener serves TLS, so set `scheme: HTTPS` on an `httpGet` probe.
+
+If `http.tls.ca` is set, the listener requires a client certificate from every caller, `/healthz` included. A
+Kubernetes `httpGet` probe can't present one, so use an exec probe that runs a client with a certificate instead.
 
 ## Shut down cleanly
 
@@ -152,8 +172,14 @@ block for much longer than that, so a rollout normally cuts some of them short: 
 deadline that ended the drain and still exits zero, because the callers re-poll. Treat that warning as ordinary on a
 restart rather than a failed shutdown.
 
-An ordinary drain finishes in about five seconds, well inside the Kubernetes default `terminationGracePeriodSeconds`
-of 30.
+The chart runs a 15-second `preStop` sleep before Kubernetes sends `SIGTERM`, so the proxy keeps serving while the Pod
+is removed from the Service's endpoints. It sets `terminationGracePeriodSeconds` to 60 to cover that sleep plus the
+proxy's 30-second stop sequence. If you change `lifecycle.preStop`, keep the grace period above the sleep plus 30
+seconds.
+
+The chart's default rollout strategy, `maxSurge: 1` and `maxUnavailable: 0` with `minReadySeconds: 15`, never removes
+a serving Pod before its replacement is Ready. Clients hold long-lived connections that don't rebalance, so this keeps
+capacity steady during a rollout.
 
 ## Grant access to your KMS key
 

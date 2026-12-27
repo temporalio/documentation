@@ -164,10 +164,12 @@ of Temporal Cloud.
 In a graceful failover, Temporal Cloud drains the replication backlog to zero and pauses traffic before switching
 regions, so the replica holds every acknowledged operation and the Namespace achieves a recovery point of zero.
 
-Namespaces that are not replicated can be configured to provide _at-most-once_ semantics for Activity execution when a
-retry policy's [maximum attempts](/encyclopedia/retry-policies#maximum-attempts) is set to 0. High
-Availability Namespaces provide _at-least-once_ semantics for execution of Activities. Completed Activities _may_ be
-re-dispatched in a newly active Namespace, leading to repeated executions.
+In a Namespace that isn't replicated, set an Activity's Retry Policy
+[Maximum Attempts](/encyclopedia/retry-policies#maximum-attempts) to 1 to get _at-most-once_ execution. High
+Availability Namespaces provide _at-least-once_ execution of Activities, even with Maximum Attempts set to 1. After a
+failover, the newly active Namespace can dispatch a completed Activity again. Make Activities that have external side
+effects [idempotent](/best-practices/error-handling#idempotence) so that a second execution produces no additional
+effect.
 
 The same durability boundary applies to Workflow starts, Signals, and Updates: a `StartWorkflowExecution`,
 `SignalWorkflowExecution`, `SignalWithStartWorkflowExecution`, or `UpdateWorkflowExecution` call that returns success is

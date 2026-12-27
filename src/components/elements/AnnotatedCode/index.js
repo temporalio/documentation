@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { usePrismTheme } from '@docusaurus/theme-common';
-import { extractFenceText } from '../../utils/extractElementText';
+import { extractFenceText, splitFence } from '../../utils/extractElementText';
 import styles from './annotated-code.module.css';
 
 const TONES = ['indigo', 'magenta', 'blue', 'amber'];
@@ -20,12 +20,14 @@ function resolveTone(annotation, index) {
 
 /**
  * Highlightable code block. Put a normal Markdown fence as children so the
- * sample stays in the MDX (and in LLM markdown via strip-tag).
+ * sample stays in the MDX (and in LLM markdown via strip-tag). Anything before
+ * the fence, such as the source link Snipsync writes, renders above the code
+ * and isn't counted in the annotation line numbers.
  *
  * @param {object} props
  * @param {{ label: string, description: string, lines: number[], color?: 'indigo'|'magenta'|'blue'|'amber' }[]} props.annotations
  * @param {string} [props.hint='Highlight a concept']
- * @param {React.ReactNode} props.children - Markdown code fence
+ * @param {React.ReactNode} props.children - Markdown code fence, optionally preceded by a source link
  */
 export default function AnnotatedCode({
   annotations = [],
@@ -35,7 +37,8 @@ export default function AnnotatedCode({
   const prismTheme = usePrismTheme();
   const [activeIndex, setActiveIndex] = useState(null);
 
-  const code = useMemo(() => extractFenceText(children), [children]);
+  const { before, fence } = useMemo(() => splitFence(children), [children]);
+  const code = useMemo(() => extractFenceText(fence), [fence]);
 
   const lines = code ? code.split('\n') : [];
   const active = activeIndex !== null ? annotations[activeIndex] : null;
@@ -94,6 +97,8 @@ export default function AnnotatedCode({
           )}
         </>
       )}
+
+      {before.length > 0 && <div className={styles.source}>{before}</div>}
 
       <div className={styles.codeWrap} style={codeSurfaceStyle}>
         <pre className={styles.code}>

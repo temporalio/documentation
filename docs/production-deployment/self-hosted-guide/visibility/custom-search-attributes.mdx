@@ -3,7 +3,7 @@ id: custom-search-attributes
 title: Manage custom Search Attributes
 sidebar_label: Custom Search Attributes
 slug: /self-hosted-guide/visibility/custom-search-attributes
-description: Create or rename custom Search Attributes with the Temporal CLI on Temporal Cloud; contact Support to delete them. Use Temporal CLI to create or remove them when self-hosting.
+description: Create and remove custom Search Attributes in a self-hosted Temporal Service's Visibility store with the Temporal CLI; Temporal Cloud uses its own commands.
 toc_max_heading_level: 4
 tags:
   - Temporal Service
@@ -11,8 +11,7 @@ tags:
   - Visibility
 ---
 
-To manage custom Search Attributes on Temporal Cloud, use the [Temporal CLI](/cli/command-reference/cloud/namespace#search-attribute).
-With Temporal Cloud, you can create and rename custom Search Attributes. If you need to delete a custom Search Attribute, contact Support at [support.temporal.io](https://support.temporal.io).
+To manage custom Search Attributes on Temporal Cloud, see [Add custom Search Attributes to a Namespace in Temporal Cloud](/cloud/namespaces#custom-search-attributes).
 To manage custom Search Attributes on a self-hosted Temporal Service, use the [Temporal CLI](/cli/command-reference/operator#search-attribute).
 With a self-hosted Temporal Service, you can create and remove custom Search Attributes.
 
@@ -36,21 +35,9 @@ Creating a custom Search Attribute in your Visibility store makes it available t
 
 **On Temporal Cloud**
 
-To create custom Search Attributes on Temporal Cloud, use
-[`temporal cloud namespace search-attribute create`](/cli/command-reference/cloud/namespace#search-attribute-create).
-The `temporal cloud` commands come from the Temporal Cloud extension, which the Temporal CLI doesn't include by default.
-[Install the Temporal Cloud extension](/cli/setup-cli#install-the-temporal-cloud-extension) before you run this command.
-For example, to add a custom Search Attribute named `CustomSA` of type `Keyword` to your Namespace, run:
-
-```
-temporal cloud namespace search-attribute create \
-  --namespace <namespace>.<account> \
-  --name CustomSA \
-  --type Keyword
-```
-
-You can also add custom Search Attributes in the Temporal Cloud UI when you
-[manage the Namespace](/cloud/namespaces#manage-namespaces).
+Temporal Cloud doesn't serve the `temporal operator search-attribute` commands below. To add custom Search Attributes on
+Temporal Cloud, use the Cloud UI, the Temporal Cloud extension, tcld, or the Cloud Ops API, as described in
+[Add custom Search Attributes to a Namespace in Temporal Cloud](/cloud/namespaces#custom-search-attributes).
 
 **On self-hosted Temporal Service**
 

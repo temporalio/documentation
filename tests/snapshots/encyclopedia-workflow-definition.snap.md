@@ -1,7 +1,5 @@
 # Temporal Workflow Definition
 
-> A Workflow Definition in Temporal is the code that defines the constraints of a Workflow Execution.
-
 This page covers the following:
 
 - [What is a Workflow Definition?](/workflow-definition)

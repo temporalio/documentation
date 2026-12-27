@@ -1,0 +1,8 @@
+{
+  "guide": "docs/guides/rate-limit-downstream-apis.mdx",
+  "skip": "External-dependency. Activities call live third-party APIs (Stripe, OpenAI, Twilio, SendGrid) to demonstrate per-API rate limiting; needs credentials or a mock layer before it can run locally.",
+  "extract": {
+    "mode": "prose-filename"
+  },
+  "_notes": "Skipped run, but extraction, static checks, and claims still run. The guide names each file in bold prose (**File: `activities.py`**), so it uses prose-filename mode. start_workflow.py uses a `# start_workflow.py` header instead and isn't extracted in this mode; no claim depends on it."
+}

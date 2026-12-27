@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DocSearchButton } from '@docsearch/react';
+import { DocSearchButton } from '@docsearch/react/button';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import { useHistory } from '@docusaurus/router';
@@ -22,7 +22,16 @@ import type { AutocompleteState } from '@algolia/autocomplete-core';
 import type { FacetFilters } from 'algoliasearch/lite';
 import AskAIButton from './AskAIButton';
 import { getInitialLanguageFilter, SDK_LANGUAGE_STORAGE_KEY } from './SDKLanguageFilter';
-import { CustomSearchModal } from './CustomSearchModal';
+import { trackEvent } from '@site/src/utils/analytics';
+
+// Lazy-loaded to keep InstantSearch and the Algolia client out of the main bundle.
+const loadCustomSearchModal = () => import('./CustomSearchModal');
+const CustomSearchModal = lazy(() =>
+  loadCustomSearchModal().then((module) => ({ default: module.CustomSearchModal }))
+);
+const preloadCustomSearchModal = () => {
+  void loadCustomSearchModal();
+};
 
 type DocSearchProps = Omit<DocSearchModalProps, 'onClose' | 'initialScrollY'> & {
   contextualSearch?: string;
@@ -37,7 +46,7 @@ function importDocSearchModalIfNeeded() {
     return Promise.resolve();
   }
   return Promise.all([
-    import('@docsearch/react/modal') as Promise<typeof import('@docsearch/react')>,
+    import('@docsearch/react/modal'),
     import('@docsearch/react/style'),
     import('./styles.css'),
   ]).then(([{ DocSearchModal: Modal }]) => {
@@ -156,9 +165,14 @@ function DocSearch({ externalUrlRegex, appId, apiKey, indexName, ...props }: Doc
   const searchButtonRef = useRef<HTMLButtonElement>(null as any);
   const [isOpen, setIsOpen] = useState(false);
 
-  const openModal = useCallback(() => {
+  // Autocapture only sees clicks on the search button, not the keyboard
+  // shortcuts, so record every way the modal opens with one explicit event.
+  const openModal = useCallback((method: 'button' | 'shortcut', shortcut?: string) => {
+    trackEvent('Docs Search Opened', { method, ...(shortcut && { shortcut }) });
     setIsOpen(true);
   }, []);
+
+  const openModalFromButton = useCallback(() => openModal('button'), [openModal]);
 
   const closeModal = useCallback(() => {
     setIsOpen(false);
@@ -183,7 +197,7 @@ function DocSearch({ externalUrlRegex, appId, apiKey, indexName, ...props }: Doc
       // Cmd+K or Ctrl+K
       if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        openModal();
+        openModal('shortcut', 'mod+k');
         return;
       }
 
@@ -193,7 +207,7 @@ function DocSearch({ externalUrlRegex, appId, apiKey, indexName, ...props }: Doc
           !(event.target instanceof HTMLTextAreaElement) &&
           !(event.target as HTMLElement)?.isContentEditable) {
         event.preventDefault();
-        openModal();
+        openModal('shortcut', '/');
         return;
       }
     };
@@ -212,21 +226,25 @@ function DocSearch({ externalUrlRegex, appId, apiKey, indexName, ...props }: Doc
       </Head>
 
       <DocSearchButton
-        onClick={openModal}
+        onClick={openModalFromButton}
+        onPointerEnter={preloadCustomSearchModal}
+        onFocus={preloadCustomSearchModal}
         ref={searchButtonRef}
         translations={props.translations?.button ?? translations.button}
       />
 
       {isOpen &&
         createPortal(
-          <CustomSearchModal
-            appId={appId}
-            apiKey={apiKey}
-            indexName={indexName}
-            onClose={closeModal}
-            selectedLanguages={selectedLanguages}
-            onLanguageChange={handleLanguageChange}
-          />,
+          <Suspense fallback={null}>
+            <CustomSearchModal
+              appId={appId}
+              apiKey={apiKey}
+              indexName={indexName}
+              onClose={closeModal}
+              selectedLanguages={selectedLanguages}
+              onLanguageChange={handleLanguageChange}
+            />
+          </Suspense>,
           document.body
         )}
     </>

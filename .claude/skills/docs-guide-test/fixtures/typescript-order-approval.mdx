@@ -1,0 +1,291 @@
+---
+id: typescript-order-approval
+title: Hold large orders for approval
+description: Harness test fixture. Not published. A small TypeScript order pipeline that holds large orders for an approver's Update.
+---
+
+{/* This file is a test fixture for the docs-guide-test harness. It lives outside docs/ so the site never builds it.
+    It's laid out differently from recover-without-restart on purpose: `ts` fences, nested src/ directories, a
+    Workflow that the starter awaits, an Update with a validator, and a CLI step. See
+    manifests/fixture-typescript-order-approval.json. */}
+
+This guide builds an order pipeline that holds any order over $1,000 until an approver signs off with an Update.
+Smaller orders go straight through, and a declined card fails the order without retrying the charge.
+
+## Prerequisites
+
+- Node.js 20 or later.
+- The [Temporal CLI](https://docs.temporal.io/cli), running a local dev server with `temporal server start-dev`.
+
+## Step 1: Set up the project
+
+```bash
+mkdir order-approval && cd order-approval
+npm init -y
+npm install @temporalio/activity @temporalio/client @temporalio/worker @temporalio/workflow
+npm install --save-dev typescript ts-node @types/node
+```
+
+Create a file named `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["es2022"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": "lib"
+  },
+  "include": ["src/**/*.ts"]
+}
+```
+
+## Step 2: Define the shared types
+
+Put the Task Queue name, the order shape, and the approval rules in one file that the Workflow, the Worker, and the
+starter all import:
+
+```ts
+// src/shared.ts
+export const TASK_QUEUE = 'orders';
+
+export interface Order {
+  id: string;
+  amount: number;
+  card: 'valid' | 'declined';
+}
+
+export type OrderStatus = 'RECEIVED' | 'AWAITING_APPROVAL' | 'APPROVED' | 'SHIPPED';
+```
+
+Orders above `APPROVAL_THRESHOLD` wait for one of the `APPROVERS`:
+
+```ts
+export const APPROVAL_THRESHOLD = 1000;
+export const APPROVERS = ['ops-lead', 'finance'];
+```
+
+## Step 3: Write the Activities
+
+Create `src/activities/index.ts`. `reserveInventory` always succeeds:
+
+```ts
+// src/activities/index.ts
+import { ApplicationFailure, Context } from '@temporalio/activity';
+import type { Order } from '../shared';
+
+export async function reserveInventory(order: Order): Promise<string> {
+  return `reservation-${order.id}`;
+}
+```
+
+`chargePayment` throws a non-retryable `ApplicationFailure` for a declined card, so Temporal doesn't retry the charge:
+
+```ts
+export async function chargePayment(order: Order): Promise<string> {
+  if (order.card === 'declined') {
+    throw ApplicationFailure.nonRetryable(`card declined for ${order.id}`, 'CardDeclined');
+  }
+  return `charge-${order.id}`;
+}
+```
+
+`shipOrder` simulates a carrier that's down for the first two attempts and returns the attempt that succeeded:
+
+```ts
+export async function shipOrder(order: Order): Promise<number> {
+  const { attempt } = Context.current().info;
+  if (attempt < 3) {
+    throw new Error(`carrier unavailable for ${order.id} (attempt ${attempt})`);
+  }
+  return attempt;
+}
+```
+
+## Step 4: Write the Workflow
+
+Create `src/workflows/order.ts`. Each Activity gets a 10-second Start-To-Close Timeout and a Retry Policy of at most
+three attempts, one second apart:
+
+```ts
+// src/workflows/order.ts
+import { condition, defineQuery, defineUpdate, proxyActivities, setHandler } from '@temporalio/workflow';
+import type * as activities from '../activities';
+import { APPROVAL_THRESHOLD, APPROVERS, Order, OrderStatus } from '../shared';
+
+const { reserveInventory, chargePayment, shipOrder } = proxyActivities<typeof activities>({
+  startToCloseTimeout: '10 seconds',
+  retry: { initialInterval: '1 second', backoffCoefficient: 1, maximumAttempts: 3 },
+});
+```
+
+Define a Query that returns the order's status and an Update that approves it:
+
+```ts
+export const getStatusQuery = defineQuery<OrderStatus>('getStatus');
+export const approveUpdate = defineUpdate<OrderStatus, [string]>('approve');
+```
+
+Register both handlers at the start of the Workflow. The Update's validator rejects anyone who isn't in `APPROVERS`
+before the Update is written to the Event History:
+
+```ts
+export async function processOrder(order: Order): Promise<string> {
+  let status: OrderStatus = 'RECEIVED';
+  let approvedBy: string | undefined;
+
+  setHandler(getStatusQuery, () => status);
+  setHandler(
+    approveUpdate,
+    (approver: string) => {
+      approvedBy = approver;
+      status = 'APPROVED';
+      return status;
+    },
+    {
+      validator: (approver: string) => {
+        if (!APPROVERS.includes(approver)) {
+          throw new Error(`${approver} can't approve orders`);
+        }
+      },
+    }
+  );
+```
+
+Reserve the inventory, then hold a large order until the Update arrives:
+
+```ts
+  await reserveInventory(order);
+
+  if (order.amount > APPROVAL_THRESHOLD) {
+    status = 'AWAITING_APPROVAL';
+    await condition(() => approvedBy !== undefined);
+  }
+```
+
+Charge the card and ship the order:
+
+```ts
+  await chargePayment(order);
+  const attempts = await shipOrder(order);
+  status = 'SHIPPED';
+  return `${order.id} shipped after ${attempts} attempts`;
+}
+```
+
+The Worker loads Workflows from a directory, so give it an index file:
+
+```ts
+// src/workflows/index.ts
+export * from './order';
+```
+
+## Step 5: Run a Worker
+
+```ts
+// src/worker.ts
+import { NativeConnection, Worker } from '@temporalio/worker';
+import * as activities from './activities';
+import { TASK_QUEUE } from './shared';
+
+async function run() {
+  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
+  const worker = await Worker.create({
+    connection,
+    taskQueue: TASK_QUEUE,
+    workflowsPath: require.resolve('./workflows'),
+    activities,
+  });
+  await worker.run();
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+```
+
+Start it in its own terminal:
+
+```bash
+npx ts-node src/worker.ts
+```
+
+## Step 6: Start three orders
+
+The starter places one order of each kind:
+
+```ts
+// src/starter.ts
+import { Client, Connection, WorkflowFailedError } from '@temporalio/client';
+import { processOrder } from './workflows';
+import { Order, TASK_QUEUE } from './shared';
+
+const orders: Order[] = [
+  { id: 'ORDER-1', amount: 250, card: 'valid' },
+  { id: 'ORDER-2', amount: 80, card: 'declined' },
+  { id: 'ORDER-3', amount: 4200, card: 'valid' },
+];
+```
+
+It starts all three, then waits for the two that don't need approval:
+
+```ts
+async function run() {
+  const connection = await Connection.connect({ address: 'localhost:7233' });
+  const client = new Client({ connection });
+
+  for (const order of orders) {
+    await client.workflow.start(processOrder, { taskQueue: TASK_QUEUE, workflowId: order.id, args: [order] });
+    console.log(`Started ${order.id}`);
+  }
+
+  for (const id of ['ORDER-1', 'ORDER-2']) {
+    try {
+      console.log(await client.workflow.getHandle(id).result());
+    } catch (err) {
+      if (!(err instanceof WorkflowFailedError)) throw err;
+      const cause = err.cause?.cause;
+      console.log(`${id} failed: ${cause instanceof Error ? cause.message : err.message}`);
+    }
+  }
+  await connection.close();
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+```
+
+Run it in a second terminal:
+
+```bash
+npx ts-node src/starter.ts
+```
+
+`ORDER-1` ships on the third attempt, and `ORDER-2` fails on the declined card:
+
+```
+Started ORDER-1
+Started ORDER-2
+Started ORDER-3
+ORDER-1 shipped after 3 attempts
+ORDER-2 failed: card declined for ORDER-2
+```
+
+## Step 7: Approve the large order
+
+`ORDER-3` is over the threshold, so it reports `AWAITING_APPROVAL` until someone approves it.
+An Update from anyone outside `APPROVERS` is rejected, and the order keeps waiting.
+Approve it as `ops-lead`:
+
+```bash
+temporal workflow update execute --workflow-id ORDER-3 --name approve --input '"ops-lead"'
+```
+
+The order then charges the card and ships: `ORDER-3 shipped after 3 attempts`.

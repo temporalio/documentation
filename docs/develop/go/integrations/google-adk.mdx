@@ -57,7 +57,28 @@ import "go.temporal.io/googleadk"
 ```
 
 The module is versioned separately from the Temporal Go SDK. Its source and releases are maintained in
-[`temporalio/ai-integrations`](https://github.com/temporalio/ai-integrations/tree/main/go/googleadk).
+[`temporalio/ai-integrations`](https://github.com/temporalio/ai-integrations/tree/main/go/googleadk). It requires Go
+1.26.10 or later and ADK v2.6.0 or later.
+
+### Upgrade the integration
+
+Before deploying a new ADK or `googleadk` version, let affected open runs finish or keep them on their existing Workers
+with [Worker Versioning](/production-deployment/worker-deployments/worker-versioning). ADK's agent loop runs in your
+Workflow, so treat upgrades to either package as Workflow Definition changes.
+
+Upgrading `googleadk` to v1.0.0 affects runs that used `NewMCPToolset` directly in an agent's `Toolsets` or made a model
+call that the new A2A validation rejects. If the Workflow returns the `r.Run` error, as the samples on this page do,
+the run closes as `Failed`. A rollback does not reopen it.
+
+Runs with pending or answered tool confirmations or long-running tool calls also get new identifiers across an upgrade
+or rollback. An approval or answer sent with an old identifier is dropped without an error. An answered confirmation
+that scheduled a Workflow command can fail replay.
+
+Do not let Workers on different plugin versions poll the same Task Queue while affected runs can exist, including runs
+started during rollout. This also applies to agents or runner plugins with tool-error callbacks, or after-tool callbacks
+that treat errors differently from results. Follow the
+[README's upgrade steps](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#L268-L311)
+for rollout and recovery.
 
 ## Run an agent with Durable Execution
 
@@ -66,10 +87,14 @@ builds a vanilla ADK agent and drives it.
 
 ### Configure the Worker
 
-Configure the Worker with the integration's plugin, which registers the model and MCP Activities at Worker start (and
-closes any cached MCP toolsets at Worker stop). The real Gemini model lives in the plugin's config, behind the Activity
+Configure the Worker with the integration's plugin, which registers the model, MCP, and A2A Activities at Worker start
+(and closes any cached MCP toolsets at Worker stop). The real Gemini model lives in the plugin's config, behind the Activity
 boundary; the API key is read worker-side. Disable the model SDK's own retries so Temporal's `RetryPolicy` is the
 single source of truth.
+
+Create one plugin per Worker and register it in `worker.Options.Plugins`. Do not put it in `client.Options.Plugins`,
+which passes it to every Worker created from that Client. If two Workers share a plugin, MCP calls on one fail after
+the other stops. A Worker that receives the plugin through both its Client and its own options panics at startup.
 
 <!--SNIPSTART googleadk-hello-worker-->
 [googleadk/worker/main.go](https://github.com/temporalio/samples-go/blob/main/googleadk/worker/main.go)
@@ -243,7 +268,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	weather, err := llmagent.New(llmagent.Config{
 		Name:        "weather",
 		Description: "answers questions about the current weather in a city",
-		Model:       googleadk.NewModel(WeatherModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a weather specialist. Use the get_weather tool to answer weather questions.",
 		Tools:       []tool.Tool{weatherTool},
 	})
@@ -255,7 +280,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	jokes, err := llmagent.New(llmagent.Config{
 		Name:        "jokes",
 		Description: "tells a light-hearted joke",
-		Model:       googleadk.NewModel(JokesModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a comedian. Respond with a short, friendly joke.",
 	})
 	if err != nil {
@@ -268,7 +293,7 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 	coordinator, err := llmagent.New(llmagent.Config{
 		Name:        "coordinator",
 		Description: "routes the user's request to the right specialist",
-		Model:       googleadk.NewModel(CoordinatorModelName),
+		Model:       googleadk.NewModel(ModelName),
 		Instruction: "You are a router. Delegate weather questions to the weather agent " +
 			"and requests for a joke to the jokes agent. Do not answer directly.",
 		SubAgents: []agent.Agent{weather, jokes},
@@ -314,10 +339,20 @@ func MultiAgentWorkflow(ctx workflow.Context, question string) (string, error) {
 ## Human-in-the-loop tool confirmation
 
 A sensitive tool calls ADK's `ctx.RequestConfirmation(hint, payload)`, which ends the turn with an
-`adk_request_confirmation` function call. The Workflow detects pending confirmations with
-`googleadk.PendingConfirmations`, durably waits for the human's decision (delivered as a Temporal signal), and resumes
-the agent with `googleadk.ConfirmationResponse`. Because the wait is durable, the Workflow can sit idle for days and
-survive worker restarts — when the approval signal arrives, the agent resumes exactly where it paused.
+`adk_request_confirmation` function call. The Workflow detects requests with `googleadk.PendingConfirmations` and
+waits for a decision on every pending request before resuming the agent once with
+`googleadk.ConfirmationResponse(decisions...)`. ADK emits each request only once, so the Workflow keeps pending
+requests until every one has a decision. The wait survives Worker restarts and ends if the Workflow is canceled.
+
+In this sample, `PendingConfirmationsQuery` is `"pending-confirmations"`. Query it to get each pending request's
+`FunctionCallID`, tool arguments, and hint. Send each `googleadk.ConfirmationDecision` through the
+`googleadk.ConfirmationSignalName` Signal with that ID and `Confirmed: true` or `false`. Every decision requires an
+ID, even when only one request remains. The Workflow drops malformed decisions and decisions with missing, unknown,
+or already answered IDs with a warning. `Result.Approved` is true only if at least one decision was accepted and all
+accepted decisions were approvals.
+
+The [full sample](https://github.com/temporalio/samples-go/tree/main/googleadk/humanintheloop) includes the imports,
+constants, tool, result type, and a starter that queries the pending requests and sends decisions by ID.
 
 <!--SNIPSTART googleadk-hitl-workflow-->
 [googleadk/humanintheloop/workflow.go](https://github.com/temporalio/samples-go/blob/main/googleadk/humanintheloop/workflow.go)
@@ -359,8 +394,16 @@ func ApprovalWorkflow(ctx workflow.Context, request string) (Result, error) {
 	msg := genai.NewContentFromText(request, genai.RoleUser)
 
 	var res Result
-	// Drive the run in passes: each Run call is one pass over the same session. A
-	// pass either completes (no pending confirmation) or pauses awaiting a human.
+	var waiting []googleadk.PendingConfirmation
+	if err := workflow.SetQueryHandler(ctx, PendingConfirmationsQuery, func() ([]googleadk.PendingConfirmation, error) {
+		return waiting, nil
+	}); err != nil {
+		return Result{}, err
+	}
+	var denied bool
+	decisions := workflow.GetSignalChannel(ctx, googleadk.ConfirmationSignalName)
+	// Run each pass over the same session, then answer all its confirmations
+	// before letting the model take another step.
 	for {
 		var events []*session.Event
 		for ev, err := range r.Run(adkCtx, "user-1", "session-1", msg, agent.RunConfig{}) {
@@ -380,32 +423,53 @@ func ApprovalWorkflow(ctx workflow.Context, request string) (Result, error) {
 			}
 		}
 
-		pending := googleadk.PendingConfirmations(events)
-		if len(pending) == 0 {
+		waiting = googleadk.PendingConfirmations(events)
+		if len(waiting) == 0 {
 			// The agent finished without (further) confirmations needed.
 			return res, nil
 		}
 
-		// The agent paused. Durably wait for the human's decision to arrive as a
-		// Temporal signal. This is the whole point: the workflow can sit here for
-		// as long as it takes — across worker restarts — without losing state.
+		// Durably wait for a decision on every pending confirmation. The workflow
+		// can wait across worker restarts without losing requests or decisions.
 		//
-		// This handles one pending confirmation per pass — the recommended
-		// pattern (see the googleadk.ConfirmationResponse docs): resuming
-		// several decisions at once can re-dispatch the approved tool calls in
-		// an order that is not replay-stable. Any other pending confirmations
-		// simply surface again on the next pass.
-		var decision googleadk.ConfirmationDecision
-		workflow.GetSignalChannel(ctx, googleadk.ConfirmationSignalName).Receive(ctx, &decision)
-		res.Approved = decision.Confirmed
-
-		// Match the decision to the pending confirmation and resume the run with
-		// it as the next message. ADK re-dispatches (or blocks) the original tool
-		// call based on Confirmed.
-		if decision.FunctionCallID == "" {
-			decision.FunctionCallID = pending[0].FunctionCallID
+		// Every decision must include its FunctionCallID. Query
+		// PendingConfirmationsQuery for the IDs, tool arguments, and hints.
+		var batch []googleadk.ConfirmationDecision
+		for len(waiting) > 0 {
+			// Receive raw JSON so a failed decode cannot leave fields behind
+			// when the SDK reads the next signal into the same destination.
+			var raw json.RawMessage
+			if err := workflow.Await(ctx, func() bool { return decisions.Len() > 0 }); err != nil {
+				return Result{}, err
+			}
+			decisions.ReceiveAsync(&raw)
+			var decision googleadk.ConfirmationDecision
+			// Decoding into this string/bool struct is deterministic.
+			err := json.Unmarshal(raw, &decision) //workflowcheck:ignore
+			if err != nil {
+				workflow.GetLogger(ctx).Warn("Ignoring malformed confirmation", "Error", err)
+				continue
+			}
+			if decision.FunctionCallID == "" {
+				workflow.GetLogger(ctx).Warn("Ignoring confirmation without an ID")
+				continue
+			}
+			i := slices.IndexFunc(waiting, func(p googleadk.PendingConfirmation) bool {
+				return p.FunctionCallID == decision.FunctionCallID
+			})
+			if i < 0 {
+				workflow.GetLogger(ctx).Warn("Ignoring confirmation for an unknown or already decided request", "FunctionCallID", decision.FunctionCallID)
+				continue
+			}
+			waiting = slices.Delete(waiting, i, i+1)
+			batch = append(batch, decision)
+			denied = denied || !decision.Confirmed
+			res.Approved = !denied
 		}
-		msg = googleadk.ConfirmationResponse(decision)
+
+		// Resume once with all decisions. ADK executes or blocks each original
+		// tool call before the model takes another step.
+		msg = googleadk.ConfirmationResponse(batch...)
 	}
 }
 ```
@@ -535,6 +599,9 @@ Activity calls the model with `stream=true`, heartbeats, and publishes each chun
 [`workflowstreams`](https://pkg.go.dev/go.temporal.io/sdk/contrib/workflowstreams) topic for external (UI) consumers,
 then returns the aggregated final response into the Workflow so replay stays deterministic.
 
+Streaming is experimental: it builds on `workflowstreams`, a v0 module, and `WithStreaming` and `StreamServer` may
+change in a 1.x release.
+
 Call `googleadk.StreamServer(ctx)` once near the top of the Workflow that drives `r.Run`, and set
 `agent.RunConfig{StreamingMode: agent.StreamingModeSSE}`:
 
@@ -557,9 +624,39 @@ External consumers read chunks with `workflowstreams.NewClient(c, workflowID, ..
 
 ## Error handling
 
-Model, tool, and MCP failures surface as Temporal `ApplicationError`s tagged `googleadk.ModelError`, `.ToolError`, and
-`.McpError`. Classify them with `googleadk.IsNonRetryable(err)` rather than string-matching. For model calls, the
-upstream HTTP status drives retryability (`408`/`409`/`429`/`5xx` are retryable; other `4xx` are not).
+The plugin reports failures as Temporal `ApplicationError`s. Use these Go constants to check `ApplicationError.Type()`:
+
+| Go constant | Type string | Failure |
+| --- | --- | --- |
+| `googleadk.ErrorTypeModel` | `"googleadk.ModelError"` | Model call |
+| `googleadk.ErrorTypeMCP` | `"googleadk.McpError"` | MCP list or call |
+| `googleadk.ErrorTypeA2A` | `"googleadk.A2AError"` | A2A card fetch, message, or cancellation |
+| `googleadk.ErrorTypeTool` | `"googleadk.ToolError"` | MCP tool misuse of its read-only Activity context |
+| `googleadk.ErrorTypeStream` | `"googleadk.StreamError"` | Streamed model chunks could not all be published |
+
+`ErrorTypeTool` covers attempts to write session state, search memory, or request a confirmation without a function
+call ID. An `ActivityAsTool` Activity fails with the error your Activity returned.
+
+The plugin treats an MCP error as the tool's own error when it wraps no other error and isn't an `ApplicationError`.
+`CallMcpTool` succeeds without a retry, and ADK, its tool-error callbacks, and the model receive an error with only
+the tool's message. The original Go type and identity don't cross the Activity boundary: `errors.Is` and `errors.As`
+can't match the original error, and `googleadk.IsNonRetryable` can't classify it. A wrapped MCP request error instead fails the Activity with a
+retryable `ErrorTypeMCP` error. To request a retry, wrap the cause with `%w` or return a retryable
+`temporal.ApplicationError`.
+
+For plugin `ApplicationError`s, classify retryability with `googleadk.IsNonRetryable(err)` rather than matching error
+messages. For model calls, the upstream HTTP status drives retryability (`408`/`409`/`429`/`5xx` are retryable;
+other `4xx` are not).
+
+A2A transport failures follow the same status rule with the plugin's default clients. To add credentials or other client
+options while keeping those clients, set `Config.A2AClientFactory` to `googleadk.NewA2AClientFactory(opts...)`.
+Other factories use their own HTTP clients, whose retryability depends on how a2a-go reports the error rather than on
+the status alone. An A2A error returned by the remote agent is not retried, regardless of its status.
+
+On ADK v2.6.0 to v2.7.1, a remote A2A call that fails for good becomes an event with an `ErrorMessage`, and `r.Run` returns no error.
+Inspect those events: `IsNonRetryable(err)` cannot see the failure. Sequential and loop agents continue after it.
+From ADK v2.8.0, the remote agent returns the error and the run ends there. On every release, an `agenttool` around
+the remote agent passes the error to the model as a failed tool call instead.
 
 :::tip
 
@@ -573,7 +670,9 @@ Disable your model client's own retries in the `ModelFactory`. `InvokeModel` alr
 The integration's plugin only registers its Activities and closes cached MCP toolsets — it uses the default JSON data
 converter and ships no client/worker interceptor — so it composes with interceptor- or converter-based plugins (for example
 [`sdk-go/contrib/opentelemetry`](https://pkg.go.dev/go.temporal.io/sdk/contrib/opentelemetry)) without conflict. ADK
-emits its own OpenTelemetry spans; register your tracing interceptor on the worker as usual.
+emits its own OpenTelemetry telemetry from Workflow code. Without the plugin's replay-safe provider wrappers, ADK
+emits that telemetry again on every replay, even with a Temporal tracing interceptor. Install the wrappers before
+creating the Worker, as shown in the [README's telemetry setup](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#telemetry-and-replay).
 
 ## Testing without a live LLM
 
@@ -585,11 +684,70 @@ no real Worker and therefore run no plugins.
 ## Supported and not-yet-supported
 
 - **Supported:** single- and multi-agent (`SubAgents`) trees, in-workflow function tools, `ActivityAsTool`, stateless
-  MCP, Gemini built-in tools (executed server-side inside `InvokeModel`), human-in-the-loop tool confirmation,
-  continue-as-new session-state carry, the in-memory session service, and SSE streaming.
+  MCP, remote A2A agents built with the plugin's providers, Gemini built-in tools (executed server-side inside
+  `InvokeModel`), human-in-the-loop tool confirmation, continue-as-new session-state carry, the in-memory session
+  service, and SSE streaming (experimental).
+  Build remote A2A agents with `remoteagent.NewA2A` from `google.golang.org/adk/v2/agent/remoteagent/v2`, setting
+  `AgentCardProvider` to `googleadk.NewA2AAgentCardProvider(cardURL, activityOptions)` and `ClientProvider` to
+  `googleadk.NewA2AClientProvider(activityOptions)`. A static `AgentCard` can replace the card provider.
+  Both providers take `workflow.ActivityOptions`. `StartToCloseTimeout` defaults to one minute, a nil `RetryPolicy`
+  lets Temporal retry without limit, and `HeartbeatTimeout` defaults to 10 seconds (a negative value disables it).
+  Set `StartToCloseTimeout` longer than the remote agent takes to answer: a timed-out send is retried and starts
+  another remote task. Cancellation uses a single five-second attempt.
+
+  Validate the agent tree when building the runner. `NewRunnerPlugin(root)` returns `(*plugin.Plugin, error)`:
+
+  ```go
+  runnerPlugin, err := googleadk.NewRunnerPlugin(root)
+  if err != nil {
+      return "", err
+  }
+  r, err := runner.New(runner.Config{
+      AppName:           "weather",
+      Agent:             root,
+      SessionService:    session.InMemoryService(),
+      AutoCreateSession: true,
+      PluginConfig: runner.PluginConfig{
+          Plugins: []*plugin.Plugin{runnerPlugin},
+      },
+  })
+  if err != nil {
+      return "", err
+  }
+  ```
+
+  Here `plugin` is `google.golang.org/adk/v2/plugin`. Use `r` to run the agent as in the earlier examples. See the
+  [README's remote A2A setup](https://github.com/temporalio/ai-integrations/blob/go/googleadk/v1.0.0/go/googleadk/README.md#L310-L356)
+  for the client and streaming limits.
 - **Not yet:** `RunLive` (bidirectional streaming), sub-agent-as-child-workflow, live memory/artifact tools that require
   in-workflow network I/O, and database/Vertex session services. These raise or are documented rather than silently
-  degrading.
+  degrading. Also not supported yet:
+  - Parallel agents (`parallelagent`), `ParallelWorker` nodes, and graph (`workflowagent`) fan-outs with two or more
+    branches that make a `NewModel` call, use an `ActivityAsTool` tool or MCP toolset, or call an A2A agent built with
+    the plugin's providers. The Worker process exits, each Worker that retries the Workflow Task exits too, and the
+    run stays open until you terminate it or its Workflow Execution Timeout expires. A graph fan-out can instead
+    fail the run with a node panic. Fan out with `agenttool` tools called in one model response, or use a sequential
+    agent (`sequentialagent`).
+  - Single-turn sub-agents (`llmagent.ModeSingleTurn`) called in the same model response as another tool or sub-agent:
+    every Workflow Task fails. Pass `googleadk.WithSequentialToolFanout()` to `NewContext`, or wrap the agents with
+    `agenttool.New`.
+  - Graph node `RetryConfig` delays and `NodeConfig.Timeout`, which use the wall clock. Leave both unset.
+  - Graph input requests without an `InterruptID` on ADK v2.6.0 to v2.7.1. Set a replay-stable `InterruptID`.
+  - `toolsearch.New` around `NewMCPToolset`: every MCP tool is still declared to the model and callable.
+  - Per-user MCP credentials (`mcptoolset.Config.Auth` with a provider that reads the acting user):
+    `agent.IdentityFromContext` finds no user in the MCP Activities.
+  - `GenerateContentConfig.HTTPOptions.ExtrasRequestProvider` is dropped without an error and doesn't reach the
+    Worker model. Use `Headers` or `ExtraBody`, which do reach it.
+- **Rejected:** ADK's remote A2A agents built without `NewA2AClientProvider`, or that fetch their card without
+  `NewA2AAgentCardProvider`, including every agent from the deprecated `agent/remoteagent` package. They would send
+  their requests again on every replay. A model call from an agent with such a remote agent below it returns an error.
+  Add `googleadk.NewRunnerPlugin(root)` to the runner's plugins to also catch a remote root agent, agents reached by
+  transfer, and other cases the model-call check misses. Neither check walks `workflowagent` graph nodes or looks
+  below agents wrapped with `agenttool`. An agent using `NewModel` inside a wrapped agent still checks its own
+  descendants. The runner plugin also misses agents wrapped with `agenttool` in `Toolsets`. Unchecked remote agents
+  can still send requests again on replay. The
+  [plugin README](https://github.com/temporalio/ai-integrations/tree/main/go/googleadk#supported--not-yet-supported)
+  lists the exact rules.
 
 ## Samples
 

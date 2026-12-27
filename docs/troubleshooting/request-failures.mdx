@@ -90,13 +90,14 @@ The Activity runs again from the start on the next attempt, so a non-idempotent 
 
 A sustained rate means the Worker keeps missing its heartbeat window.
 The Activity will time out on every attempt until you fix the cause, holding Task slots and generating retry tasks the whole time.
+To find where the Heartbeats are delayed, see [Troubleshoot Activity Heartbeat Timeouts](/troubleshooting/activity-heartbeat-timeouts).
 
 **Triage.**
 
 1. **Compare the heartbeat interval against `heartbeatTimeout`.** The Worker must call heartbeat more frequently than the timeout. If the Activity slows down between heartbeat calls because of CPU pressure, blocking I/O, or downstream throttling, the effective interval grows past the timeout even though the code is calling heartbeat.
 1. **Check Worker CPU.** A CPU-starved Worker slows down between heartbeat calls even when the Activity is making progress. If utilization is consistently high, reduce per-Worker concurrency or scale out horizontally.
 1. **Check the `startToClose` timeout.** If the Activity has run longer than `startToClose`, the Service times it out while the Activity is still executing, and the next heartbeat returns NOT_FOUND. Compare [`temporal_activity_execution_latency`](/references/sdk-metrics#activity_execution_latency) for the affected `activity_type` against the configured timeout.
-1. **Check for throttling on heartbeat calls.** Query `temporal_request_failure` with `status_code=RESOURCE_EXHAUSTED` and `operation=RecordActivityTaskHeartbeat`. If the Temporal Service is throttling these calls, the effective heartbeat interval grows past `heartbeatTimeout` even when the Worker calls on time. See [RESOURCE_EXHAUSTED on poll operations](#resource_exhausted-on-poll-operations) for how to work through a throttling cause.
+1. **Check for throttling on heartbeat calls.** Query `temporal_request_failure` with `status_code=RESOURCE_EXHAUSTED` and `operation=RecordActivityTaskHeartbeat`. If the Temporal Service is throttling these calls, the effective heartbeat interval grows past `heartbeatTimeout` even when the Worker calls on time. See [RESOURCE_EXHAUSTED on respond operations](#resource_exhausted-on-respond-operations) for how to work through a throttling cause.
 1. **Check heartbeat payload size.** The last heartbeat details payload is held in memory for the life of the Activity attempt. Large payloads on high-throughput Activity Workers contribute to memory pressure on the Temporal Service. Store only the minimum progress state needed to resume on retry.
 
 ## RESOURCE_EXHAUSTED on user-facing operations {/* #resource_exhausted-on-user-facing-operations */}
@@ -121,13 +122,13 @@ Log these failures in your application code so you can backfill starts and Signa
 The Temporal Service throttles these operations last, so a rate limit, overload, or circuit-breaker cause here means throttling is already severe and widespread.
 A busy Workflow cause is different.
 It can mean a request timed out waiting for a Workflow Execution's lock, the [most common cause](/cloud/service-health#workflow-lock-contention-busyworkflow) of RESOURCE_EXHAUSTED on these operations.
-The Temporal Service also returns this cause when it rejects a Signal while retrying a Workflow Task that closes the Workflow; retry that Signal with backoff.
+The Temporal Service also returns this cause when it rejects a Signal while retrying a Workflow Task that closes the Workflow, or an Update that the Workflow didn't accept before it continued as new. Retry that request with backoff.
 
 **Triage.**
 
 1. **Find out which limit you hit.** A Namespace rate limit, a concurrency limit, contention on one Workflow Execution, system-wide overload, and an open circuit breaker are different problems with different fixes. On the Go SDK, group [`temporal_request_resource_exhausted`](/references/sdk-metrics#request_resource_exhausted) by its `cause` tag and it will tell you directly. On other SDKs, work through the steps below.
 1. **Check your traffic against your Namespace limits.** For a rate limit cause (`RESOURCE_EXHAUSTED_CAUSE_RPS_LIMIT` or `RESOURCE_EXHAUSTED_CAUSE_APS_LIMIT`), compare current throughput against your Namespace's [service limits](/evaluate/cloud/limits) on Temporal Cloud, and open a support request if you need them raised.
-1. **Respond to a busy Workflow cause based on its source.** For sustained lock contention, requests time out waiting for one Workflow Execution's lock, so raising Namespace limits won't help. Batch Signals, cap in-flight Updates, or spread the work across more Workflow Executions. If the Service rejects a Signal while retrying a Workflow Task that closes the Workflow, retry the Signal with backoff instead. See [Workflow lock contention](/cloud/service-health#workflow-lock-contention-busyworkflow) for per-operation guidance.
+1. **Respond to a busy Workflow cause based on its source.** For sustained lock contention, requests time out waiting for one Workflow Execution's lock, so raising Namespace limits won't help. Batch Signals, cap in-flight Updates, or spread the work across more Workflow Executions. If the Service rejects a Signal while retrying a Workflow Task that closes the Workflow, or an Update because the Workflow continued as new, retry the request with backoff instead. See [Workflow lock contention](/cloud/service-health#workflow-lock-contention-busyworkflow) for per-operation guidance.
 1. **Treat overload and circuit-breaker causes as capacity problems.** `RESOURCE_EXHAUSTED_CAUSE_SYSTEM_OVERLOADED` and `RESOURCE_EXHAUSTED_CAUSE_CIRCUIT_BREAKER_OPEN` mean the Temporal Service is shedding load to protect itself. A higher limit will not help; the Service needs capacity, or your workload needs to slow down.
 1. **Add backoff in your application.** If throttling is expected during traffic peaks, ensure calling code retries with backoff rather than tight-looping, which amplifies the pressure.
 

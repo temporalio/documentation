@@ -645,6 +645,7 @@ When sending a Signal, Update, or Query to a Workflow, your Client might encount
 
 - **The Workflow does not exist**:
   You'll receive a [`Temporalio::Error::RPCError`](https://ruby.temporal.io/Temporalio/Error/RPCError.html) exception whose `code` is a `NOT_FOUND` constant defined in [`Code`](https://ruby.temporal.io/Temporalio/Error/RPCError/Code.html).
+  Sending a Signal or an Update to a closed Workflow Execution raises the same error, with the message `workflow execution already completed`. See [Signals to a closed Workflow Execution](/sending-messages#signal-closed-workflow).
 
 See [Exceptions in message handlers](/handling-messages#exceptions) for a non–Ruby-specific discussion of this topic.
 
@@ -688,8 +689,7 @@ When working with Updates, you may encounter these errors:
     Once the Workflow is healthy again after a code deploy, use an [`WorkflowUpdateHandle`](https://ruby.temporal.io/Temporalio/Client/WorkflowUpdateHandle.html) to fetch the Update result.
 
 - **The Workflow finished while the Update handler execution was in progress**:
-  You'll receive a [`Temporalio::Error::RPCError`](https://ruby.temporal.io/Temporalio/Error/RPCError.html) "workflow execution already completed".
-
+  You'll receive a [`WorkflowUpdateFailedError`](https://ruby.temporal.io/Temporalio/Error/WorkflowUpdateFailedError.html) whose `cause` is an `ApplicationError` of type `AcceptedUpdateCompletedWorkflow`.
   This will happen if the Workflow finished while the Update handler execution was in progress, for example because
 
   - The Workflow was canceled or failed.

@@ -10,7 +10,7 @@ tags:
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-:::info[TLDR]
+:::info[Summary]
 Set `ScheduleToCloseTimeout` on the Activity call to enforce a hard time budget across all retry attempts. Use this when a business SLA requires the Activity to **succeed or fail within a defined window**, regardless of how many individual attempts occur.
 :::
 
@@ -34,6 +34,8 @@ Set `ScheduleToCloseTimeout` on the Activity call options.
 It starts when the Activity is first scheduled and expires when the clock runs out, regardless of how many attempts have occurred.
 When the timeout expires, the Temporal Service marks the Activity Execution as timed out and delivers an `ActivityError` to the Workflow.
 No further retries are scheduled.
+The Temporal Service also stops early when the next retry couldn't start before the budget runs out. In that case the `ActivityError` carries the last attempt's failure as its cause, not a timeout.
+In both cases, the `ActivityError`'s retry state is `TIMEOUT`.
 A timeout does not forcibly stop Activity code that is already running, so an Activity that runs past the budget must heartbeat and handle cancellation to stop cooperatively.
 
 ```mermaid
@@ -51,7 +53,7 @@ sequenceDiagram
     Service-->>-Temporal: Failure
     Note over Temporal: Backoff delay (5s), ...retries continue
     Note over Temporal: 2m elapsed — ScheduleToClose exceeded
-    Temporal-->>Workflow: ActivityError (schedule-to-close timeout)
+    Temporal-->>Workflow: ActivityError (retry state: timeout)
     Workflow->>Workflow: Handle SLA breach
 ```
 
@@ -73,13 +75,17 @@ Temporal stops retrying automatically when the budget runs out.
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-fixed-wall-time-retries-sla-->
+[python-sandbox/design-patterns/fixed-wall-time-retries/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/fixed-wall-time-retries/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, TimeoutError, TimeoutType
+from temporalio.exceptions import ActivityError, RetryState
+
 import activities
+
 
 @workflow.defn
 class PaymentAuthWorkflow:
@@ -90,7 +96,7 @@ class PaymentAuthWorkflow:
                 activities.authorize_transaction,
                 transaction_id,
                 schedule_to_close_timeout=timedelta(minutes=2),  # total budget
-                start_to_close_timeout=timedelta(seconds=30),    # per attempt
+                start_to_close_timeout=timedelta(seconds=30),  # per attempt
                 retry_policy=RetryPolicy(
                     initial_interval=timedelta(seconds=5),
                     backoff_coefficient=1.5,
@@ -98,136 +104,149 @@ class PaymentAuthWorkflow:
                 ),
             )
         except ActivityError as e:
-            cause = e.__cause__
-            if isinstance(cause, TimeoutError) and cause.type == TimeoutType.SCHEDULE_TO_CLOSE:
+            # TIMEOUT means the budget ran out, whether an attempt was still running
+            # or the next retry couldn't start in time. Only the first case has a
+            # schedule-to-close TimeoutError as its cause.
+            if e.retry_state == RetryState.TIMEOUT:
                 workflow.logger.error(
                     "Authorization failed — 2-minute SLA breached",
                     extra={"transaction_id": transaction_id},
                 )
             raise
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-fixed-wall-time-retries-sla-->
+[go-sandbox/design-patterns/fixed-wall-time-retries/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/fixed-wall-time-retries/workflow.go)
 ```go
-// workflow.go
-package shipment
+package paymentauth
 
 import (
-    "errors"
-    "time"
+	"errors"
+	"time"
 
-    enumspb "go.temporal.io/api/enums/v1"
-    "go.temporal.io/sdk/temporal"
-    "go.temporal.io/sdk/workflow"
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 )
 
 func PaymentAuthWorkflow(ctx workflow.Context, transactionID string) (string, error) {
-    ao := workflow.ActivityOptions{
-        ScheduleToCloseTimeout: 2 * time.Minute,   // total budget
-        StartToCloseTimeout:    30 * time.Second,  // per attempt
-        RetryPolicy: &temporal.RetryPolicy{
-            InitialInterval:    5 * time.Second,
-            BackoffCoefficient: 1.5,
-            MaximumInterval:    30 * time.Second,
-        },
-    }
-    ctx = workflow.WithActivityOptions(ctx, ao)
+	ao := workflow.ActivityOptions{
+		ScheduleToCloseTimeout: 2 * time.Minute,  // total budget
+		StartToCloseTimeout:    30 * time.Second, // per attempt
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval:    5 * time.Second,
+			BackoffCoefficient: 1.5,
+			MaximumInterval:    30 * time.Second,
+		},
+	}
+	ctx = workflow.WithActivityOptions(ctx, ao)
 
-    var result string
-    err := workflow.ExecuteActivity(ctx, AuthorizeTransaction, transactionID).Get(ctx, &result)
-    if err != nil {
-        var timeoutErr *temporal.TimeoutError
-        if errors.As(err, &timeoutErr) && timeoutErr.TimeoutType() == enumspb.TIMEOUT_TYPE_SCHEDULE_TO_CLOSE {
-            workflow.GetLogger(ctx).Error(
-                "Authorization failed — 2-minute SLA breached",
-                "transactionID", transactionID,
-            )
-        }
-        return "", err
-    }
-    return result, nil
+	var result string
+	err := workflow.ExecuteActivity(ctx, AuthorizeTransaction, transactionID).Get(ctx, &result)
+	if err != nil {
+		// RETRY_STATE_TIMEOUT means the budget ran out, whether an attempt was still
+		// running or the next retry couldn't start in time. Only the first case has
+		// a schedule-to-close TimeoutError as its cause.
+		var actErr *temporal.ActivityError
+		if errors.As(err, &actErr) && actErr.RetryState() == enumspb.RETRY_STATE_TIMEOUT {
+			workflow.GetLogger(ctx).Error(
+				"Authorization failed — 2-minute SLA breached",
+				"transactionID", transactionID,
+			)
+		}
+		return "", err
+	}
+	return result, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-fixed-wall-time-retries-sla-->
+[java-sandbox/design-patterns/fixed-wall-time-retries/src/main/java/io/temporal/docs/designpatterns/fixedwalltimeretries/PaymentAuthWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/fixed-wall-time-retries/src/main/java/io/temporal/docs/designpatterns/fixedwalltimeretries/PaymentAuthWorkflowImpl.java)
 ```java
-// ShipmentNotificationWorkflowImpl.java
 import io.temporal.activity.ActivityOptions;
-import io.temporal.api.enums.v1.TimeoutType;
+import io.temporal.api.enums.v1.RetryState;
 import io.temporal.common.RetryOptions;
 import io.temporal.failure.ActivityFailure;
-import io.temporal.failure.TimeoutFailure;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
 public class PaymentAuthWorkflowImpl implements PaymentAuthWorkflow {
-    private final PaymentActivities activities = Workflow.newActivityStub(
-        PaymentActivities.class,
-        ActivityOptions.newBuilder()
-            .setScheduleToCloseTimeout(Duration.ofMinutes(2))   // total budget
-            .setStartToCloseTimeout(Duration.ofSeconds(30))     // per attempt
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setInitialInterval(Duration.ofSeconds(5))
-                .setBackoffCoefficient(1.5)
-                .setMaximumInterval(Duration.ofSeconds(30))
-                .build())
-            .build()
-    );
+  private final PaymentActivities activities =
+      Workflow.newActivityStub(
+          PaymentActivities.class,
+          ActivityOptions.newBuilder()
+              .setScheduleToCloseTimeout(Duration.ofMinutes(2)) // total budget
+              .setStartToCloseTimeout(Duration.ofSeconds(30)) // per attempt
+              .setRetryOptions(
+                  RetryOptions.newBuilder()
+                      .setInitialInterval(Duration.ofSeconds(5))
+                      .setBackoffCoefficient(1.5)
+                      .setMaximumInterval(Duration.ofSeconds(30))
+                      .build())
+              .build());
 
-    @Override
-    public String run(String transactionId) {
-        try {
-            return activities.authorizeTransaction(transactionId);
-        } catch (ActivityFailure e) {
-            if (e.getCause() instanceof TimeoutFailure tf
-                    && tf.getTimeoutType() == TimeoutType.TIMEOUT_TYPE_SCHEDULE_TO_CLOSE) {
-                Workflow.getLogger(getClass()).error(
-                    "Authorization failed — 2-minute SLA breached: " + transactionId, e
-                );
-            }
-            throw e;
-        }
+  @Override
+  public String run(String transactionId) {
+    try {
+      return activities.authorizeTransaction(transactionId);
+    } catch (ActivityFailure e) {
+      // RETRY_STATE_TIMEOUT means the budget ran out, whether an attempt was still
+      // running or the next retry couldn't start in time. Only the first case has
+      // a schedule-to-close TimeoutFailure as its cause.
+      if (e.getRetryState() == RetryState.RETRY_STATE_TIMEOUT) {
+        Workflow.getLogger(getClass())
+            .error("Authorization failed — 2-minute SLA breached: " + transactionId, e);
+      }
+      throw e;
     }
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import { TimeoutType } from '@temporalio/common';
+<!--SNIPSTART typescript-pattern-fixed-wall-time-retries-sla-->
+[typescript-sandbox/src/design-patterns/fixed-wall-time-retries/payment-auth-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/fixed-wall-time-retries/payment-auth-workflow.ts)
+```ts
+import { RetryState } from '@temporalio/common';
 import * as wf from '@temporalio/workflow';
 import type * as activities from './activities';
 
 const { authorizeTransaction } = wf.proxyActivities<typeof activities>({
-    scheduleToCloseTimeout: '2m',   // total budget
-    startToCloseTimeout: '30s',     // per attempt
-    retry: {
-        initialInterval: '5s',
-        backoffCoefficient: 1.5,
-        maximumInterval: '30s',
-    },
+  scheduleToCloseTimeout: '2m', // total budget
+  startToCloseTimeout: '30s', // per attempt
+  retry: {
+    initialInterval: '5s',
+    backoffCoefficient: 1.5,
+    maximumInterval: '30s',
+  },
 });
 
 export async function paymentAuthWorkflow(transactionId: string): Promise<string> {
-    try {
-        return await authorizeTransaction(transactionId);
-    } catch (err) {
-        if (err instanceof wf.ActivityFailure) {
-            const cause = err.cause;
-            if (cause instanceof wf.TimeoutFailure && cause.timeoutType === TimeoutType.SCHEDULE_TO_CLOSE) {
-                wf.log.error('Authorization failed — 2-minute SLA breached', { transactionId });
-            }
-        }
-        throw err;
+  try {
+    return await authorizeTransaction(transactionId);
+  } catch (err) {
+    // TIMEOUT means the budget ran out, whether an attempt was still running or
+    // the next retry couldn't start in time. Only the first case has a
+    // schedule-to-close TimeoutFailure as its cause.
+    if (err instanceof wf.ActivityFailure && err.retryState === RetryState.TIMEOUT) {
+      wf.log.error('Authorization failed — 2-minute SLA breached', { transactionId });
     }
+    throw err;
+  }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -240,8 +259,9 @@ Temporal requires at least one timeout to be set; `ScheduleToCloseTimeout` alone
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-fixed-wall-time-retries-short-sla {"enable_code_dedenting": true}-->
+[python-sandbox/design-patterns/fixed-wall-time-retries/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/fixed-wall-time-retries/workflows.py)
+```py
 result = await workflow.execute_activity(
     activities.authorize_transaction,
     transaction_id,
@@ -252,48 +272,56 @@ result = await workflow.execute_activity(
     ),
 )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-fixed-wall-time-retries-short-sla {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/fixed-wall-time-retries/short_sla_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/fixed-wall-time-retries/short_sla_workflow.go)
 ```go
-// workflow.go
 ao := workflow.ActivityOptions{
-    ScheduleToCloseTimeout: 30 * time.Second,
-    RetryPolicy: &temporal.RetryPolicy{
-        InitialInterval:    3 * time.Second,
-        BackoffCoefficient: 1.5,
-    },
+	ScheduleToCloseTimeout: 30 * time.Second,
+	RetryPolicy: &temporal.RetryPolicy{
+		InitialInterval:    3 * time.Second,
+		BackoffCoefficient: 1.5,
+	},
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-fixed-wall-time-retries-short-sla {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/fixed-wall-time-retries/src/main/java/io/temporal/docs/designpatterns/fixedwalltimeretries/ShortSlaPaymentAuthWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/fixed-wall-time-retries/src/main/java/io/temporal/docs/designpatterns/fixedwalltimeretries/ShortSlaPaymentAuthWorkflowImpl.java)
 ```java
-// Workflow.java
 ActivityOptions.newBuilder()
     .setScheduleToCloseTimeout(Duration.ofSeconds(30))
-    .setRetryOptions(RetryOptions.newBuilder()
-        .setInitialInterval(Duration.ofSeconds(3))
-        .setBackoffCoefficient(1.5)
-        .build())
+    .setRetryOptions(
+        RetryOptions.newBuilder()
+            .setInitialInterval(Duration.ofSeconds(3))
+            .setBackoffCoefficient(1.5)
+            .build())
     .build()
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-fixed-wall-time-retries-short-sla-->
+[typescript-sandbox/src/design-patterns/fixed-wall-time-retries/short-sla-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/fixed-wall-time-retries/short-sla-workflow.ts)
+```ts
 const { authorizeTransaction } = wf.proxyActivities<typeof activities>({
-    scheduleToCloseTimeout: '30s',
-    retry: {
-        initialInterval: '3s',
-        backoffCoefficient: 1.5,
-    },
+  scheduleToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '3s',
+    backoffCoefficient: 1.5,
+  },
 });
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -303,7 +331,7 @@ const { authorizeTransaction } = wf.proxyActivities<typeof activities>({
 - **Set both timeouts for clarity.** Use `ScheduleToCloseTimeout` as the total SLA and `StartToCloseTimeout` as a per-attempt safety valve. Omitting `StartToCloseTimeout` means a single slow response can consume the entire budget.
 - **Cap `MaximumInterval` well below the SLA.** If `MaximumInterval` is 2 hours and the SLA is 24 hours, only 12 retries are possible. Tune the interval so the backoff plateaus at a value that allows meaningful retries within the budget.
 - **Handle `ActivityError` explicitly.** When the SLA expires, Temporal delivers an error to the Workflow. Catch it to send an alert, trigger a compensation, or record a breach in an audit log.
-- **Distinguish SLA breaches from transient errors.** Inspect the error cause — check that the `ActivityError`'s cause is a `TimeoutError` with `TimeoutType.SCHEDULE_TO_CLOSE` (Python) or a `TimeoutFailure` with `TimeoutType.SCHEDULE_TO_CLOSE` (TypeScript) or `TIMEOUT_TYPE_SCHEDULE_TO_CLOSE` (Go/Java) to separate an SLA breach from an application failure. This lets you log or alert specifically on SLA violations rather than treating all activity errors the same way.
+- **Distinguish SLA breaches from transient errors.** Check the retry state on the `ActivityError`: `RetryState.TIMEOUT` (Python, TypeScript) or `RETRY_STATE_TIMEOUT` (Go, Java) means the budget ran out. Don't rely on a schedule-to-close timeout cause. The cause is a timeout only when an attempt is still running at the deadline; when the budget runs out between attempts, the cause is the last attempt's error. Checking the retry state lets you log or alert specifically on SLA violations rather than treating all Activity errors the same way.
 
 ## Common pitfalls
 

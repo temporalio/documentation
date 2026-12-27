@@ -1,0 +1,226 @@
+---
+id: long-term-memory-agentcore
+title: Agent long-term memory with AgentCore
+sidebar_label: Agent long-term memory with AgentCore
+description: Run a film agent that resumes a conversation after Worker loss, then brings your lasting preferences into a new visit with AgentCore Memory.
+slug: /ai/featured/long-term-memory-agentcore
+tags:
+  - Workflows
+  - Activities
+  - Workers
+  - Amazon Bedrock AgentCore
+# Update the source revision and sync date after checking the README for changes.
+source_repo: https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore
+source_path: README.md
+source_commit: ee66b902f3e12b759b71abff23a2c24876e314c3
+source_synced: 2026-12-04
+# The terminal screenshot and architecture diagram come from assets/ at source_commit.
+# Provider settings, deployment steps, test commands, detailed cost estimates,
+# troubleshooting, and acknowledgments stay in the project repository.
+---
+
+import { Video, ViewSourceCodeNotice } from '@site/src/components';
+
+<Video videoId="JxvKyH3pNK0" title="Agent Long-Term Memory & State ft. AgentCore | Temporal + AI" priority />
+
+<ViewSourceCodeNotice href="https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore" />
+
+A serverless agent needs to pick up a conversation after its compute stops and recall useful preferences when the
+user returns. A film recommendation agent, for example, needs to remember which films it has already suggested
+tonight and which films the user likes across visits.
+
+This demo shows both with Nicole, a film recommendation agent built with Temporal and Amazon Bedrock AgentCore.
+When a Worker stops mid-visit, a replacement Worker uses Temporal Event History to resume the conversation and
+finish the recommendation. When the user returns for a new visit, Nicole starts a new Workflow and retrieves
+lasting film preferences from AgentCore Memory. The deployed demo runs Workers on AgentCore Runtime. You can
+try both recovery and memory locally using fixtures and SQLite.
+
+![Nicole's terminal after the Worker stops. The user has turned down Moon and chosen The Truman Show. The Taste Notebook shows favorite films and previously watched Gattaca. Tonight's Film still shows the selected film and the next step, saving the pick.](/img/ai/featured/long-term-memory-agentcore/nicole-terminal.png)
+
+## Run it
+
+Install Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and the [Temporal CLI](/cli). Clone the project and
+install its dependencies.
+
+```sh
+git clone https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore.git
+cd temporal-ai-long-term-memory-agentcore
+git checkout ee66b902f3e12b759b71abff23a2c24876e314c3
+uv sync --group dev
+```
+
+### Run the offline demo
+
+The offline demo uses scripted dialogue and film data. A local Temporal Service handles real Workflow execution
+and Worker replacement. This path needs no provider keys or AWS account.
+
+```sh
+uv run nicole stage
+```
+
+Use a terminal at least 100 columns wide and 44 rows tall, and press Enter at each prompt. Run
+`uv run nicole stage --auto --width 100` to go through the demo unattended, including the Event History replay check.
+
+| Moment | What you see |
+| --- | --- |
+| Nicole starts a second visit | `NEW TEMPORAL WORKER` and the notebook lists the favorite films from the first visit. |
+| A reply contains a constraint for tonight | `No lasting preference added`. |
+| The Worker stops before saving the chosen film | `WORKER GONE` and `Next: save tonight's pick`. |
+| A replacement Worker completes the same visit | `NEW TEMPORAL WORKER`, `Saved for tonight`, and `A lovely evening.` |
+
+### Chat with a live model locally
+
+Copy the example configuration, keeping your existing `.env` if you have one.
+
+```sh
+test -e .env || cp .env.example .env
+```
+
+For OpenRouter, set these values in `.env`. Use your own keys.
+
+```dotenv
+NICOLE_PROVIDER=openrouter
+NICOLE_MODEL=anthropic/claude-sonnet-4.6
+OPENROUTER_API_KEY=your-openrouter-key
+OMDB_API_KEY=your-omdb-key
+```
+
+```sh
+uv run nicole --runtime local
+```
+
+Nicole starts a local Temporal dev server if needed and stores local data under `.demo-state/nicole/`.
+To keep the [Temporal Web UI](http://localhost:8233) running between CLI sessions, start the server with
+`temporal server start-dev` in a separate terminal before starting Nicole.
+
+While a visit is open, run `make failure` from a second terminal to stop that visit's Worker. Enter `/detach` in the
+chat, then run `make recovery` to open the same conversation with a replacement Worker. If you specified a user,
+pass the same value as `NICOLE_USER` to both Make targets.
+
+### Deploy to AgentCore
+
+The cloud demo requires an AWS account, provider credentials, and a Temporal Cloud Namespace with access to the
+pre-release [AgentCore Serverless Workers integration](/serverless-workers/agentcore). Follow the project's
+[deployment guide](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/docs/CLOUD.md#deploy-or-update)
+to provision the resources and configure the Worker. Then run `uv run nicole` with your AWS login active and the
+deployment receipt at `.demo-state/nicole/agentcore-deployment.json`.
+
+### Use the chat commands
+
+Tell Nicole what kind of film you want tonight. You can answer several questions together, ask about the
+suggestions, or choose a film. Use `--plain-chat` if you want to scroll through the conversation in your terminal.
+
+| Command | What it does |
+| --- | --- |
+| `/notebook` | Displays the taste records Nicole retrieved. |
+| `/showings` | Lists cinema screenings. |
+| `/new` | Starts a separate movie night and retrieves taste for the same user. |
+| `/detach` | Exits the chat and leaves the Workflow open. Use `uv run nicole resume` to return. |
+| `/quit` | Closes the Workflow and exits the chat. |
+| `/endnight` | Terminates the Workflow and clears its resume receipt. The taste notebook stays available. |
+
+Nicole verifies film facts with OMDb or labeled fixtures. By default, cinema listings use a captured sample schedule
+adapted to your requested date. Use `--live-showtimes` with a separate `SHOWTIMES_API_KEY` to check actual screenings.
+The Workflow checks the selected showing again before saving the plan. The demo saves your choice, while ticketing
+and payments take place outside the demo. See the [screenings reference](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/docs/SCREENINGS.md).
+
+## Context, long-term memory, and state
+
+Each time Nicole calls the model, the application assembles its context from the conversation, nightly state,
+retrieved taste, and relevant tool results.
+
+| What Nicole uses | Example | Where it lives |
+| --- | --- | --- |
+| Context for a model call | Your latest message, prior suggestions, tonight's time limit, and retrieved taste | The input the application assembles for that call |
+| State within a visit | Answers, checked films, selected showing, and the next step | The `MovieNight` Workflow, rebuilt from Event History |
+| Long-term memory across visits | Favorite films, recurring taste, and opinions about particular films | AgentCore Memory in the cloud demo or a SQLite notebook locally |
+| Saved plan | The film, cinema, and showing you confirmed | DynamoDB in the cloud demo or SQLite locally |
+
+For example, “I have 90 minutes tonight” updates this visit's state. “I usually prefer fast-paced films” can inform
+later visits. When you then ask about the first suggestion, Nicole supplies the earlier shortlist to the model as
+context so it can tell which film you mean.
+
+### What becomes long-term memory
+
+The dialogue model returns a reply and structured memory suggestions. A suggestion for the fast-paced films example
+could look like the following. This is an illustrative entry in the model's `memories` list.
+
+```json
+{
+  "key": "fast-paced-films",
+  "text": "Usually prefers fast-paced films.",
+  "categories": ["pacing"],
+  "kind": "explicit",
+  "evidence": "I usually prefer fast-paced films"
+}
+```
+
+Before completing the turn, the Workflow waits for the `remember_turn` Activity to record it. In the deployed demo's
+facts-only mode, the Activity checks each suggestion for explicit evidence in the user's message, an eligible taste
+category, and language that indicates a lasting preference. It sends qualifying excerpts from the original user
+message to AgentCore as a conversational event. The event uses the user identifier as `actorId`, the visit identifier
+as `sessionId`, and the turn identifier as `clientToken` so a retry can submit the same event safely.
+
+AgentCore extracts preference records asynchronously. A successful submission means AgentCore received the event.
+The notebook updates from retrieved records. Once extraction completes, start a fresh visit with `/new` and use
+`/notebook` to see which preferences the new conversation received. See [the memory adapter](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/src/nicole/memory.py)
+and [the deployment's memory configuration](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/docs/CLOUD.md#where-information-lives).
+
+## Architecture
+
+![The terminal sends messages to MovieNight through the Temporal Service. A local or AgentCore Worker runs Activities for the model, film and screening data, taste memory, and saved plans. Event History records progress and keeps references to large payloads stored in S3.](/img/ai/featured/long-term-memory-agentcore/architecture.svg)
+
+Nicole uses the Python SDK directly. The CLI sends each user message as a [Workflow Update](/develop/python/workflows/message-passing)
+and waits for the reply. The `MovieNight` Workflow coordinates the calls, validates tool results, and saves a plan
+once the user confirms a choice. The [Workflow Definition](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/src/nicole/workflow.py)
+waits for the next Update between turns.
+
+| Activity | What it does |
+| --- | --- |
+| `retrieve_taste` | Reads the user's taste records at the start of a visit. |
+| `decide_next` | Calls the dialogue model for a reply and a structured decision. |
+| `lookup_film` | Verifies a suggested film with OMDb or sample data. |
+| `find_showtimes` | Retrieves screenings for the model to rank or for the Workflow to check before saving. |
+| `remember_turn` | Records the turn and submits eligible preferences to the memory store. |
+| `save_tonight` | Writes the confirmed plan to the application database. |
+
+### Replace a Worker
+
+When work is available, Temporal invokes a versioned AgentCore Runtime endpoint and its handler starts a Worker.
+In this deployment, the Worker drains after 60 seconds without Activity work when nothing is in flight. The
+Workflow can stay open while you decide what to say. A later Worker replays Event History and handles the next
+message using the completed Activity results.
+
+Replay does not send finished calls to the model again, so replacing the Worker between turns incurs no repeat
+model calls. A call that was still in flight can retry. The offline demo uses fixtures and makes no model calls.
+See the [project's cost estimates](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/README.md#cost-to-run)
+for the assumptions behind the live-model estimate.
+
+### Store large payloads in S3
+
+Nicole uses Python SDK [External Storage](/develop/python/data-handling/external-storage) for the claim-check
+pattern. In the deployed demo, when a serialized payload exceeds 16 KiB, the SDK writes it to S3 and records a
+reference in Event History. For example, a large screenings result can live in S3 while the Workflow's history
+keeps the reference. The CLI and Worker use the same Data Converter so either can load the original payload.
+Local runs without an S3 bucket keep payloads inline.
+
+The [payload configuration](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/src/nicole/payloads.py)
+sets the threshold and S3 driver. Keep the objects for as long as the Workflow Executions and retained histories
+need them. External Storage changes where payload bytes live. The model still gets the context assembled for its call.
+
+### Continue the same visit with a fresh history
+
+[Continue-As-New](/develop/python/workflows/continue-as-new) starts a fresh Event History with the same Workflow ID
+and a new Run ID. Nicole checks for rollover after 12 completed user turns by default or when Temporal suggests it.
+Pass `--continue-after 3` when starting an interactive visit to try it sooner.
+
+Before rolling over, the Workflow completes its active Update handlers, then passes a checkpoint of the current
+conversation, nightly choices, and accepted message identifiers to the next run. The new run restores the checkpoint
+and skips the opening greeting and initial taste lookup. Use `/new` when you want to start a different movie night
+with a fresh taste lookup. See [the handoff details](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/docs/CLOUD.md#continue-as-new-within-a-movie-night).
+
+## Learn more
+
+- [Project README](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/README.md#verify-it) for local verification and troubleshooting.
+- [Run the AgentCore recovery checks](https://github.com/temporal-community/temporal-ai-long-term-memory-agentcore/blob/ee66b902f3e12b759b71abff23a2c24876e314c3/docs/CLOUD.md#worker-lifecycle-and-rehearsal) to verify replacement compute, payload retrieval, and memory in the cloud demo.
+- [Agent memory and state](/ai/featured/memory-state-stripe) for a refund agent that resumes after a crash just before a payment side effect.

@@ -281,7 +281,9 @@ Upgrade the passive Temporal Service before the active one. A newer version can 
 older version doesn't recognize and drops, so keep the receiver at least as new as the sender:
 
 1. Upgrade the passive Temporal Service: schemas, then binary.
-2. Wait for replication lag to return to normal.
+2. On the active Temporal Service, wait for `replication_tasks_lag` to return to normal. On the passive Temporal
+   Service, check that `replication_latency` returns to normal and `replication_stream_stuck` and
+   `replication_dlq_enqueue_failed` have stopped increasing.
 3. Upgrade the active Temporal Service: schemas, then binary.
 
 This order assumes one Temporal Service is active for every Global Namespace. Active and passive are set per Global
@@ -290,3 +292,5 @@ and neither order keeps every receiver at least as new as its sender.
 
 The Temporal Server doesn't enforce this order. Don't fail over or hand over a Global Namespace while an upgrade is in
 progress.
+
+For more replication health checks, see [Check replication health](/self-hosted-guide/multi-cluster-replication#check-replication-health).

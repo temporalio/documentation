@@ -7,8 +7,8 @@ type ZoomModalProps = {
   onClose: () => void;
   label?: string;
 } & (
-  | { src: string; alt?: string; naturalWidth?: number; html?: undefined }
-  | { html: string; naturalWidth?: number; src?: undefined; alt?: undefined }
+  | { src: string; alt?: string; html?: undefined }
+  | { html: string; src?: undefined; alt?: undefined }
 );
 
 /**
@@ -47,16 +47,13 @@ export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
     return null;
   }
 
-  // Raster/vector images are capped at their natural pixel width — scaling a
-  // screenshot beyond its native resolution would just blur it. Mermaid's
-  // cloned <svg> (the `html` case) has no such ceiling: a viewBox is a
-  // coordinate system, not a pixel raster, so it stays crisp at any size and
-  // should fill the available space instead of being capped to its
-  // "natural" (i.e. as-authored) viewBox size.
-  const maxWidthStyle = {
-    maxWidth:
-      props.html !== undefined ? '95vw' : props.naturalWidth ? `min(95vw, ${props.naturalWidth}px)` : '95vw',
-  };
+  // Images size themselves in CSS (.modalImage): auto width keeps them at or
+  // below their natural pixel width, since scaling a screenshot past its
+  // native resolution would just blur it. Mermaid's cloned <svg> (the `html`
+  // case) has no such ceiling: a viewBox is a coordinate system, not a pixel
+  // raster, so it stays crisp at any size and should fill the available
+  // space instead of being capped to its "natural" (as-authored) size.
+  const svgMaxWidthStyle = { maxWidth: '95vw' };
 
   return createPortal(
     <div
@@ -75,18 +72,16 @@ export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
         &times;
       </button>
       {props.html !== undefined ? (
-        // Keep `docusaurus-mermaid-container` so page-level Mermaid theme
-        // overrides in custom.css (e.g. Design Patterns semantic node colors
-        // scoped to that class) still apply after the SVG is portaled out of
-        // the original Mermaid theme component.
+        // Diagram colors in custom.css select the svg's own `pele` classes,
+        // so they still apply after the SVG is portaled into the modal.
         <div
-          className={`docusaurus-mermaid-container ${styles.modalSvgWrapper}`}
-          style={maxWidthStyle}
+          className={styles.modalSvgWrapper}
+          style={svgMaxWidthStyle}
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: props.html }}
         />
       ) : (
-        <img src={props.src} alt={props.alt} className={styles.modalImage} style={maxWidthStyle} />
+        <img src={props.src} alt={props.alt} className={styles.modalImage} />
       )}
     </div>,
     document.body

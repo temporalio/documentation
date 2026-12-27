@@ -32,7 +32,7 @@ Workflow is stuck and cannot be canceled normally.
 To give a Workflow and its Activities the ability to be cancelled, do the following:
 
 - Handle a Cancellation request within a Workflow.
-- Set Activity Heartbeat Timeouts.
+- Heartbeat from Activities so they can receive Cancellation, and set Heartbeat Timeouts to detect failed Workers.
 - Listen for and handle a Cancellation request within an Activity.
 - Send a Cancellation request from a Temporal Client.
 
@@ -91,10 +91,9 @@ public async Task RunAsync()
 
 ### Handle Cancellation in an Activity {/* #handle-cancellation-in-an-activity */}
 
-Ensure that the Activity is [Heartbeating](/develop/dotnet/activities/timeouts#activity-heartbeats) to receive the
-Cancellation request and stop execution. Also make sure that the
-[Heartbeat Timeout](/develop/dotnet/activities/timeouts#heartbeat-timeout) is set on the Activity Options when calling
-from the Workflow. An Activity Cancellation Request cancels the `CancellationToken` on the `ActivityExecutionContext`.
+The Activity must [Heartbeat](/develop/dotnet/activities/timeouts#activity-heartbeats) to receive the Cancellation
+request and stop execution. Also set a [Heartbeat Timeout](/develop/dotnet/activities/timeouts#heartbeat-timeout) on the
+Activity Options when calling from the Workflow, so the Temporal Service can detect a failed Worker. An Activity Cancellation Request cancels the `CancellationToken` on the `ActivityExecutionContext`.
 
 <!--SNIPSTART dotnet-cancellation-activity-heartbeat-->
 [dotnet-sandbox/workflows/Cancellation/MyActivities.cs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/dotnet-sandbox/workflows/Cancellation/MyActivities.cs)

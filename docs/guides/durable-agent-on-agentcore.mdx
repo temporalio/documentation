@@ -83,7 +83,7 @@ through Updates. Any compatible Runtime session can process the next turn.
 
 - A Temporal Cloud account with an AWS-hosted Namespace and access to the AgentCore Serverless Workers Pre-release.
 - A Temporal Cloud API key that can connect to the Namespace.
-- [Temporal CLI v1.8.3](https://github.com/temporalio/cli/releases/tag/v1.8.3) or later.
+- [Temporal CLI](/cli) v1.10.2 or later.
 - Python 3.10 or later and [`uv`](https://docs.astral.sh/uv/).
 - Node.js 20 or later and the
   [AgentCore CLI](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-get-started-cli.html).
@@ -201,7 +201,7 @@ Open `agentcore/agentcore.json` and replace the placeholder values for `TEMPORAL
 |---|---|
 | `TEMPORAL_TASK_QUEUE` | `agentcore-strands-task-queue` |
 | `TEMPORAL_DEPLOYMENT_NAME` | `agentcore-strands-agent-python` |
-| `TEMPORAL_BUILD_ID` | `1.0.0` |
+| `TEMPORAL_BUILD_ID` | `1.1.0` |
 | Runtime endpoint name | `temporal` |
 
 These values connect two separately configured systems. The Runtime uses the Task Queue, deployment name, and Build ID
@@ -260,7 +260,7 @@ this ARN with a trailing wildcard to allow access to the Runtime and its endpoin
 routes invocations to its configured Runtime version. The Worker Deployment Version in Step 5 uses this ARN to tell
 Temporal what to invoke.
 
-Do not use `AGENT_RUNTIME_ARN` as the `--aws-agentcore-endpoint-arn` value.
+Do not use `AGENT_RUNTIME_ARN` as the `--endpoint-arn` value.
 
 :::
 
@@ -330,16 +330,16 @@ Create a Worker Deployment and a version that points to the AgentCore endpoint:
 temporal worker deployment create \
   --name agentcore-strands-agent-python
 
-temporal worker deployment create-version \
+temporal worker deployment version compute-config aws-agentcore create \
   --deployment-name agentcore-strands-agent-python \
-  --build-id 1.0.0 \
-  --aws-agentcore-endpoint-arn "$RUNTIME_ENDPOINT_ARN" \
-  --aws-agentcore-assume-role-arn "$INVOCATION_ROLE_ARN" \
-  --aws-agentcore-assume-role-external-id "$EXTERNAL_ID"
+  --build-id 1.1.0 \
+  --endpoint-arn "$RUNTIME_ENDPOINT_ARN" \
+  --assume-role-arn "$INVOCATION_ROLE_ARN" \
+  --assume-role-external-id "$EXTERNAL_ID"
 
 temporal worker deployment set-current-version \
   --deployment-name agentcore-strands-agent-python \
-  --build-id 1.0.0 \
+  --build-id 1.1.0 \
   --yes
 ```
 
@@ -349,7 +349,7 @@ and Build ID match the values in `agentcore.json`. Setting the version as curren
 
 The Worker Deployment Version binds one version of the Worker code to one compute configuration. The sample registers
 Workflows with `PINNED` behavior, so a Workflow continues on its assigned version instead of moving to a newer version
-while it is running. Marking `1.0.0` as current sends new Workflow Executions to that version.
+while it is running. Marking `1.1.0` as current sends new Workflow Executions to that version.
 
 ## 6. Run the agent
 

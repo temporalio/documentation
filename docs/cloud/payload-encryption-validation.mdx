@@ -56,7 +56,7 @@ Only configure metadata values that your implementation uses to identify encrypt
 
 Use `warn` to identify and remediate configuration gaps before enabling `deny`.
 
-`deny` can disrupt applications, including requests sent by Workers and requests associated with existing Workflow Executions. See [Enable deny safely](#enable-deny-safely).
+`deny` can disrupt applications, including requests sent by Workers and requests associated with existing Workflow Executions. When `deny` rejects a Worker's request, the Workflow Task or Activity attempt times out and retries, and the Workflow stays Running. See [How deny affects Workers](#how-deny-affects-workers) and [Enable deny safely](#enable-deny-safely).
 
 :::
 
@@ -120,7 +120,7 @@ Fields that are not checked:
 
 A [Namespace Admin](/cloud/manage-access/users#namespace-level-permissions) can configure payload encryption validation on a Namespace.
 
-<Tabs groupID="encryption-validation">
+<Tabs groupId="encryption-validation">
   <TabItem value="cloud-ui" label="Cloud UI">
 
 1. Open your Namespace in Temporal Cloud.
@@ -303,6 +303,31 @@ Keep these limits in mind:
 - `temporal_execution_type` is best-effort. It can be `_unknown_` when the request does not identify a Workflow or Activity type. `SignalWorkflowExecution` often has no type.
 - Metrics do not identify a specific Workflow Execution or the exact sending application. Correlate them with Client and Worker errors.
 
+## Understand how deny affects Workers {/* #how-deny-affects-workers */}
+
+A rejected request is not stored and does not appear in Event History. The Worker that sent it receives the [client error](#troubleshoot-validation-results), and the SDK logs it. The SDK does not retry the request or report the failure to Temporal Cloud another way, so Temporal Cloud handles the Task as if the Worker never responded.
+
+In the Web UI, a Workflow blocked by `deny` looks like one whose Worker [crashes after polling](/encyclopedia/detecting-workflow-failures#workflow-task-timeout). To tell them apart, check the Worker logs for the client error and the `deny` [metric](#monitor-validation-results) for the `operation`.
+
+### Workflow Task completions {/* #workflow-task-completions */}
+
+When `deny` rejects `RespondWorkflowTaskCompleted`, Temporal Cloud stores none of the commands in that Workflow Task. The Workflow Task stays started until its [Workflow Task Timeout](/encyclopedia/detecting-workflow-failures#workflow-task-timeout), 10 seconds by default, and then Temporal Cloud schedules a new Workflow Task. Event History records the timeout but not the rejection.
+
+If the Worker sends the same unencrypted command on every attempt, the Workflow stays Running. It ends only through a Workflow Run Timeout, a Workflow Execution Timeout, cancellation, termination, or a Workflow Task completion that passes validation.
+
+When the rejected command schedules an Activity with unencrypted input, the Activity is never scheduled. Event History has no `ActivityTaskScheduled` event, the Activity's [Retry Policy](/encyclopedia/retry-policies) does not apply, and the Workflow Task keeps timing out instead of the Workflow receiving an Activity failure.
+
+### Activity results and heartbeats {/* #activity-results-and-heartbeats */}
+
+When `deny` rejects `RespondActivityTaskCompleted`, the result is lost. The attempt stays open until its [Start-To-Close Timeout](/encyclopedia/detecting-activity-failures#start-to-close-timeout), or its [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) if that fires first, and then retries according to its Retry Policy. With unlimited attempts and no [Schedule-To-Close Timeout](/encyclopedia/detecting-activity-failures#schedule-to-close-timeout), the Activity keeps retrying, and the Workflow stays blocked, until a completion passes validation. If retries stop, the Workflow receives a timeout failure, not `InvalidArgument`.
+
+To spot this, describe the Workflow Execution and look for a pending Activity whose attempt count keeps rising.
+
+When `deny` rejects `RecordActivityTaskHeartbeat`, the heartbeat details are not recorded. A Heartbeat Timeout, if set, counts from the last accepted heartbeat. What the Activity does next depends on the SDK:
+
+- In the Go, TypeScript, Python, .NET, and Ruby SDKs, the Activity keeps running after the SDK logs the error. The attempt ends through its Heartbeat Timeout or through its completion, which is accepted only if its result passes validation.
+- In the Java SDK, `heartbeat()` throws `ActivityCompletionFailureException`. If the Activity doesn't catch it, the Activity fails. The failure report carries the same heartbeat details, so `deny` rejects it too, and the attempt times out.
+
 ## Enable deny safely {/* #enable-deny-safely */}
 
 Use the progression `disabled`, then `warn`, then `deny`:
@@ -313,9 +338,17 @@ Use the progression `disabled`, then `warn`, then `deny`:
 4. Validate positive and negative cases. Confirm that encrypted Payloads with the expected metadata pass, and that deliberately non-matching test requests produce warnings.
 5. Coordinate with application owners. Agree on an evaluation window, monitoring, and a rollback decision before enabling `deny`.
 6. Enable `deny` in the evaluation Namespace. Confirm that expected requests succeed and that non-compliant test requests are rejected. `deny` can stop traffic from any Client that does not set an accepted metadata value, including Schedules, Nexus callers, and batch operations.
-7. Monitor for unexpected rejections. If necessary, return to `warn` while you investigate. `warn` allows non-compliant requests to be processed and persisted.
+7. Monitor for unexpected rejections. If necessary, return to `warn` while you investigate. `warn` allows non-compliant requests to be processed and persisted. See [Return to warn](#return-to-warn) for how blocked executions recover.
 
 Use synthetic, non-sensitive data for negative tests.
+
+### Return to warn {/* #return-to-warn */}
+
+Temporal Cloud reads the validation mode on every request. After you switch from `deny` to `warn` and the change propagates, requests that `deny` would reject are accepted and stored. Rejected requests are not replayed, and closed executions are not reopened. Executions that are still open can recover without a reset or a Worker change, subject to their remaining timeouts and Retry Policies:
+
+- A blocked Workflow continues on its next Workflow Task, after the current one times out, provided the Workflow Execution remains open.
+- An Activity whose result was rejected can complete on a subsequent attempt if its Retry Policy and remaining timeouts allow one.
+- An Activity whose heartbeats were rejected keeps running if its attempt is still open. If the attempt already closed, a retry can succeed if one is allowed.
 
 ## Troubleshoot validation results
 
@@ -326,6 +359,7 @@ Use synthetic, non-sensitive data for negative tests.
 | Failures begin after Header inspection is enabled | Verify Header encryption and context propagation for each SDK and request path. Test in `warn` before enforcing. |
 | Failures begin after Failure inspection is enabled | Check Failure Converter configuration and encryption of encoded attributes. Exercise failure cases explicitly. |
 | A rejected Workflow start is absent from the UI | `deny` returns `InvalidArgument` and does not store the request. A rejected start does not create a Workflow Execution. See the client errors below. |
+| A Workflow stays Running with repeated Workflow Task timeouts, or an Activity's attempt count keeps rising | Check Worker logs for the client error below, and check the `deny` metric for `RespondWorkflowTaskCompleted`, `RespondActivityTaskCompleted`, or `RecordActivityTaskHeartbeat`. See [How deny affects Workers](#how-deny-affects-workers). |
 | No validation metrics appear | Confirm validation is enabled, representative requests contain inspected Payloads, and your metrics access and query are configured. An absence of metrics is not proof of compliance. |
 | Execution type is unknown | Type attribution is best-effort. Use request context and application logs along with this label. |
 

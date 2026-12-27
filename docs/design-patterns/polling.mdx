@@ -58,10 +58,15 @@ The heartbeat reports progress and enables Temporal to detect stuck Activities:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
-from temporalio import activity
+<!--SNIPSTART python-pattern-polling-frequent-activity-->
+[python-sandbox/design-patterns/polling/frequent_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/frequent_activities.py)
+```py
 import asyncio
+
+from temporalio import activity
+
+from service import external_service
+
 
 @activity.defn
 async def do_poll() -> str:
@@ -75,12 +80,14 @@ async def do_poll() -> str:
 
         await asyncio.sleep(1)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-frequent-activity-->
+[go-sandbox/design-patterns/polling/frequent/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/frequent/activities.go)
 ```go
-// activities.go
 func DoPoll(ctx context.Context) (string, error) {
 	for {
 		activity.RecordHeartbeat(ctx)
@@ -102,18 +109,31 @@ func DoPoll(ctx context.Context) (string, error) {
 	}
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-activities-interface-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PollingActivities.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PollingActivities.java)
 ```java
-// FrequentPollingActivityImpl.java
 @ActivityInterface
 public interface PollingActivities {
   String doPoll();
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-polling-frequent-activity-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/FrequentPollingActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/FrequentPollingActivityImpl.java)
+```java
 public class FrequentPollingActivityImpl implements PollingActivities {
+  private final ExternalService externalService;
+
+  public FrequentPollingActivityImpl(ExternalService externalService) {
+    this.externalService = externalService;
+  }
+
   @Override
   public String doPoll() {
     while (true) {
@@ -134,13 +154,16 @@ public class FrequentPollingActivityImpl implements PollingActivities {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-polling-frequent-activity-->
+[typescript-sandbox/src/design-patterns/polling/frequent/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/frequent/activities.ts)
+```ts
 import { heartbeat, sleep } from '@temporalio/activity';
+import { externalService } from '../external-service';
 
 export async function doPoll(): Promise<string> {
   while (true) {
@@ -156,6 +179,7 @@ export async function doPoll(): Promise<string> {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -168,13 +192,16 @@ The Workflow configures the Activity with a heartbeat timeout shorter than the s
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-polling-frequent-workflow-->
+[python-sandbox/design-patterns/polling/frequent_workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/frequent_workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from activities import do_poll
+    from frequent_activities import do_poll
+
 
 @workflow.defn
 class FrequentPollingWorkflow:
@@ -186,12 +213,14 @@ class FrequentPollingWorkflow:
             heartbeat_timeout=timedelta(seconds=2),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-frequent-workflow-->
+[go-sandbox/design-patterns/polling/frequent/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/frequent/workflow.go)
 ```go
-// workflow.go
 func FrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 60 * time.Second,
@@ -204,31 +233,36 @@ func FrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	return result, err
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-frequent-workflow-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/FrequentPollingWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/FrequentPollingWorkflowImpl.java)
 ```java
-// FrequentPollingWorkflowImpl.java
 public class FrequentPollingWorkflowImpl implements PollingWorkflow {
   @Override
   public String exec() {
-    ActivityOptions options = ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(60))
-        .setHeartbeatTimeout(Duration.ofSeconds(2))
-        .build();
+    ActivityOptions options =
+        ActivityOptions.newBuilder()
+            .setStartToCloseTimeout(Duration.ofSeconds(60))
+            .setHeartbeatTimeout(Duration.ofSeconds(2))
+            .build();
 
     PollingActivities activities = Workflow.newActivityStub(PollingActivities.class, options);
     return activities.doPoll();
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-polling-frequent-workflow-->
+[typescript-sandbox/src/design-patterns/polling/frequent/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/frequent/workflows.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -241,6 +275,7 @@ export async function frequentPollingWorkflow(): Promise<string> {
   return await doPoll();
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -256,10 +291,14 @@ The Activity throws an exception when the external service is not ready, and Tem
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
+<!--SNIPSTART python-pattern-polling-infrequent-activity-->
+[python-sandbox/design-patterns/polling/infrequent_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/infrequent_activities.py)
+```py
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
+
+from service import external_service
+
 
 @activity.defn
 async def do_poll() -> str:
@@ -270,12 +309,14 @@ async def do_poll() -> str:
 
     return result
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-infrequent-activity-->
+[go-sandbox/design-patterns/polling/infrequent/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/infrequent/activities.go)
 ```go
-// activities.go
 func DoPoll(ctx context.Context) (string, error) {
 	result, err := externalService.CheckStatus()
 	if err != nil {
@@ -289,13 +330,21 @@ func DoPoll(ctx context.Context) (string, error) {
 	return result, nil
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-infrequent-activity-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/InfrequentPollingActivityImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/InfrequentPollingActivityImpl.java)
 ```java
-// InfrequentPollingActivityImpl.java
 public class InfrequentPollingActivityImpl implements PollingActivities {
+  private final ExternalService externalService;
+
+  public InfrequentPollingActivityImpl(ExternalService externalService) {
+    this.externalService = externalService;
+  }
+
   @Override
   public String doPoll() {
     String result = externalService.checkStatus();
@@ -308,13 +357,16 @@ public class InfrequentPollingActivityImpl implements PollingActivities {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-polling-infrequent-activity-->
+[typescript-sandbox/src/design-patterns/polling/infrequent/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/infrequent/activities.ts)
+```ts
 import { ApplicationFailure } from '@temporalio/activity';
+import { externalService } from '../external-service';
 
 export async function doPoll(): Promise<string> {
   const result = await externalService.checkStatus();
@@ -326,6 +378,7 @@ export async function doPoll(): Promise<string> {
   return result;
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -338,14 +391,17 @@ The Workflow configures the retry policy with a fixed interval:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-polling-infrequent-workflow-->
+[python-sandbox/design-patterns/polling/infrequent_workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/infrequent_workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from activities import do_poll
+    from infrequent_activities import do_poll
+
 
 @workflow.defn
 class InfrequentPollingWorkflow:
@@ -360,12 +416,14 @@ class InfrequentPollingWorkflow:
             ),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-infrequent-workflow-->
+[go-sandbox/design-patterns/polling/infrequent/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/infrequent/workflow.go)
 ```go
-// workflow.go
 func InfrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 2 * time.Second,
@@ -381,35 +439,40 @@ func InfrequentPollingWorkflow(ctx workflow.Context) (string, error) {
 	return result, err
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-infrequent-workflow-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/InfrequentPollingWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/InfrequentPollingWorkflowImpl.java)
 ```java
-// InfrequentPollingWorkflowImpl.java
 public class InfrequentPollingWorkflowImpl implements PollingWorkflow {
   @Override
   public String exec() {
-    ActivityOptions options = ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(2))
-        .setRetryOptions(
-            RetryOptions.newBuilder()
-                .setBackoffCoefficient(1)
-                .setInitialInterval(Duration.ofSeconds(60))
-                .build())
-        .build();
+    ActivityOptions options =
+        ActivityOptions.newBuilder()
+            .setStartToCloseTimeout(Duration.ofSeconds(2))
+            .setRetryOptions(
+                RetryOptions.newBuilder()
+                    .setBackoffCoefficient(1)
+                    .setInitialInterval(Duration.ofSeconds(60))
+                    .build())
+            .build();
 
     PollingActivities activities = Workflow.newActivityStub(PollingActivities.class, options);
     return activities.doPoll();
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-polling-infrequent-workflow-->
+[typescript-sandbox/src/design-patterns/polling/infrequent/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/infrequent/workflows.ts)
+```ts
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -425,6 +488,7 @@ export async function infrequentPollingWorkflow(): Promise<string> {
   return await doPoll();
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -441,13 +505,16 @@ The Child Workflow polls in a loop and calls Continue-As-New to prevent unbounde
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-polling-periodic-child-->
+[python-sandbox/design-patterns/polling/periodic_workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/periodic_workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from activities import do_poll
+    from periodic_activities import do_poll
+
 
 @workflow.defn
 class PollingChildWorkflow:
@@ -469,12 +536,14 @@ class PollingChildWorkflow:
         # Continue-as-new to prevent unbounded history
         workflow.continue_as_new(polling_interval_seconds)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-periodic-child-->
+[go-sandbox/design-patterns/polling/periodicsequence/child_workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/periodicsequence/child_workflow.go)
 ```go
-// workflow.go
 func PollingChildWorkflow(ctx workflow.Context, pollingIntervalSeconds int) (string, error) {
 	ao := workflow.ActivityOptions{
 		StartToCloseTimeout: 10 * time.Second,
@@ -493,31 +562,39 @@ func PollingChildWorkflow(ctx workflow.Context, pollingIntervalSeconds int) (str
 			return result, nil
 		}
 
-		workflow.Sleep(ctx, time.Duration(pollingIntervalSeconds)*time.Second)
+		if err := workflow.Sleep(ctx, time.Duration(pollingIntervalSeconds)*time.Second); err != nil {
+			return "", err
+		}
 	}
 
 	// Continue-as-new to prevent unbounded history
 	return "", workflow.NewContinueAsNewError(ctx, PollingChildWorkflow, pollingIntervalSeconds)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-periodic-child-interface-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PollingChildWorkflow.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PollingChildWorkflow.java)
 ```java
-// PeriodicPollingChildWorkflowImpl.java
 @WorkflowInterface
 public interface PollingChildWorkflow {
   @WorkflowMethod
   String exec(int pollingIntervalInSeconds);
 }
+```
+<!--SNIPEND-->
 
+<!--SNIPSTART java-pattern-polling-periodic-child-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PeriodicPollingChildWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PeriodicPollingChildWorkflowImpl.java)
+```java
 public class PeriodicPollingChildWorkflowImpl implements PollingChildWorkflow {
   @Override
   public String exec(int pollingIntervalInSeconds) {
-    ActivityOptions options = ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(10))
-        .build();
+    ActivityOptions options =
+        ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(10)).build();
 
     PollingActivities activities = Workflow.newActivityStub(PollingActivities.class, options);
 
@@ -539,12 +616,14 @@ public class PeriodicPollingChildWorkflowImpl implements PollingChildWorkflow {
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-polling-periodic-child-->
+[typescript-sandbox/src/design-patterns/polling/periodic-sequence/polling-child-workflow.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/periodic-sequence/polling-child-workflow.ts)
+```ts
 import { proxyActivities, sleep, continueAsNew } from '@temporalio/workflow';
 import type * as activities from './activities';
 
@@ -552,9 +631,7 @@ const { doPoll } = proxyActivities<typeof activities>({
   startToCloseTimeout: '10s',
 });
 
-export async function pollingChildWorkflow(
-  pollingIntervalSeconds: number
-): Promise<string> {
+export async function pollingChildWorkflow(pollingIntervalSeconds: number): Promise<string> {
   const maxAttempts = 10;
 
   for (let i = 0; i < maxAttempts; i++) {
@@ -572,11 +649,13 @@ export async function pollingChildWorkflow(
   return ''; // unreachable
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 The Child Workflow polls up to 10 times, sleeping between attempts.
+Its `doPoll` Activity checks the service once and returns the current status instead of throwing, so the Workflow decides when to poll again.
 After 10 attempts, it calls Continue-As-New to start a fresh execution with the same parameters.
 
 The parent Workflow starts the Child Workflow and waits for its result:
@@ -584,10 +663,9 @@ The parent Workflow starts the Child Workflow and waits for its result:
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-from temporalio import workflow
-
+<!--SNIPSTART python-pattern-polling-periodic-parent-->
+[python-sandbox/design-patterns/polling/periodic_workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/polling/periodic_workflows.py)
+```py
 @workflow.defn
 class PeriodicPollingWorkflow:
     @workflow.run
@@ -598,12 +676,14 @@ class PeriodicPollingWorkflow:
             id="ChildWorkflowPoll",
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-polling-periodic-parent-->
+[go-sandbox/design-patterns/polling/periodicsequence/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/polling/periodicsequence/workflow.go)
 ```go
-// workflow.go
 func PeriodicPollingWorkflow(ctx workflow.Context) (string, error) {
 	cwo := workflow.ChildWorkflowOptions{
 		WorkflowID: "ChildWorkflowPoll",
@@ -615,31 +695,34 @@ func PeriodicPollingWorkflow(ctx workflow.Context) (string, error) {
 	return result, err
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-polling-periodic-parent-->
+[java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PeriodicPollingWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/polling/src/main/java/io/temporal/docs/designpatterns/polling/PeriodicPollingWorkflowImpl.java)
 ```java
-// PeriodicPollingWorkflowImpl.java
 public class PeriodicPollingWorkflowImpl implements PollingWorkflow {
   @Override
   public String exec() {
-    PollingChildWorkflow childWorkflow = Workflow.newChildWorkflowStub(
-        PollingChildWorkflow.class,
-        ChildWorkflowOptions.newBuilder()
-            .setWorkflowId("ChildWorkflowPoll")
-            .build());
+    PollingChildWorkflow childWorkflow =
+        Workflow.newChildWorkflowStub(
+            PollingChildWorkflow.class,
+            ChildWorkflowOptions.newBuilder().setWorkflowId("ChildWorkflowPoll").build());
 
     return childWorkflow.exec(5);
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-polling-periodic-parent-->
+[typescript-sandbox/src/design-patterns/polling/periodic-sequence/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/polling/periodic-sequence/workflows.ts)
+```ts
 import { executeChild } from '@temporalio/workflow';
 import { pollingChildWorkflow } from './polling-child-workflow';
 
@@ -650,6 +733,7 @@ export async function periodicPollingWorkflow(): Promise<string> {
   });
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

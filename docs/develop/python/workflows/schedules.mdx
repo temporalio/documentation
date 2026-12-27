@@ -90,8 +90,8 @@ if __name__ == "__main__":
 
 :::tip Schedule Auto-Deletion
 
-Once a Schedule has completed creating all its Workflow Executions, the Temporal Service deletes it since it won’t fire again.
-The Temporal Service doesn't guarantee when this removal will happen.
+The Temporal Service deletes a Schedule some time after it can no longer take scheduled Actions.
+See [Automatic deletion](/schedule#automatic-deletion) for the conditions and timing.
 
 :::
 

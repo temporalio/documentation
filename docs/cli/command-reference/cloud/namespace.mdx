@@ -795,17 +795,18 @@ Use the following options to change the behavior of this command. You can also u
 
 ## export
 
-Commands for managing workflow history export sinks for Temporal Cloud namespaces.
+Commands for managing execution export sinks for Temporal Cloud namespaces.
 
-Export sinks define destinations (S3, GCS, or Azure Blob) to which workflow history is exported.
+An export sink specifies where Temporal Cloud sends exported data.
+Supported destinations are S3, GCS, and Azure Blob Storage.
 
 ### export azure-blob
 
-Commands for managing Azure Blob workflow history export sinks for Temporal Cloud namespaces.
+Commands for managing Azure Blob execution export sinks for Temporal Cloud namespaces.
 
 #### export azure-blob create
 
-Create a new Azure Blob workflow history export sink for a Temporal Cloud namespace.
+Create a new Azure Blob execution export sink for a Temporal Cloud namespace.
 The sink is created in the enabled state.
 
 Example:
@@ -826,6 +827,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--container-name` | Yes | **string** The name of the destination Azure Blob container where Temporal will send data. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
@@ -839,7 +841,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export azure-blob update
 
-Update the configuration of an existing Azure Blob workflow history export sink.
+Update the configuration of an existing Azure Blob execution export sink.
 Only the flags you provide are changed; omitted flags keep their current
 values. The enabled/disabled state and region are also preserved.
 
@@ -858,6 +860,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--container-name` | No | **string** The name of the destination Azure Blob container where Temporal will send data. If omitted, the current value is kept. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
@@ -871,7 +874,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export azure-blob validate
 
-Validate an Azure Blob workflow history export sink configuration without creating or updating it.
+Validate an Azure Blob execution export sink configuration without creating or updating it.
 A successful response means the configuration is valid.
 
 Example:
@@ -890,6 +893,7 @@ Use the following options to change the behavior of this command. You can also u
 |------|----------|-------------|
 | `--api-key` | No | **string** API key for authenticating with Temporal Cloud. Can be used instead of interactive login for automation and CI/CD pipelines. |
 | `--container-name` | Yes | **string** The name of the destination Azure Blob container where Temporal will send data. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--region` | Yes | **string** The region where the Azure storage account is located. |
 | `--resource-group` | Yes | **string** The Azure resource group that contains the storage account. |
@@ -901,7 +905,7 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export delete
 
-Delete a workflow history export sink from a Temporal Cloud namespace.
+Delete an execution export sink from a Temporal Cloud namespace.
 
 Example:
 
@@ -925,7 +929,7 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export disable
 
-Disable a workflow history export sink for a Temporal Cloud namespace.
+Disable an execution export sink for a Temporal Cloud namespace.
 The sink configuration is preserved and can be re-enabled later.
 
 Example:
@@ -950,7 +954,7 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export enable
 
-Enable a previously disabled workflow history export sink for a Temporal Cloud namespace.
+Enable a previously disabled execution export sink for a Temporal Cloud namespace.
 
 Example:
 
@@ -974,11 +978,11 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export gcs
 
-Commands for managing GCS workflow history export sinks for Temporal Cloud namespaces.
+Commands for managing GCS execution export sinks for Temporal Cloud namespaces.
 
 #### export gcs create
 
-Create a new GCS workflow history export sink for a Temporal Cloud namespace.
+Create a new GCS execution export sink for a Temporal Cloud namespace.
 The sink is created in the enabled state.
 
 Example:
@@ -997,6 +1001,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--bucket-name` | Yes | **string** The name of the destination GCS bucket. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
@@ -1007,7 +1012,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export gcs update
 
-Update the configuration of an existing GCS workflow history export sink.
+Update the configuration of an existing GCS execution export sink.
 Only the flags you provide are changed; omitted flags keep their current
 values. The enabled/disabled state and region are also preserved.
 
@@ -1026,6 +1031,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--bucket-name` | No | **string** The name of the destination GCS bucket. If omitted, the current value is kept. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--poll-interval` | No | **duration** Time to wait between status checks when waiting for operation completion. Cannot be greater than 10 minutes. Supports minutes (m) and seconds (s). |
@@ -1036,7 +1042,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export gcs validate
 
-Validate a GCS workflow history export sink configuration without creating or updating it.
+Validate a GCS execution export sink configuration without creating or updating it.
 A successful response means the configuration is valid.
 
 Example:
@@ -1053,6 +1059,7 @@ Use the following options to change the behavior of this command. You can also u
 |------|----------|-------------|
 | `--api-key` | No | **string** API key for authenticating with Temporal Cloud. Can be used instead of interactive login for automation and CI/CD pipelines. |
 | `--bucket-name` | Yes | **string** The name of the destination GCS bucket. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--region` | Yes | **string** The GCS bucket region. |
 | `--server` | No | **string** Override the Temporal Cloud API server address. Used for connecting to non-production environments. |
@@ -1061,7 +1068,7 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export get
 
-Retrieve the configuration and status of a workflow history export sink for a
+Retrieve the configuration and status of an execution export sink for a
 Temporal Cloud namespace.
 
 Example:
@@ -1081,7 +1088,7 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export list
 
-List all workflow history export sinks configured for a Temporal Cloud namespace.
+List all execution export sinks configured for a Temporal Cloud namespace.
 
 Example:
 
@@ -1099,11 +1106,11 @@ Use the following options to change the behavior of this command. You can also u
 
 ### export s3
 
-Commands for managing S3 workflow history export sinks for Temporal Cloud namespaces.
+Commands for managing S3 execution export sinks for Temporal Cloud namespaces.
 
 #### export s3 create
 
-Create a new S3 workflow history export sink for a Temporal Cloud namespace.
+Create a new S3 execution export sink for a Temporal Cloud namespace.
 The sink is created in the enabled state.
 
 Example:
@@ -1122,6 +1129,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--bucket-name` | Yes | **string** The name of the destination S3 bucket. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--kms-arn` | No | **string** The AWS KMS key ARN for server-side encryption of exported data. Optional. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
@@ -1133,7 +1141,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export s3 update
 
-Update the configuration of an existing S3 workflow history export sink.
+Update the configuration of an existing S3 execution export sink.
 Only the flags you provide are changed; omitted flags keep their current
 values. The enabled/disabled state and region are also preserved.
 
@@ -1152,6 +1160,7 @@ Use the following options to change the behavior of this command. You can also u
 | `--async` | No | **bool** Return immediately after initiating the operation instead of waiting for completion. Use the returned operation ID to check status later. |
 | `--async-operation-id` | No | **string** Custom identifier for tracking this async operation. If not provided, a unique ID is generated automatically. |
 | `--bucket-name` | No | **string** The name of the destination S3 bucket. If omitted, the current value is kept. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--idempotent` | No | **bool** Succeed silently if the resource already exists or matches the specification. Without this flag, the command errors when no changes are needed. |
 | `--kms-arn` | No | **string** The AWS KMS key ARN for server-side encryption of exported data. If omitted, the current value is kept. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
@@ -1163,7 +1172,7 @@ Use the following options to change the behavior of this command. You can also u
 
 #### export s3 validate
 
-Validate an S3 workflow history export sink configuration without creating or updating it.
+Validate an S3 execution export sink configuration without creating or updating it.
 A successful response means the configuration is valid.
 
 Example:
@@ -1180,6 +1189,7 @@ Use the following options to change the behavior of this command. You can also u
 |------|----------|-------------|
 | `--api-key` | No | **string** API key for authenticating with Temporal Cloud. Can be used instead of interactive login for automation and CI/CD pipelines. |
 | `--bucket-name` | Yes | **string** The name of the destination S3 bucket. |
+| `--disable-standalone-activity-export` | No | **bool** Disable export of Standalone Activity events. Workflow History export continues. On update, omit this flag to keep the current setting or pass --disable-standalone-activity-export=false to re-enable Standalone Activity export. |
 | `--kms-arn` | No | **string** The AWS KMS key ARN for server-side encryption of exported data. Optional. |
 | `--namespace`, `-n` | Yes | **string** The fully qualified namespace name in the format 'namespace.account' (e.g., 'my-namespace.my-account'). |
 | `--region` | Yes | **string** The AWS region where the S3 bucket is located. |

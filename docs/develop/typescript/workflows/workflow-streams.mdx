@@ -337,7 +337,7 @@ export async function longRunningWorkflow(input: WorkflowInput): Promise<void> {
 
 The optional `streamState?` on the input field is required: `priorState` is `undefined` on a fresh start and a `WorkflowStreamState` after a rollover. The `buildArgs` lambda receives the post-detach `WorkflowStreamState` as its only argument so the snapshot is guaranteed to happen *after* pollers detach.
 
-To pass other Continue-As-New parameters such as `taskQueue`, `searchAttributes`, or `workflowRunTimeout`, use the explicit recipe with `makeContinueAsNewFunc` instead:
+To pass other Continue-As-New parameters such as `taskQueue`, `typedSearchAttributes`, or `workflowRunTimeout`, use the explicit recipe with `makeContinueAsNewFunc` instead:
 
 <!--SNIPSTART typescript-workflow-streams-continue-as-new-options {"selectedLines": ["1", "12-20"]}-->
 [typescript-sandbox/src/workflows/workflow-streams/long-running/with-options.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/workflows/workflow-streams/long-running/with-options.ts)

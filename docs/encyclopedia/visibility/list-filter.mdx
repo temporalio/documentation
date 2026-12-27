@@ -29,8 +29,8 @@ List Filters support the following operators:
 - **`=, !=, >, >=, <, <=`**
 - **`AND, OR, NOT, ()`**
 - **`BETWEEN ... AND`**
-- **`IN`**
-- **STARTS_WITH**
+- **`IN`, `NOT IN`**
+- **`STARTS_WITH`, `NOT STARTS_WITH`**
 
 :::note
 
@@ -164,7 +164,8 @@ Broader tokenizer and matching improvements for `Text` Search Attributes are bei
 
 #### Keyword
 
-For Search Attributes of type `Keyword` like `WorkflowId`, perform partial string matching using STARTS_WITH for prefixes and BETWEEN for suffixes.
+For Search Attributes of type `Keyword` like `WorkflowId`, perform partial string matching using `STARTS_WITH` for prefixes and `BETWEEN` for suffixes.
+Use `NOT STARTS_WITH` to exclude Workflow Executions whose value has a given prefix.
 
 - `WorkflowId STARTS_WITH "order-"` matches Workflow IDs with the "order-" prefix, regardless of the following text.
 
@@ -195,9 +196,9 @@ For Search Attributes of type `Keyword` like `WorkflowId`, perform partial strin
   - Booleans
 - Comparison: `=`, `!=`, `>`, `>=`, `<`, `<=`
 - Expressions/Operators:
-  - `IN array`
+  - `IN array`, `NOT IN array`
   - `BETWEEN value AND value`
-  - `STARTS_WITH string`
+  - `STARTS_WITH string`, `NOT STARTS_WITH string`
   - `IS NULL`, `IS NOT NULL`
   - `expr AND expr`, `expr OR expr`, `NOT expr`, `( expr )`
 - Array: `( comma-separated-values )`
@@ -206,7 +207,8 @@ For Search Attributes of type `Keyword` like `WorkflowId`, perform partial strin
 
 - Wrap attributes with backticks if it contains characters not in
   `[a-zA-Z0-9]`.
-- `STARTS_WITH` is only available for Keyword Search Attributes.
+- `STARTS_WITH` and `NOT STARTS_WITH` are available only for `Keyword` Search Attributes.
+- `IN` and `NOT IN` are available for every Search Attribute type except `Text`.
 
 :::
 
@@ -248,6 +250,10 @@ WorkflowId IN ('<workflow-id>', '<another-workflow-id>')
 ```
 
 ```sql
+ExecutionStatus NOT IN ('Completed', 'Terminated')
+```
+
+```sql
 WorkflowId = '<workflow-id>' and ExecutionStatus = 'Running'
 ```
 
@@ -269,6 +275,10 @@ ExecutionTime < '2021-08-28T15:04:05+00:00' or ExecutionTime > '2021-08-22T15:04
 
 ```sql
 WorkflowType STARTS_WITH '<workflow-type-prefix>'
+```
+
+```sql
+WorkflowType NOT STARTS_WITH '<workflow-type-prefix>'
 ```
 
 #### Standalone Activity Execution List Filter examples
