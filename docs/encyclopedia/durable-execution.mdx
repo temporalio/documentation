@@ -91,7 +91,8 @@ How that works in Temporal depends on where the failure happens:
 - **A bug in Workflow code.** By default, non-Temporal exceptions, Go panics, and non-determinism errors fail the
   Workflow Task, leaving the Workflow Execution open while the Temporal Service retries the Task.
   Deploy a fix, and the next attempt replays the Event History and continues. Uncaught Temporal failures, errors returned
-  from a Go Workflow, and configured failure exception types can instead close the Workflow Execution. See
+  from a Go Workflow, any uncaught `\Exception` in PHP (only a PHP `\Error` fails the Workflow Task), and configured
+  failure exception types can instead close the Workflow Execution. See
   [Workflow Task failures vs Workflow Execution failures](/encyclopedia/application-failures#task-vs-execution).
 - **A bug in Activity code.** Errors thrown from an Activity are retryable unless you mark them non-retryable, so the
   Activity keeps retrying under its Retry Policy. Deploy a fix, and the next attempt runs the fixed code.
