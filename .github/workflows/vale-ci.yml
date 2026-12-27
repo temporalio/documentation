@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: vale-cli/vale-action@v3.0.0
+      - uses: vale-cli/vale-action@v3.0.1
         with:
           # Pin Vale so a new release can't start flagging unchanged headings on
           # every PR. Before bumping, run the new version over docs/ with
