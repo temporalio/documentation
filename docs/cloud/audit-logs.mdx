@@ -155,7 +155,7 @@ Audit logs do not capture authentication failures.
 
 For an asynchronous operation, `OK` means that Temporal Cloud accepted the API call.
 The operation can fail after the audit log event is emitted, and the event is not updated with the final outcome.
-Use [`GetAsyncOperation`](https://cloud-api.docs.temporal.io/http/#tag/operations/GET/cloud/operations/%7BasyncOperationId%7D) to check the operation state and failure reason.
+Use [`GetAsyncOperation`](https://cloud-api.docs.temporal.io/http/#tag/operations/GET/cloud/operations/%7BasyncOperationId%7D) to check the operation state and failure reason, as described in [Track an asynchronous operation](/ops#track-operations).
 
 The `async_operation_id` field can contain a request identifier or an async operation identifier.
 Its presence does not indicate that the API call started an asynchronous operation.

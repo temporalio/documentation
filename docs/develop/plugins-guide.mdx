@@ -923,10 +923,13 @@ Workflow replays from the top each time it progresses:
     {/* SNIPSTART java-worker-max-cached-workflows */}
     [features/snippets/worker/worker.java](https://github.com/temporalio/features/blob/main/features/snippets/worker/worker.java)
     ```java
-    WorkerFactory factory =
-        WorkerFactory.newInstance(
-            client, WorkerFactoryOptions.newBuilder().setWorkflowCacheSize(0).build());
-    Worker worker = factory.newWorker("task-queue");
+    // Java has no zero-size Workflow cache: setWorkflowCacheSize(0) means the default.
+    // Turning off sticky execution sends every Workflow Task with full history,
+    // so the Workflow replays from the beginning each time.
+    WorkerOptions options =
+        WorkerOptions.newBuilder().setStickyQueueScheduleToStartTimeout(Duration.ZERO).build();
+    WorkerFactory factory = WorkerFactory.newInstance(client);
+    Worker worker = factory.newWorker("task-queue", options);
     ```
     {/* SNIPEND */}
   </SdkTabs.Java>

@@ -40,6 +40,9 @@ By caching the Workflow state in memory and directing tasks to the same Worker, 
 Sticky Execution is the default behavior of the Temporal Platform and only applies to Workflow Tasks.
 Since Event History is associated with a Workflow, the concept of Sticky Execution is not relevant to Activity Tasks.
 
+Sticky Execution also affects how quickly Queries and Updates reach a Worker.
+See [How Queries and Updates reach a Worker](/sending-messages#message-delivery-latency).
+
 - [How to set `StickyScheduleToStartTimeout` on a Worker in Go](https://pkg.go.dev/go.temporal.io/sdk/internal#WorkerOptions)
 
 Sticky Executions are the default behavior of the Temporal Platform.

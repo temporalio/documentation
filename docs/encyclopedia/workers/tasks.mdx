@@ -58,10 +58,13 @@ new events that have occurred since the last Workflow Task completed.
 
 ### How does a Worker process a Workflow Task? {/* #how-worker-processes-workflow-task */}
 
-When a Worker picks up a Workflow Task, it replays the entire Workflow Execution from the beginning using the Event
-History.
+When a Worker picks up a Workflow Task for a Workflow Execution it has cached, it receives only the new Events and
+skips replay.
+See [Sticky Execution](/sticky-execution).
 
-- The Worker receives the Workflow Task, which contains the complete Event History for the Workflow Execution
+When the Workflow Execution isn't in the Worker's cache, the Worker replays it from the beginning in these steps:
+
+- The Worker gets the complete Event History for the Workflow Execution
 - The Workflow Worker replays the Workflow code from the start, using the Event History to recreate the Workflow's state
 - During replay, previously executed operations (like Activity calls or Timers) return their results immediately from
   the Event History instead of executing again

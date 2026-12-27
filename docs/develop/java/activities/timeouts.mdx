@@ -154,6 +154,7 @@ Each Heartbeat informs the Temporal Service that the [Activity Execution](/activ
 If the Temporal Service does not receive a Heartbeat within a [Heartbeat Timeout](/encyclopedia/detecting-activity-failures#heartbeat-timeout) time period, the Activity will be considered failed and another [Activity Task Execution](/tasks#activity-task-execution) may be scheduled according to the Retry Policy.
 
 Heartbeats may not always be sent to the Temporal Service—they may be [throttled](/encyclopedia/detecting-activity-failures#throttling) by the Worker.
+To change the throttle interval, use `setMaxHeartbeatThrottleInterval()` and `setDefaultHeartbeatThrottleInterval()` on `WorkerOptions.Builder`.
 
 Activity Cancellations are delivered to Activities from the Temporal Service when they Heartbeat. Activities that don't Heartbeat can't receive a Cancellation.
 Heartbeat throttling may lead to Cancellation getting delivered later than expected.
@@ -201,6 +202,41 @@ In the case of Activity retries, the last Heartbeat's `details` are available an
 
 After a Worker starts a graceful shutdown, `heartbeat()` throws `ActivityWorkerShutdownException` by default.
 To keep Heartbeating while the Worker drains, see [Heartbeat during shutdown](/develop/java/workers/run-worker-process#heartbeat-during-shutdown).
+
+### Handle failed Heartbeat calls {/* #heartbeat-failures */}
+
+When a call to the Temporal Service fails with a transient error, such as `RESOURCE_EXHAUSTED` or a network error, the
+SDK logs `Heartbeat failed` at warning level and retries every second with the latest details.
+`heartbeat()` doesn't throw for these errors.
+When the Temporal Service no longer has the attempt, for example because it already timed out, the next `heartbeat()`
+call throws `ActivityNotExistsException`.
+
+Java SDK v1.34.0 and later also checks the Heartbeat Timeout locally, so an Activity that can't reach the Temporal
+Service stops.
+If no Heartbeat has reached the Temporal Service within the Heartbeat Timeout plus 5 seconds, `heartbeat()` logs
+`Activity heartbeat timed out locally` and throws `ActivityCanceledException` with a `TimeoutFailure` cause of type
+`HEARTBEAT`.
+To change the 5-second buffer, set the JVM system property `temporal.activity.localTimeoutBufferMs`.
+
+If Heartbeat details are larger than the payload size limit, the SDK fails the attempt without sending them, and
+`heartbeat()` throws `ActivityCanceledException`.
+For the SDK versions that check Heartbeat details size, see
+[Payload size limit](/troubleshooting/blob-size-limit-error#payload-error-behavior).
+
+### Avoid delays from the Heartbeat thread pool {/* #heartbeat-threads */}
+
+When many Activities on one Worker send Heartbeats and the calls are slow, lower the Worker's maximum concurrent
+Activity executions or add Workers.
+Heartbeats wait for a free thread in a pool of 4 and arrive late.
+See [Check whether the Worker sent Heartbeats late](/troubleshooting/activity-heartbeat-timeouts#worker-late).
+
+Two `heartbeat()` calls send the Heartbeat on the Activity's own thread and wait for the Temporal Service to answer: the
+first call of an attempt, and the first call after a throttle interval with no new details.
+Calls during a throttle interval only store the latest details.
+When the interval ends, the Worker sends the stored details on one of 4 threads that all Activities on the Worker share.
+Each call can take up to the client's RPC timeout, 10 seconds by default.
+The SDK starts each throttle interval after the Temporal Service answers, so a slow answer delays the next Heartbeat by
+the same amount.
 
 ### Heartbeat Timeout {/* #heartbeat-timeout */}
 

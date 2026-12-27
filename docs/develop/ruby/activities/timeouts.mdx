@@ -75,6 +75,8 @@ A Heartbeat is a periodic signal from the Worker to the Temporal Service indicat
 - Heartbeats are used to detect Worker failure.
 - Cancellations are delivered via Heartbeats.
 - Heartbeats may contain custom progress details.
+- The Worker [throttles](/encyclopedia/detecting-activity-failures#throttling) Heartbeats. To change the throttle interval, pass
+  `max_heartbeat_throttle_interval` and `default_heartbeat_throttle_interval` (in seconds) to `Temporalio::Worker.new`.
 
 <!--SNIPSTART ruby-activity-timeouts-heartbeat {"enable_code_dedenting": true}-->
 [ruby-sandbox/activities/timeouts/heartbeat_activity.rb](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/ruby-sandbox/activities/timeouts/heartbeat_activity.rb)
