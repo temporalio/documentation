@@ -167,6 +167,7 @@ The thresholds on this page are set higher because they are meant to page someon
 **Why it matters.**
 Schedule-to-start latency adds directly to Workflow end-to-end latency.
 Every second a Task waits is a second added to how long your Workflows take.
+High schedule-to-start latency can also delay Queries and Updates. See [How Queries and Updates reach a Worker](/sending-messages#message-delivery-latency).
 
 Past roughly the Workflow Task heartbeat timeout, Executions are effectively stalled rather than slow: anything waiting on a Workflow Task is making no progress at all.
 At scale a large Task backlog accumulates, putting significant pressure on Task matching and the underlying database.

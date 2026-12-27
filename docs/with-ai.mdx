@@ -19,8 +19,8 @@ supports [Skills](https://agentskills.io).
 
 ### Install the coding agent plugin
 
-The Temporal plugin installs a bundle of skills. Install it once, then read the sections below for what each skill
-covers.
+The Temporal plugin installs the Developer, Observability, Ops, Serverless, and Cloud Setup skills. Install it once,
+then read the sections below for what each skill covers.
 
 <Tabs groupId="skill-install" queryString>
 <TabItem value="claude-code" label="Claude Code Plugin">
@@ -61,15 +61,27 @@ Install from the Codex app or CLI:
 
 Restart your coding agent after installing.
 
-Every skill in the bundle also has its own repository, linked in the sections below. If you want one skill instead of
-the bundle, install it with the `skills` CLI (`npx skills add <repository-url>`) or clone the repository into your
-agent's skills directory.
+Each skill except Cloud Setup also has its own repository, linked in the sections below. If you want one skill instead of the bundle, install it with
+the `skills` CLI (`npx skills add <repository-url>`) or clone the repository into your agent's skills directory.
 
 ### Temporal Developer skill
 
 The [Temporal Developer skill](https://github.com/temporalio/skill-temporal-developer) gives your AI coding agent
 expert-level knowledge of Temporal's programming model, including Workflow Definition determinism rules, Activity patterns, Retry
 Policies, error handling, testing strategies, Worker configuration, versioning, and common gotchas.
+
+### Temporal Observability skill
+
+<ReleaseNoteHeader type="publicPreview">
+  The skill's coverage and structure may change before the stable release.
+</ReleaseNoteHeader>
+
+The [Temporal Observability skill](https://github.com/temporalio/skill-temporal-observability) helps your AI coding agent
+set up metrics collection, queries, dashboards, and alerts for Temporal Cloud, a self-hosted Temporal Service, and the
+SDKs. It also diagnoses problems from those metrics. It covers the [Cloud OpenMetrics endpoint](/cloud/metrics/openmetrics),
+Prometheus, Grafana, Datadog, and the OpenTelemetry Collector.
+
+Trigger the skill with a slash command: `/temporal:temporal-observability`.
 
 ### Temporal Ops skill
 
@@ -97,11 +109,11 @@ running.
 
 Trigger the skill with a slash command: `/temporal:temporal-serverless`.
 
-### Temporal Cloud skill
+### Temporal Cloud troubleshooting skill {/* #temporal-cloud-skill */}
 
-The [Temporal Cloud skill](https://github.com/temporalio/skill-temporal-cloud) is a standalone skill that isn't part of
-the plugin bundle. It helps your AI coding agent troubleshoot Temporal Cloud connectivity, authentication, and
-configuration issues.
+The [Temporal Cloud troubleshooting skill](https://github.com/temporalio/skill-temporal-cloud) helps your AI coding agent
+troubleshoot Temporal Cloud connectivity, authentication, and configuration issues. The plugin doesn't include it, so
+install it separately:
 
 <Tabs groupId="skill-install" queryString>
 <TabItem value="npx" label="npx">
@@ -143,7 +155,7 @@ Trigger the skill with a slash command: `/temporal:temporal-cloud-setup`. */}
 
 The Temporal Docs MCP Server lets an AI tool search Temporal's documentation, SDK references, code samples, community
 forum answers, and blog while it works, so its answers come from current sources rather than its training data.
-It needs no account or sign-in.
+It needs no account or sign-in, so it also works in CI and headless agents.
 
 The server at `https://docs.temporal.io/api/mcp` uses the Streamable HTTP transport and is rate limited per IP address.
 The server logs questions, client names, user agents, countries, and hashed IP addresses. It sends questions to Kapa
