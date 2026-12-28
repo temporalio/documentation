@@ -320,7 +320,8 @@ Before v1.1.0, `ListSearchAttributes` on a Cloud upstream returned custom Search
 
 :::
 
-Override the control plane under `apiTranslations.cloudApi`, which takes the same keys as an upstream:
+Under `apiTranslations.cloudApi`, you can override `hostPort`, `tls`, `insecure`, and `credentials`.
+This example sets the control plane address and API key.
 
 ```yaml
 apiTranslations:
@@ -526,8 +527,8 @@ upstreams:
 - `keepAlive` detects a connection that a NAT or load balancer dropped without closing, which would otherwise stall
   polls until the operating system gives up on it.
 
-The [Temporal Cloud control plane connection](#answer-the-methods-cloud-does-not-serve) inherits its upstream's
-connection settings.
+The [Temporal Cloud control plane connection](#answer-the-methods-cloud-does-not-serve) inherits `maxResponseSize` and
+`keepAlive` from its upstream. The upstream's `maxConnections` setting doesn't apply to the control plane.
 
 :::note Version note
 

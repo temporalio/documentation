@@ -324,10 +324,9 @@ Even though some progress could roll back during failovers, Temporal provides th
 
 Namespace metadata replication and Namespace cache refresh are separate. If you change the active Cluster directly (for example with `temporal operator namespace update --active-cluster` or the `UpdateNamespace` API), the Temporal Service that receives the request applies it locally first and then replicates it asynchronously. Until that replication completes, both Temporal Services can temporarily consider the Namespace active or both can consider it passive, depending on which Temporal Service received the request. After a Temporal Service observes the failover, task processing compares a task's Event Id and failover version with the current mutable state and rejects tasks from a superseded history branch, even if the local Namespace cache entry is stale.
 
-Activity Execution completions are not forwarded across Clusters.
-Any outstanding Activities will eventually time out based on the configuration.
-Your application should have retry logic in place so that the Activity gets retried and dispatched again to a Worker after the failover to the new Cluster.
-Handling this is similar to handling an Activity Task timeout caused by a Worker restarting.
+Without [all-APIs forwarding](/self-hosted-guide/multi-cluster-replication#configure-api-forwarding), a standby Temporal Service doesn't forward Activity Task completions to the active Temporal Service.
+An outstanding Activity whose completion never reaches the active Temporal Service times out according to its Activity timeouts.
+Configure Activity retries so that a Worker picks up the Activity again after the failover, as you would after a Worker restart.
 Because conflict resolution can remove an unreplicated Activity completion Event from the current branch, Activities
 must be [idempotent](/activity-definition#idempotency) so that another execution does not repeat an external side effect.
 For operational guidance, see [How to fail over a Global

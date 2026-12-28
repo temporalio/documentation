@@ -11,13 +11,15 @@ The authoritative setup, auth, and connection instructions live on the
 [Develop with AI](../docs/with-ai.mdx#temporal-docs-mcp-server) page — don't duplicate them here, since
 that page is what site readers see and this file would drift out of sync with it.
 
-In short: it's a Kapa-powered server (`https://temporal.mcp.kapa.ai`) that answers questions against current Temporal
-best practices, not training data. It requires a one-time OAuth login (Google or GitHub).
+In short: it's a Kapa-powered search at `https://docs.temporal.io/api/mcp` over the docs, SDK references, samples,
+community forum, and blog, with no sign-in. A second server, `https://temporal.mcp.kapa.ai`, also searches community
+Slack answers but needs a one-time OAuth login (Google or GitHub). Slack answers can be outdated, so confirm them against
+the docs or source.
 
 - Try it first for "is this still accurate / is there newer guidance" questions.
-- If it's not connected in the current session, tell the user to run `/mcp` to authenticate (or
-  `claude mcp add --transport http temporal-docs https://temporal.mcp.kapa.ai` if it isn't registered at all) and
-  continue the review without it — don't block on it.
+- If it's not connected in the current session, tell the user to add it with
+  `claude mcp add --transport http temporal-docs https://docs.temporal.io/api/mcp` and continue the review without
+  it. Don't block on it.
 
 ## Temporal's published skill repos
 

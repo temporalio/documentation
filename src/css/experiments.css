@@ -1,0 +1,30 @@
+/*
+ * Variant styles for A/B experiments. See readme/EXPERIMENTS.md.
+ *
+ * The inline <head> script from src/experiments/experiments.js sets
+ * data-docs-exp-<key> on <html> before the body is parsed, so these rules apply
+ * at first paint. Control needs no rules.
+ */
+
+/*
+ * sidebar-concepts: the Encyclopedia sidebar category, and its breadcrumb on
+ * pages inside it, read "Concepts". The original text stays in the DOM, so
+ * search indexing and autocapture's Element Hierarchy see one label; the CSS
+ * text replaces it visually and in the accessible name.
+ */
+html[data-docs-exp-sidebar-concepts='concepts']
+  .docs-exp-sidebar-concepts
+  > .menu__list-item-collapsible
+  > .menu__link
+  > span,
+html[data-docs-exp-sidebar-concepts='concepts'] .breadcrumbs__link[href='/encyclopedia'] > span {
+  display: none;
+}
+
+html[data-docs-exp-sidebar-concepts='concepts']
+  .docs-exp-sidebar-concepts
+  > .menu__list-item-collapsible
+  > .menu__link::before,
+html[data-docs-exp-sidebar-concepts='concepts'] .breadcrumbs__link[href='/encyclopedia']::before {
+  content: 'Concepts';
+}

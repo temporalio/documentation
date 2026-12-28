@@ -2,7 +2,7 @@
 id: execution-failures
 title: Troubleshoot Workflow and Activity execution failures
 sidebar_label: Execution failures
-description: Diagnose non-determinism errors, oversized payloads, failing Workflow and Activity code, and Local Activity latency
+description: Diagnose non-determinism errors, oversized payloads, External Storage failures, failing Workflow and Activity code, and Local Activity latency
 toc_max_heading_level: 3
 tags:
   - Metrics
@@ -10,7 +10,7 @@ tags:
   - Troubleshooting
 ---
 
-This guide covers failures that happen while your Workflow and Activity code is running on a Worker: replay mismatches, oversized responses, unhandled exceptions, and Local Activities that outrun the Workflow Task heartbeat timeout.
+This guide covers failures that happen while your Workflow and Activity code is running on a Worker: replay mismatches, oversized responses, unhandled exceptions, External Storage failures, and Local Activities that outrun the Workflow Task heartbeat timeout.
 It applies to Workers connected to Temporal Cloud and to a self-hosted Temporal Service.
 
 Every section on this page is one of the recommended alerts in [Worker alerting](/best-practices/worker-alerting).
@@ -20,7 +20,7 @@ If you got here from a firing alert, the section you landed on is the runbook fo
 For metric definitions, see the [Temporal SDK metrics reference](/references/sdk-metrics).
 
 [`temporal_workflow_task_execution_failed`](/references/sdk-metrics#workflow_task_execution_failed) carries a `failure_reason` tag along with `namespace`, `task_queue`, and `workflow_type`.
-The reason decides what the Temporal Service does next, and the difference is worth knowing: three of the four retry forever, one terminates the Execution on the spot.
+The reason decides what the Temporal Service does next: it retries the Workflow Task for every reason except `GrpcMessageTooLarge`, which terminates the Execution on the spot.
 Alert on each `failure_reason` separately.
 
 ## Non-determinism error {/* #non-determinism-error */}
@@ -168,7 +168,7 @@ Fires when the rate goes above 10/s, held for 2m. Routed Warning by default. [Tu
 Activities are failing outright at a sustained rate: returning failures, not timing out.
 
 Filter on `failure_reason=ActivityError` so this alert tracks Activity code and its dependencies.
-The other reasons on this metric are Worker-side size limits with different triage, covered in [Activity Payloads too large](#activity-payloads-too-large).
+The other reasons on this metric have their own alerts and triage: [Activity Payloads too large](#activity-payloads-too-large) and [External Storage failures](#external-storage-failures).
 
 `ApplicationFailure` instances marked with category `BENIGN` don't increment this counter, so how well this metric tracks only the unexpected failures depends on how consistently your application marks the expected ones.
 
@@ -210,6 +210,47 @@ This will not clear up on its own, which is why it is worth alerting on any occu
 1. **Find which Payload is too large.** Usually the Activity result. Large collections, embedded files, and full API responses returned verbatim are the common causes.
 1. **Move the Payload out of band.** Store it and return a reference instead, using [External Storage](/external-storage) or a custom [Payload Codec](/payload-codec). Compression buys headroom but does not remove the ceiling.
 1. **Deploy the fix.** Because the failure is retryable, affected Activities succeed on their next attempt once the corrected Worker is running, as long as the Workflow has not already hit its schedule-to-close timeout.
+
+## External Storage failures {/* #external-storage-failures */}
+
+**Recommended alert:** [`temporal_workflow_task_execution_failed`](/references/sdk-metrics#workflow_task_execution_failed) and [`temporal_activity_execution_failed`](/references/sdk-metrics#activity_execution_failed) with `failure_reason=ExternalStorageError`. Tag the Activity alert with `activity_type`.
+Fires on any occurrence, held for 1m. Routed Critical by default. [Tune the threshold](/best-practices/worker-alerting#execution-failures).
+
+A Worker couldn't store or retrieve a Payload through [External Storage](/external-storage).
+Either the storage driver returned an error, or the Worker couldn't read a Payload reference because it lacks the storage driver or the Payload Codec that the writer used.
+A failed Workflow Task records the cause `WORKFLOW_TASK_FAILED_CAUSE_EXTERNAL_STORAGE_FAILURE` on its `WorkflowTaskFailed` Event.
+
+:::note SDK versions
+
+The following SDK versions report `ExternalStorageError`:
+
+- Go SDK 1.53.0+
+- Java SDK 1.42.0+
+- Python SDK 1.38.0+
+- TypeScript SDK 1.28.0+
+- .NET SDK 1.22.0+
+- Ruby SDK 1.12.0+
+- Rust SDK 1.2.0+
+
+Earlier versions count these failures as `WorkflowError` or `ActivityError`, and earlier Java SDK versions don't count Activity storage failures at all.
+
+:::
+
+**Why it matters.**
+While storage is failing, every Task that stores or retrieves an offloaded Payload fails, and the Executions that depend on those Payloads stop making progress.
+The Temporal Service retries the Workflow Tasks, and Activities retry under their [Retry Policy](/encyclopedia/retry-policies), so affected Executions recover on their own once the backend is reachable again.
+A configuration problem, such as missing credentials, a wrong bucket, or a Worker without External Storage, doesn't clear until you fix it.
+An Activity that runs out of retry attempts or reaches its schedule-to-close timeout fails, and the Workflow receives the error.
+
+**Triage.**
+
+1. **Identify the affected Executions.** Find the Workflow ID and Run ID in Worker logs because the metric does not carry a Workflow ID. The `workflow_type` and `activity_type` tags narrow which Workflow or Activity is failing. For Workflow Tasks, you can also query the `TemporalReportedProblems` Search Attribute in the Temporal UI.
+1. **Read the storage error.** The `WorkflowTaskFailed` Event, the Activity failure, and the Worker logs carry the error that the storage driver returned, such as an authentication failure, a missing object, or a timeout.
+1. **Check that every Worker has External Storage configured.** If the error carries the code `TMPRL1105`, a Worker received a Payload reference without the storage driver that can retrieve it. Configure the same External Storage drivers on every Worker that polls the Task Queue, and finish any rollout that left some Workers without them.
+1. **Check that every Worker has the writer's Payload Codec.** If the error carries the code `TMPRL1106`, the Worker couldn't decode a Payload reference that the writer encoded with its [Payload Codec](/payload-codec). Configure the same Payload Codec and key material on the Worker as on the Client or Worker that wrote the Payload.
+1. **Check that the storage backend is reachable from your Workers.** Confirm the Workers' credentials, permissions, and network path to the backend, and check the provider for an outage or throttling.
+1. **Check whether stored Payloads expired.** A retrieval that fails because the object no longer exists usually means a lifecycle rule deleted it while the Workflow Execution still needed it. These Executions can't recover unless you restore the object. Set the rule's expiry longer than your longest Workflow Run Timeout plus the Namespace Retention Period. See [Lifecycle management](/external-storage#lifecycle).
+1. **Fix the backend or the configuration.** Affected Executions resume on their next Task retry and don't need to be restarted.
 
 ## Unregistered Activity invocation {/* #unregistered-activity-invocation */}
 

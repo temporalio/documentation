@@ -3,7 +3,7 @@ id: index
 title: PHP SDK developer guide
 slug: /develop/php
 sidebar_label: PHP SDK
-description: Explore Temporal PHP SDK guides to master features for Temporal Applications. Learn Workflows, Activities, Testing, Failure Detection, Messages, Observability, and more.
+description: Temporal PHP SDK essentials, including Workflow and Activity classes marked with attributes, Workflow methods as generators, and RoadRunner Workers.
 toc_max_heading_level: 4
 tags:
   - PHP SDK
@@ -18,58 +18,93 @@ import * as Components from '@site/src/components';
 
 </NoZoom>
 
+The Temporal PHP SDK, published on Packagist as `temporal/sdk`, lets you write Workflows and Activities as PHP classes
+marked with attributes.
+
 ## Install and get started
 
-You can find detailed installation instructions for the PHP SDK in the [Quickstart](/develop/php/set-up-your-local-php).
+The [Quickstart](/develop/php/set-up-your-local-php) installs the SDK and the RoadRunner application server, starts a
+local Temporal Service, and runs a Workflow that calls an Activity. Then continue with these pages:
 
-There's also a short walkthrough of how to use the Temporal primitives (Activities, Workflows, and Workers) to build and run a Temporal application to get you up and running.
-
-Once your local Temporal Service is set up, continue building with the following resources:
-
-- [Activity Basics](/develop/php/activities/basics)
+- [Activity basics](/develop/php/activities/basics)
 - [Workflow basics](/develop/php/workflows/basics)
 - [Start an Activity Execution](/develop/php/activities/execution)
 - [Run a Worker](/develop/php/workers/run-worker-process)
 
-From there, you can dive deeper into any of the Temporal primitives to start building Workflows that fit your use cases.
+## Temporal code in PHP
 
-## [Workflows](/develop/php/workflows)
+To define an Activity, mark a class with `#[ActivityInterface]` and each Activity method with `#[ActivityMethod]`. An
+Activity can do anything a regular method can, such as call an API or write to a database:
 
-- [Workflow basics](/develop/php/workflows/basics)
-- [Child Workflows](/develop/php/workflows/child-workflows)
-- [Continue-As-New](/develop/php/workflows/continue-as-new)
-- [Cancellation](/develop/php/workflows/cancellation)
-- [Timeouts](/develop/php/workflows/timeouts)
-- [Message passing](/develop/php/workflows/message-passing)
-- [Schedules](/develop/php/workflows/schedules)
-- [Timers](/develop/php/workflows/timers)
-- [Side effects](/develop/php/workflows/side-effects)
-- [Versioning](/develop/php/workflows/versioning)
+<!--SNIPSTART php-quickstart-activity-->
+[php-sandbox/src/GreetingActivity.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/src/GreetingActivity.php)
+```php
+<?php
+declare(strict_types=1);
 
-## [Activities](/develop/php/activities)
+namespace App;
 
-- [Activity Basics](/develop/php/activities/basics)
-- [Activity Execution](/develop/php/activities/execution)
-- [Timeouts](/develop/php/activities/timeouts)
-- [Asynchronous Activity Completion](/develop/php/activities/asynchronous-activity)
+use Temporal\Activity\ActivityInterface;
+use Temporal\Activity\ActivityMethod;
 
-## [Workers](/develop/php/workers)
+#[ActivityInterface]
+class GreetingActivity
+{
+    #[ActivityMethod]
+    public function greet(string $name): string
+    {
+        return "Hello, $name!";
+    }
+}
+```
+<!--SNIPEND-->
 
-- [Run a Worker](/develop/php/workers/run-worker-process)
+To define a Workflow, mark a class with `#[WorkflowInterface]` and its entry point method with `#[WorkflowMethod]`.
+The Workflow creates an Activity stub with `Workflow::newActivityStub()`, sets a timeout on it, and calls the
+Activity through the stub:
 
-## [Temporal Client](/develop/php/client)
+<!--SNIPSTART php-quickstart-workflow-->
+[php-sandbox/src/SayHelloWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/src/SayHelloWorkflow.php)
+```php
+<?php
+declare(strict_types=1);
 
-- [Temporal Client](/develop/php/client/temporal-client)
+namespace App;
 
-## [Platform](/develop/php/platform)
+use Temporal\Activity\ActivityOptions;
+use Temporal\Workflow;
+use Temporal\Workflow\WorkflowInterface;
+use Temporal\Workflow\WorkflowMethod;
 
-- [Observability](/develop/php/platform/observability)
-- [Enriching the UI](/develop/php/platform/enriching-ui)
+#[WorkflowInterface]
+class SayHelloWorkflow
+{
+    #[WorkflowMethod]
+    public function sayHello(string $name)
+    {
+        $activity = Workflow::newActivityStub(
+            GreetingActivity::class,
+            ActivityOptions::new()
+                ->withStartToCloseTimeout(5),
+        );
 
-## [Best practices](/develop/php/best-practices)
+        return yield $activity->greet($name);
+    }
+}
+```
+<!--SNIPEND-->
 
-- [Testing](/develop/php/best-practices/testing-suite)
-- [Debugging](/develop/php/best-practices/debugging)
+A Worker registers the Workflow and the Activity, then polls a Task Queue for work.
+
+## Features of Temporal in PHP
+
+Workflow methods are generators. Use `yield` to wait for an Activity result, a Timer, or a condition. Call
+`yield Workflow::timer()` instead of `sleep()`, and `Workflow::now()` for the current time. Because a generator can't
+declare its return type, mark the method with the `#[ReturnType]` attribute instead. See
+[Develop Workflow logic](/develop/php/workflows/basics#workflow-logic-requirements).
+
+RoadRunner starts and manages your PHP Worker processes, based on the configuration in `.rr.yaml`. See [Run a
+Worker](/develop/php/workers/run-worker-process).
 
 ## Temporal PHP technical resources
 

@@ -51,6 +51,8 @@ Set up PrivateLink connectivity with Temporal Cloud with these steps:
 
 PrivateLink endpoint services are regional.
 Individual Namespaces do not use separate services.
+You can create multiple VPC endpoints using the same regional PrivateLink Service Name, including endpoints in different VPCs or AWS accounts.
+See [Add PrivateLink from additional AWS accounts](#adding-privatelink-from-additional-aws-accounts) for DNS and Connectivity Rule setup for each endpoint.
 
 :::
 
@@ -198,7 +200,7 @@ The complete guidance — including single-cloud (AWS-only) HA, multi-cloud HA (
 
 You can avoid creating DNS records for each Namespace by pointing Workers directly at the VPC Endpoint and overriding the TLS Server Name Indicator (SNI):
 
-1. Create the PrivateLink VPC Endpoint (one per region — all Namespaces in that region share it).
+1. Create a PrivateLink VPC Endpoint in the region. Multiple Namespaces in that region can share it.
 2. Configure each Worker with:
    - **Endpoint**: the DNS name of the VPC Endpoint in the region where the Worker runs (for example, `vpce-0123456789abcdef-abc.us-east-1.vpce.amazonaws.com:7233`)
    - **Server name** (SNI override): the Namespace Endpoint value (for example, `my-namespace.my-account.tmprl.cloud`)

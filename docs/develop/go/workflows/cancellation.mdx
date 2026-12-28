@@ -129,14 +129,14 @@ func main() {
 
 ## Heartbeating after a Cancellation
 
-Sometimes you may want to continue running your Activity, even after a Cancellation has been issued. You may want to
-completely ignore the cancellation and continue Activity execution, including Heartbeating, or you may want to send one
-final Heartbeat after Cancellation. Even though the context is cancelled when the Workflow is Cancelled, you are still
-able to send Activity Heartbeats.
+Sometimes you may want to continue running your Activity, even after a Cancellation has been issued. Activity
+Cancellation is cooperative: the Go SDK cancels the Activity's context, and your code decides whether to stop.
 
-When you call `activity.RecordHeartbeat` after Cancellation has occurred, a
-`WARN RecordActivityHeartbeat with error Error context canceled` message will be logged, and a `context canceled` error
-will be returned from the call. However, the Heartbeat **has** still been sent.
+`activity.RecordHeartbeat` doesn't return a value, so it can't tell you about the Cancellation. Check `ctx.Done()` or
+`ctx.Err()` instead. A Heartbeat recorded with the canceled context fails, and the Go SDK logs a
+`RecordActivityHeartbeat with error` warning that includes `context canceled`. The Temporal Service doesn't receive
+these Heartbeats. If the Activity has a Heartbeat Timeout and keeps running after Cancellation, it fails with a
+Heartbeat Timeout once that timeout passes after its last successful Heartbeat.
 
 ## Reset a Workflow Execution {/* #reset */}
 

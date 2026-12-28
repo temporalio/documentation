@@ -121,7 +121,7 @@ You can also promote an existing Build ID in a set to be the default for that se
 // ...
 err := client.UpdateWorkerBuildIdCompatibility(ctx, &client.UpdateWorkerBuildIdCompatibilityOptions{
    TaskQueue: "your_task_queue_name",
-   Operation: &client.BuildIDPromoteIDWithinSet{
+   Operation: &client.BuildIDOpPromoteIDWithinSet{
       BuildID: "some-existing-build-id",
    },
 })

@@ -21,6 +21,7 @@ repository.
 | 404 suggested pages          | [NOT-FOUND-SUGGESTIONS.md](./readme/NOT-FOUND-SUGGESTIONS.md)        |
 | WebMCP tools for in-browser agents | [WEBMCP.md](./readme/WEBMCP.md)                              |
 | Amplitude events and click tracking | [ANALYTICS.md](./readme/ANALYTICS.md)                        |
+| A/B experiments              | [EXPERIMENTS.md](./readme/EXPERIMENTS.md)                    |
 | Guide review pipeline skills | [GUIDE-PIPELINE.md](./readme/GUIDE-PIPELINE.md)              |
 
 ## Repository overview
@@ -248,6 +249,7 @@ yarn check:retrieve-health # /api/retrieve is up and returns custom Q&A and GitH
 yarn report:retrieve-log  # summarize the /api/retrieve request log; needs BLOB_READ_WRITE_TOKEN, see AGENT-RETRIEVE.md
 yarn report:webmcp-log    # count WebMCP tool calls on docs pages; needs BLOB_READ_WRITE_TOKEN, see WEBMCP.md
 yarn report:callouts      # admonition and ReleaseNoteHeader usage in docs/; --where lists every match, see UTILITIES.md
+yarn generate:diagrams    # render static/diagrams SVGs from bin/diagrams/definitions; --check reports stale ones, see UTILITIES.md
 yarn perf:run --label X   # Lighthouse via PageSpeed on the sample pages, saved to perf/runs; needs PSI_API_KEY, see UTILITIES.md
 yarn perf:compare         # changes between two saved perf runs beyond run-to-run noise
 yarn perf:field           # Chrome real-user data (CrUX) for the site and sample pages; --change DATE for before/after
@@ -287,8 +289,9 @@ have. The TypeScript check also reports docs links in code comments that don't r
 those pages. A sample that shows an API on purpose belongs in that language's `bin/*-samples-baseline.json` with a
 note.
 
-Vale linting (style). Requires Vale 3.20+ (CI already runs 3.20.0; upgrade a local install with
-`brew upgrade vale`) — `vale/styles/Std` needs it for its nested rule directories.
+Vale linting (style). Requires Vale 3.20+ for the nested rule directories in `vale/styles/Std`. CI runs Vale 3.32.0,
+pinned in `.github/workflows/vale-ci.yml`. Match it locally (`brew upgrade vale`): earlier versions count a leading number
+such as "2.3" as a correctly capitalized word, so they miss some heading errors that CI reports.
 
 ```bash
 yarn lint:py                          # Example: lint Python SDK docs

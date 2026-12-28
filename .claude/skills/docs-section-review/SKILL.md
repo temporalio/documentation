@@ -92,8 +92,8 @@ Mermaid syntax) — see `readme/AUTOMATIONS.md` for the full list of what alread
 
 Read `readme/AI-KNOWLEDGE-SOURCES.md` for the full instructions. In short:
 
-- Try the Temporal docs MCP server (`temporal-docs`) first. If it's not connected, tell the user to run `/mcp` and
-  continue without it.
+- Try the Temporal docs MCP server (`temporal-docs`) first. If it's not connected, tell the user to add it (the command
+  is in `readme/AI-KNOWLEDGE-SOURCES.md`) and continue without it.
 - Fetch the reference files from whichever `skill-temporal-*` repo best matches this section's topic (the table in
   `readme/AI-KNOWLEDGE-SOURCES.md` maps section topics to the right repo).
 - Use web search for anything time-sensitive (recent SDK/CLI changes, new features) that neither source covers.

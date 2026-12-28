@@ -58,7 +58,7 @@ class ClusterManagerWorkflow:
 
 The test hook in the above snippet is covered [below](#how-to-test).
 
-Inside your Workflow, call the [`continue_as_new()`](https://python.temporal.io/temporalio.workflow.html#continue_as_new) function with the same type.
+Inside your Workflow, call the [`continue_as_new()`](https://python.temporal.io/temporalio.workflow._workflow_ops.html#continue_as_new) function with the same type.
 This stops the Workflow right away and starts a new one.
 
 <!--SNIPSTART python-continue-as-new-call-->

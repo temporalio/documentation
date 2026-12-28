@@ -71,7 +71,9 @@ afterEach(() => {
   for (const path of PATHS) delete require.cache[path];
 });
 
-async function post(body, { method = 'POST', headers = { 'user-agent': 'claude-code/2.1.0 (cli)' } } = {}) {
+const JSON_HEADERS = { 'user-agent': 'claude-code/2.1.0 (cli)', 'content-type': 'application/json' };
+
+async function post(body, { method = 'POST', headers = JSON_HEADERS, throwingBody = false } = {}) {
   const response = {
     headers: {},
     statusCode: null,
@@ -87,7 +89,15 @@ async function post(body, { method = 'POST', headers = { 'user-agent': 'claude-c
       this.body = text === undefined ? undefined : JSON.parse(text);
     },
   };
-  await handler({ method, headers, body }, response);
+  const request = { method, headers, body };
+  if (throwingBody) {
+    Object.defineProperty(request, 'body', {
+      get() {
+        throw new Error('Invalid JSON');
+      },
+    });
+  }
+  await handler(request, response);
   return response;
 }
 
@@ -100,7 +110,7 @@ describe('protocol', () => {
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body.result.protocolVersion, '2025-03-26');
     assert.ok(res.body.result.capabilities.tools);
-    assert.strictEqual(res.body.result.serverInfo.title, 'Temporal Docs (no sign-in)');
+    assert.strictEqual(res.body.result.serverInfo.title, 'Temporal Docs MCP Server');
     assert.strictEqual(res.headers['cache-control'], 'no-store');
   });
 
@@ -144,10 +154,66 @@ describe('protocol', () => {
     assert.strictEqual(res.body.error.code, -32700);
   });
 
+  it('returns 400 when the JSON body getter throws', async () => {
+    // Vercel's req.body getter throws on a malformed JSON body.
+    const res = await post(undefined, { headers: JSON_HEADERS, throwingBody: true });
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.error.code, -32700);
+  });
+
   it('answers a batch with one response per request', async () => {
     const res = await post([rpc('ping', undefined, 1), { jsonrpc: '2.0', method: 'notifications/initialized' }, rpc('tools/list', undefined, 2)]);
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.body.map((item) => item.id), [1, 2]);
+  });
+
+  it('runs a batch that holds one tool call', async () => {
+    kapaResults = [{ content: 'Workflows are durable.', source_url: 'https://docs.temporal.io/workflows' }];
+    const res = await post([rpc('ping', undefined, 1), callTool({ query: 'retry policy' }, 2)]);
+    assert.strictEqual(res.statusCode, 200);
+    assert.deepStrictEqual(res.body.map((item) => item.id), [1, 2]);
+    assert.strictEqual(kapaCalls.length, 1);
+  });
+
+  it('refuses a whole batch with more than one tool call, so none of them runs', async () => {
+    const res = await post([callTool({ query: 'one' }, 1), callTool({ query: 'two' }, 2)]);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.error.code, -32600);
+    assert.strictEqual(kapaCalls.length, 0);
+  });
+
+  it('refuses a batch of feedback reports, so it stores none of them', async () => {
+    const report = {
+      title: 'Retry Policy page lists the wrong default',
+      message: 'The page says the default backoff coefficient is 3.',
+    };
+    const feedback = (id) => rpc('tools/call', { name: 'give_feedback', arguments: report }, id);
+    const res = await post([feedback(1), feedback(2), feedback(3)]);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(blobPuts.length, 0);
+  });
+
+  it('refuses a batch of more than 10 messages', async () => {
+    const res = await post(Array.from({ length: 11 }, (_, i) => rpc('ping', undefined, i + 1)));
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.error.code, -32600);
+  });
+
+  it('returns 415 for a body that is not sent as application/json', async () => {
+    const body = JSON.stringify(callTool({ query: 'retry policy' }));
+    for (const contentType of ['text/plain', 'application/x-www-form-urlencoded', undefined]) {
+      const headers = { 'user-agent': 'x' };
+      if (contentType) headers['content-type'] = contentType;
+      const res = await post(body, { headers });
+      assert.strictEqual(res.statusCode, 415, `content type ${contentType}`);
+      assert.strictEqual(res.body.error.code, -32600);
+    }
+    assert.strictEqual(kapaCalls.length, 0);
+  });
+
+  it('accepts application/json with a charset', async () => {
+    const res = await post(rpc('ping'), { headers: { 'content-type': 'Application/JSON; charset=utf-8' } });
+    assert.strictEqual(res.statusCode, 200);
   });
 
   it('returns 405 for GET and DELETE', async () => {
@@ -219,7 +285,7 @@ describe('tools/call', () => {
   });
 
   it('logs the health check as src=healthcheck and everything else as mcp', async () => {
-    await post(callTool({ query: 'one' }), { headers: { 'user-agent': 'healthcheck' } });
+    await post(callTool({ query: 'one' }), { headers: { ...JSON_HEADERS, 'user-agent': 'healthcheck' } });
     await post(callTool({ query: 'two' }));
     assert.strictEqual(kapaCalls[0].mcp_client_meta.name, 'healthcheck');
     assert.strictEqual(kapaCalls[0].user.unique_client_id, 'internal-check');

@@ -18,8 +18,9 @@ Workflows can be thought of as stateful web services that can receive messages. 
 Temporal supports three types of messages: Signals, Queries, and Updates:
 
 - Queries are read requests. They can read the current state of the Workflow but cannot block in doing so.
-- Signals are asynchronous write requests. They cause changes in the running Workflow, but you cannot await any response
-  or error.
+- Signals are asynchronous write requests. They cause changes in the running Workflow, but you cannot await the
+  handler's result or error. The send itself can still fail, for example when the Workflow has
+  [already closed](/sending-messages#signal-closed-workflow).
 - Updates are synchronous, tracked write requests. The sender of the Update can wait for a response on completion or an
   error on failure.
 

@@ -36,12 +36,13 @@ A [Temporal Client](/encyclopedia/architecture/temporal-architecture#client-appl
 
 The Client does not run Workflow or Activity code; it only sends and receives these control requests. This is important because it gives your existing services, CLIs, or UIs a simple and consistent way to interact with Temporal without knowing anything about how Tasks, Task Queues, or Event histories are implemented inside the Server.
 
+{/* Generated from bin/diagrams/definitions/temporal-clients-and-server.js. To change it, edit that file, run yarn generate:diagrams, and update the alt text below to match. */}
 <div style={{ display: 'flex', justifyContent: 'center', margin: '2rem 0' }}>
   <CaptionedImage
-    src="/img/encyclopedia/architecture/temporal-clients-and-server.png"
-    srcDark="/img/encyclopedia/architecture/temporal-clients-and-server-dark.png"
-    alt="Diagram of Temporal Clients connecting to the Temporal Server"
-    width="70%"
+    src="/diagrams/temporal-clients-and-server.svg"
+    srcDark="/diagrams/temporal-clients-and-server-dark.svg"
+    alt="A Temporal Client in your application connects over gRPC to the Frontend Service. The Frontend Service is part of the Temporal Server, which runs inside the Temporal Service."
+    width="90%"
   />
 </div>
 

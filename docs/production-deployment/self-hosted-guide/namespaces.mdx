@@ -23,8 +23,8 @@ register at least one Namespace with your Temporal Service.
 ## Create a Namespace
 
 Registering a Namespace creates it on the Temporal Service. When you register a Namespace, you must set a
-[Retention Period](/temporal-service/temporal-server#retention-period) that determines how long closed Workflow
-execution history is kept.
+[Retention Period](/temporal-service/temporal-server#retention-period) that determines how long the Temporal Service
+keeps data for closed Executions, such as a Workflow Execution's Event History.
 
 You can create Namespaces using:
 
@@ -70,7 +70,9 @@ For SDK-based namespace management:
 ### Deprecate vs Delete
 
 - **Deprecate**: Prevents new Workflow Executions from starting, but existing Workflows continue to run.
-- **Delete**: Removes the Namespace and all Workflow Executions. This is irreversible.
+- **Delete**: Removes the Namespace and all Workflow Executions. This is irreversible. For a Global Namespace, deleting
+  it on the active Temporal Service leaves a copy on each passive Temporal Service. To remove every copy, see
+  [How to delete a Global Namespace](/self-hosted-guide/multi-cluster-replication#how-to-delete-a-global-namespace).
 
 ## Security
 

@@ -37,6 +37,8 @@ import {
 } from "../scripts/component-handlers/cookbook-preview.mjs";
 import { parseCardItems, cardsToMarkdown } from "../scripts/component-handlers/cards.mjs";
 import { sdkOverviewCardsToMarkdown } from "../scripts/component-handlers/sdk-overview-cards.mjs";
+import { cloudRegionCountInlineToMarkdown } from "../scripts/component-handlers/cloud-region-count.mjs";
+import cloudRegionCounts from "../plugins/cloud-region-counts/index.js";
 import {
   extractQuotedProp,
   renderWalkthroughStep,
@@ -1367,6 +1369,41 @@ test("transformMdx resolves <SdkOverviewCards /> to a real list (with projectRoo
 });
 
 // ---------------------------------------------------------------------------
+// Unit tests: CloudRegionCount handler
+// ---------------------------------------------------------------------------
+console.log("\n📦 component-handlers/cloud-region-count");
+
+test("CloudRegionCount is replaced inline with the plugin's region count", () => {
+  const counts = cloudRegionCounts.countCloudRegions(PROJECT_ROOT);
+  const input = [
+    `- **<CloudRegionCount provider="aws" /> AWS regions** in four geographies`,
+    `- **<CloudRegionCount provider='gcp' /> GCP regions** and **<CloudRegionCount provider="azure"/> Azure regions**`,
+  ].join("\n");
+  const { markdown, warnings } = transformMdx(input, { projectRoot: PROJECT_ROOT });
+  assertContains(markdown, `- **${counts.aws} AWS regions** in four geographies`);
+  assertContains(markdown, `- **${counts.gcp} GCP regions** and **${counts.azure} Azure regions**`);
+  assertNotContains(markdown, "CloudRegionCount");
+  assertEqual(warnings.length, 0, "no warnings");
+});
+
+test("CloudRegionCount is replaced inside an admonition", () => {
+  const counts = cloudRegionCounts.countCloudRegions(PROJECT_ROOT);
+  const input = `:::note\nThere are <CloudRegionCount provider="aws" /> AWS regions.\n:::`;
+  const { markdown } = transformMdx(input, { projectRoot: PROJECT_ROOT });
+  assertContains(markdown, `There are ${counts.aws} AWS regions.`);
+});
+
+test("CloudRegionCount without a count is dropped with a warning, not left as JSX", () => {
+  const warnings = [];
+  const noRoot = cloudRegionCountInlineToMarkdown(`<CloudRegionCount provider="aws" /> AWS regions`, { warnings, sourceFile: "t" });
+  assertEqual(noRoot, " AWS regions");
+  const unknown = cloudRegionCountInlineToMarkdown(`<CloudRegionCount provider="oci" /> OCI regions`, { projectRoot: PROJECT_ROOT, warnings, sourceFile: "t" });
+  assertEqual(unknown, " OCI regions");
+  assertEqual(warnings.length, 2, "one warning per dropped tag");
+  assertContains(warnings[1], 'provider "oci"');
+});
+
+// ---------------------------------------------------------------------------
 // Unit tests: cards handler (QuickstartCards / PatternCards)
 // ---------------------------------------------------------------------------
 console.log("\n📦 component-handlers/cards");
@@ -1646,7 +1683,7 @@ test("all registry strategies are valid strings", () => {
   const validStrategies = [
     "tabs", "tabitem", "transparent", "related-read",
     "related-read-container", "related-read-item",
-    "captioned-image", "video", "photo-carousel", "code-snippet", "sdk-tabs", "tooltip-term", "role-check", "for-os",
+    "captioned-image", "video", "photo-carousel", "code-snippet", "sdk-tabs", "tooltip-term", "role-check", "for-os", "cloud-region-count",
     "release-note-header", "call-to-action", "setup-steps", "setup-step",
     "json-table", "integrations-grid", "cookbook-preview", "cookbook-home", "sdk-overview-cards", "guides-grid", "hero-card", "hero-headline", "view-source-code-notice", "cards", "strip-tag", "strip-block", "details", "summary",
     "sdk-guide-links", "event-history-demo", "walkthrough-step", "walkthrough-entry",

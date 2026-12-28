@@ -31,7 +31,6 @@ export default function ZoomableImage({
   const noZoom = useNoZoom();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [isZoomable, setIsZoomable] = useState(false);
-  const [naturalWidth, setNaturalWidth] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
 
   const resolvedSrc = colorMode === 'dark' && srcDark ? srcDark : src;
@@ -46,7 +45,6 @@ export default function ZoomableImage({
     if (!img || !img.naturalWidth) {
       return;
     }
-    setNaturalWidth(img.naturalWidth);
     setIsZoomable(
       !noZoom &&
         wouldEnlargeInModal({
@@ -106,7 +104,6 @@ export default function ZoomableImage({
         label={alt || 'Expanded image'}
         src={resolvedSrc}
         alt={alt}
-        naturalWidth={naturalWidth}
       />
     </>
   );

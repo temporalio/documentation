@@ -151,6 +151,8 @@ Valid values for the `failure_reason` tag:
 
 - `PayloadsTooLarge`: A Payload in the Activity Task response exceeded the Namespace size limit, so the Worker failed the Activity Task as retryable before sending it.
   See [Activity Payloads too large](/troubleshooting/execution-failures#activity-payloads-too-large).
+- `ExternalStorageError`: The Worker couldn't store or retrieve a Payload through External Storage, so it failed the Activity Task as retryable.
+  See [External Storage failures](/troubleshooting/execution-failures#external-storage-failures).
 - `ActivityError`: The Activity Task failed for any other reason.
 
 ### `activity_execution_latency`
@@ -557,6 +559,8 @@ Valid values for the `failure_reason` tag:
 - `RequestTooLarge`: The whole Workflow Task completion exceeded the Namespace limit on the size of a single request.
   The Worker failed the Workflow Task instead of sending a request the Temporal Service would reject, and the Temporal Service retries the Workflow Task.
   See [Request too large](/troubleshooting/execution-failures#request-too-large).
+- `ExternalStorageError`: The Worker couldn't store or retrieve a Payload through External Storage, so it failed the Workflow Task, and the Temporal Service retries it.
+  See [External Storage failures](/troubleshooting/execution-failures#external-storage-failures).
 - `WorkflowError`: The Workflow Task failed for any other reason.
 
 ### `workflow_task_execution_latency`

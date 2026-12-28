@@ -17,8 +17,9 @@ three new parameters, with different names depending on the language:
 - `UseVersioning`: This enables the Versioning functionality for this Worker.
 - A `Version` to identify the revision that this Worker will be allowed to execute. This is a combination of a
   deployment name and a build ID number.
-- (Optional) The [Default Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#definition). If unset, you'll be required to specify the behavior on
-  each Workflow. Or you can default to Pinned or Auto-Upgrade.
+- The [Default Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#definition), Pinned or
+  Auto-Upgrade. It's optional in most SDKs; if unset, you must specify the behavior on each Workflow. The TypeScript SDK
+  requires it.
 
 Follow the example for your SDK below. Select a concept to highlight the matching lines:
 
@@ -143,6 +144,15 @@ Worker(
 )
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [Python SDK 1.38.0](https://github.com/temporalio/sdk-python/releases/tag/1.38.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.Python>
 <SdkTabs.TypeScript>
 <AnnotatedCode
@@ -162,8 +172,8 @@ Worker(
     {
       label: 'Default Versioning Behavior',
       description:
-        'Optional. This TypeScript example does not set a default; set Versioning Behavior on each Workflow, or add a default when your SDK supports it on Worker options.',
-      lines: [],
+        'Required when useWorkerVersioning is true. Set it to PINNED or AUTO_UPGRADE. Versioning Behavior set on a Workflow overrides it.',
+      lines: [7],
     },
   ]}
 >
@@ -174,11 +184,21 @@ const myWorker = await Worker.create({
   workerDeploymentOptions: {
     useWorkerVersioning: true,
     version: { buildId: '1.0', deploymentName: 'llm_srv' },
+    defaultVersioningBehavior: 'AUTO_UPGRADE',
   },
   connection: nativeConnection,
 });
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [TypeScript SDK 1.28.0](https://github.com/temporalio/sdk-typescript/releases/tag/v1.28.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.TypeScript>
 <SdkTabs.DotNet>
 <AnnotatedCode
@@ -215,6 +235,15 @@ var myWorker = new TemporalWorker(
     }.AddWorkflow<MyWorkflow>());
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [.NET SDK 1.23.0](https://github.com/temporalio/sdk-dotnet/releases/tag/1.23.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.DotNet>
 <SdkTabs.Ruby>
 <AnnotatedCode
@@ -255,5 +284,14 @@ worker = Temporalio::Worker.new(
 )
 ```
 </AnnotatedCode>
+
+:::note
+
+In affected SDK versions, a Workflow Task heartbeat sent while a Local Activity was running could override a Workflow's `PINNED` versioning setting with the Worker's Auto-Upgrade default.
+This could cause a Pinned Workflow to move to a new Worker Deployment Version and fail with a nondeterminism error.
+If you run Pinned Workflows that use Local Activities on Workers that default to Auto-Upgrade, use [Ruby SDK 1.13.0](https://github.com/temporalio/sdk-ruby/releases/tag/v1.13.0#fixed) or later on those Workers before promoting a new Worker Deployment Version.
+
+:::
+
 </SdkTabs.Ruby>
 </SdkTabs>

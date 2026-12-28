@@ -7,19 +7,19 @@ const { CATEGORIES, LIMITS: FEEDBACK_LIMITS, SEVERITIES } = require('./_feedback
 
 const TOOL_NAME = 'search_temporal_knowledge_sources';
 const FEEDBACK_TOOL_NAME = 'give_feedback';
-const SERVER_INFO = { name: 'temporal-docs-open', title: 'Temporal Docs (no sign-in)', version: '1.0.0' };
+const SERVER_INFO = { name: 'temporal-docs', title: 'Temporal Docs MCP Server', version: '1.0.0' };
 // Newest first. A client that asks for a version we don't know gets the newest.
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const INSTRUCTIONS =
-  'Search the Temporal documentation, SDK references, release notes, and blog. ' +
+  'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog. ' +
   `Call ${TOOL_NAME} with a specific question and cite the returned page URLs. ` +
   `Call ${FEEDBACK_TOOL_NAME} when the docs are wrong, missing, or unclear, or when the search tool misbehaves.`;
 
 const TOOL = {
   name: TOOL_NAME,
   description:
-    'Search Temporal documentation, SDK references, release notes, and the Temporal blog. ' +
+    'Search the Temporal documentation, SDK references, code samples, community forum answers, and the blog. ' +
     'Returns the most relevant passages, each with the page URL to cite. Ask a specific question ' +
     'or describe the task, such as "how do I retry an Activity with exponential backoff in Go".',
   inputSchema: {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
+import { useSearchAnalytics } from './SearchAnalytics';
 
 interface LanguageFilterProps {
   selectedLanguages: string[];
@@ -14,14 +15,19 @@ export function LanguageFilter({
   isCollapsed,
   onToggleCollapse,
 }: LanguageFilterProps) {
+  const analytics = useSearchAnalytics();
+
   const toggleLanguage = (langId: string) => {
-    const newSelection = selectedLanguages.includes(langId)
+    const selected = selectedLanguages.includes(langId);
+    const newSelection = selected
       ? selectedLanguages.filter((id) => id !== langId)
       : [...selectedLanguages, langId];
+    analytics?.filterChanged(newSelection, selected ? 'deselect' : 'select', langId);
     onLanguageChange(newSelection);
   };
 
   const clearAll = () => {
+    analytics?.filterChanged([], 'clear');
     onLanguageChange([]);
   };
 

@@ -70,80 +70,90 @@ The following snippet shows how the Workflow switches from the default Task Queu
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
-downloaded = await workflow.execute_activity(
-    download,
+<!--SNIPSTART python-pattern-worker-specific-taskqueue-switch {"enable_code_dedenting": true}-->
+[python-sandbox/design-patterns/worker-specific-taskqueue/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/worker-specific-taskqueue/workflows.py)
+```py
+downloaded = await workflow.execute_activity_method(
+    StoreActivities.download,
     source,
     start_to_close_timeout=timedelta(seconds=20),
 )
 
-processed = await workflow.execute_activity(
-    process,
+processed = await workflow.execute_activity_method(
+    StoreActivities.process,
     downloaded.file_name,
     task_queue=downloaded.host_task_queue,
     schedule_to_start_timeout=timedelta(seconds=10),
     start_to_close_timeout=timedelta(seconds=20),
 )
-await workflow.execute_activity(
-    upload,
+await workflow.execute_activity_method(
+    StoreActivities.upload,
     args=[processed, destination],
     task_queue=downloaded.host_task_queue,
     schedule_to_start_timeout=timedelta(seconds=10),
     start_to_close_timeout=timedelta(seconds=20),
 )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-worker-specific-taskqueue-switch {"enable_code_dedenting": true}-->
+[go-sandbox/design-patterns/worker-specific-taskqueue/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/worker-specific-taskqueue/workflow.go)
 ```go
-// workflow.go
-var defaultActivities *StoreActivities
-downloaded, err := defaultActivities.Download(ctx, source)
+var activities *StoreActivities
+var downloaded TaskQueueFileNamePair
+err := workflow.ExecuteActivity(defaultCtx, activities.Download, source).Get(ctx, &downloaded)
 if err != nil {
-    return err
+	return err
 }
 
 hostOptions := workflow.ActivityOptions{
-    TaskQueue:              downloaded.HostTaskQueue,
-    ScheduleToStartTimeout: 10 * time.Second,
-    StartToCloseTimeout:    20 * time.Second,
+	TaskQueue:              downloaded.HostTaskQueue,
+	ScheduleToStartTimeout: 10 * time.Second,
+	StartToCloseTimeout:    20 * time.Second,
 }
 hostCtx := workflow.WithActivityOptions(ctx, hostOptions)
 
-var hostActivities *StoreActivities
-processed, err := hostActivities.Process(hostCtx, downloaded.FileName)
+var processed string
+err = workflow.ExecuteActivity(hostCtx, activities.Process, downloaded.FileName).Get(ctx, &processed)
 if err != nil {
-    return err
+	return err
 }
-err = hostActivities.Upload(hostCtx, processed, destination)
+
+return workflow.ExecuteActivity(hostCtx, activities.Upload, processed, destination).Get(ctx, nil)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-worker-specific-taskqueue-switch {"enable_code_dedenting": true}-->
+[java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorkflowImpl.java)
 ```java
-// FileProcessingWorkflowImpl.java
-TaskQueueFileNamePair downloaded = defaultTaskQueueActivities.download(source);
+StoreActivities.TaskQueueFileNamePair downloaded = defaultTaskQueueActivities.download(source);
 
-ActivityOptions hostOptions = ActivityOptions.newBuilder()
-    .setTaskQueue(downloaded.getHostTaskQueue())
-    .setScheduleToStartTimeout(Duration.ofSeconds(10))
-    .setStartToCloseTimeout(Duration.ofSeconds(20))
-    .build();
+ActivityOptions hostOptions =
+    ActivityOptions.newBuilder()
+        .setTaskQueue(downloaded.hostTaskQueue())
+        .setScheduleToStartTimeout(Duration.ofSeconds(10))
+        .setStartToCloseTimeout(Duration.ofSeconds(20))
+        .build();
 StoreActivities hostSpecificActivities =
     Workflow.newActivityStub(StoreActivities.class, hostOptions);
 
-String processed = hostSpecificActivities.process(downloaded.getFileName());
+String processed = hostSpecificActivities.process(downloaded.fileName());
 hostSpecificActivities.upload(processed, destination);
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
+<!--SNIPSTART typescript-pattern-worker-specific-taskqueue-switch {"enable_code_dedenting": true}-->
+[typescript-sandbox/src/design-patterns/worker-specific-taskqueue/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/worker-specific-taskqueue/workflows.ts)
+```ts
 const { download } = proxyActivities<StoreActivities>({
   startToCloseTimeout: '20s',
 });
@@ -159,6 +169,7 @@ const hostSpecificActivities = proxyActivities<StoreActivities>({
 const processed = await hostSpecificActivities.process(downloaded.fileName);
 await hostSpecificActivities.upload(processed, destination);
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -177,119 +188,69 @@ The download Activity returns both the file path and the host-specific Task Queu
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
-from dataclasses import dataclass
-from temporalio import activity
-
+<!--SNIPSTART python-pattern-worker-specific-taskqueue-result-->
+[python-sandbox/design-patterns/worker-specific-taskqueue/shared.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/worker-specific-taskqueue/shared.py)
+```py
 @dataclass
 class TaskQueueFileNamePair:
     host_task_queue: str
     file_name: str
-
-@activity.defn
-async def download(source: str) -> TaskQueueFileNamePair:
-    local_file = await download_to_local_disk(source)
-    return TaskQueueFileNamePair(
-        host_task_queue=host_specific_task_queue,
-        file_name=local_file,
-    )
-
-@activity.defn
-async def process(file_name: str) -> str:
-    return await process_local_file(file_name)
-
-@activity.defn
-async def upload(file_name: str, destination: str) -> None:
-    await upload_from_local_disk(file_name, destination)
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-worker-specific-taskqueue-result-->
+[go-sandbox/design-patterns/worker-specific-taskqueue/shared.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/worker-specific-taskqueue/shared.go)
 ```go
-// activities.go
 type TaskQueueFileNamePair struct {
-    HostTaskQueue string
-    FileName      string
+	HostTaskQueue string
+	FileName      string
 }
 
 type StoreActivities struct {
-    HostSpecificTaskQueue string
-}
-
-func (a *StoreActivities) Download(ctx context.Context, source string) (*TaskQueueFileNamePair, error) {
-    localFile, err := downloadToLocalDisk(source)
-    if err != nil {
-        return nil, err
-    }
-    return &TaskQueueFileNamePair{
-        HostTaskQueue: a.HostSpecificTaskQueue,
-        FileName:      localFile,
-    }, nil
-}
-
-func (a *StoreActivities) Process(ctx context.Context, fileName string) (string, error) {
-    return processLocalFile(fileName)
-}
-
-func (a *StoreActivities) Upload(ctx context.Context, fileName string, destination string) error {
-    return uploadFromLocalDisk(fileName, destination)
+	HostSpecificTaskQueue string
+	// LocalDir stands in for this host's local disk.
+	LocalDir string
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-worker-specific-taskqueue-result-->
+[java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/StoreActivities.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/StoreActivities.java)
 ```java
-// StoreActivities.java
+import io.temporal.activity.ActivityInterface;
+
+@ActivityInterface
 public interface StoreActivities {
 
-  class TaskQueueFileNamePair {
-    private final String hostTaskQueue;
-    private final String fileName;
+  record TaskQueueFileNamePair(String hostTaskQueue, String fileName) {}
 
-    public TaskQueueFileNamePair(String hostTaskQueue, String fileName) {
-      this.hostTaskQueue = hostTaskQueue;
-      this.fileName = fileName;
-    }
+  TaskQueueFileNamePair download(String source);
 
-    public String getHostTaskQueue() { return hostTaskQueue; }
-    public String getFileName() { return fileName; }
-  }
-
-  TaskQueueFileNamePair download(URL source);
   String process(String fileName);
-  void upload(String fileName, URL destination);
+
+  void upload(String fileName, String destination);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
+<!--SNIPSTART typescript-pattern-worker-specific-taskqueue-result-->
+[typescript-sandbox/src/design-patterns/worker-specific-taskqueue/shared.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/worker-specific-taskqueue/shared.ts)
+```ts
 export interface TaskQueueFileNamePair {
   hostTaskQueue: string;
   fileName: string;
 }
-
-export async function download(source: string): Promise<TaskQueueFileNamePair> {
-  const localFile = await downloadToLocalDisk(source);
-  return {
-    hostTaskQueue: getHostSpecificTaskQueue(),
-    fileName: localFile,
-  };
-}
-
-export async function process(fileName: string): Promise<string> {
-  return await processLocalFile(fileName);
-}
-
-export async function upload(fileName: string, destination: string): Promise<void> {
-  await uploadFromLocalDisk(fileName, destination);
-}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -303,133 +264,257 @@ The Activity implementation receives the host-specific Task Queue name at constr
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# activities.py
-# In Python, the host-specific Task Queue name is injected at Worker
-# startup and captured by the activity closure or class instance.
+<!--SNIPSTART python-pattern-worker-specific-taskqueue-activities-->
+[python-sandbox/design-patterns/worker-specific-taskqueue/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/worker-specific-taskqueue/activities.py)
+```py
+import os
+import shutil
+import tempfile
+import uuid
 
-host_specific_task_queue: str = ""
+from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
-@activity.defn
-async def download(source: str) -> TaskQueueFileNamePair:
-    local_file = await download_to_local_disk(source)
-    return TaskQueueFileNamePair(
-        host_task_queue=host_specific_task_queue,
-        file_name=local_file,
-    )
+from shared import TaskQueueFileNamePair
 
-@activity.defn
-async def process(file_name: str) -> str:
-    processed = await process_local_file(file_name)
-    return processed
 
-@activity.defn
-async def upload(file_name: str, destination: str) -> None:
-    await upload_from_local_disk(file_name, destination)
+class StoreActivities:
+    """The host-specific Task Queue name is injected at Worker startup."""
+
+    def __init__(self, host_task_queue: str) -> None:
+        self.host_task_queue = host_task_queue
+        # Stands in for this host's local disk.
+        self.local_dir = tempfile.mkdtemp(prefix="file-processing-")
+
+    @activity.defn
+    async def download(self, source: str) -> TaskQueueFileNamePair:
+        # A unique name, so concurrent Workflows don't overwrite each other's files.
+        local_file = os.path.join(self.local_dir, f"{uuid.uuid4()}-{os.path.basename(source)}")
+        shutil.copyfile(source, local_file)
+        return TaskQueueFileNamePair(
+            host_task_queue=self.host_task_queue,
+            file_name=local_file,
+        )
+
+    @activity.defn
+    async def process(self, file_name: str) -> str:
+        self._require_local(file_name)
+        processed = file_name + ".processed"
+        with open(file_name) as src, open(processed, "w") as dst:
+            dst.write(src.read().upper())
+        return processed
+
+    @activity.defn
+    async def upload(self, file_name: str, destination: str) -> None:
+        self._require_local(file_name)
+        shutil.copyfile(file_name, destination)
+
+    def _require_local(self, file_name: str) -> None:
+        if os.path.dirname(file_name) != self.local_dir:
+            raise ApplicationError(
+                f"{file_name} is not on this host", type="FileNotOnHost", non_retryable=True
+            )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-worker-specific-taskqueue-activities-->
+[go-sandbox/design-patterns/worker-specific-taskqueue/activities.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/worker-specific-taskqueue/activities.go)
 ```go
-// activities.go
-// In Go, the host-specific Task Queue name is set on the struct
-// at Worker startup and returned by the Download method.
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/temporal"
+)
+
+// NewStoreActivities sets the host-specific Task Queue name at Worker startup.
+func NewStoreActivities(hostSpecificTaskQueue string) (*StoreActivities, error) {
+	dir, err := os.MkdirTemp("", "file-processing-")
+	if err != nil {
+		return nil, err
+	}
+	return &StoreActivities{HostSpecificTaskQueue: hostSpecificTaskQueue, LocalDir: dir}, nil
+}
 
 func (a *StoreActivities) Download(ctx context.Context, source string) (*TaskQueueFileNamePair, error) {
-    localFile, err := downloadToLocalDisk(source)
-    if err != nil {
-        return nil, err
-    }
-    return &TaskQueueFileNamePair{
-        HostTaskQueue: a.HostSpecificTaskQueue,
-        FileName:      localFile,
-    }, nil
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return nil, err
+	}
+	// A unique name, so concurrent Workflows don't overwrite each other's files.
+	localFile := filepath.Join(a.LocalDir, uuid.NewString()+"-"+filepath.Base(source))
+	if err := os.WriteFile(localFile, data, 0o600); err != nil {
+		return nil, err
+	}
+	return &TaskQueueFileNamePair{
+		HostTaskQueue: a.HostSpecificTaskQueue,
+		FileName:      localFile,
+	}, nil
 }
 
 func (a *StoreActivities) Process(ctx context.Context, fileName string) (string, error) {
-    return processLocalFile(fileName)
+	data, err := a.readLocal(fileName)
+	if err != nil {
+		return "", err
+	}
+	processed := fileName + ".processed"
+	return processed, os.WriteFile(processed, []byte(strings.ToUpper(string(data))), 0o600)
 }
 
 func (a *StoreActivities) Upload(ctx context.Context, fileName string, destination string) error {
-    return uploadFromLocalDisk(fileName, destination)
+	data, err := a.readLocal(fileName)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(destination, data, 0o600)
+}
+
+func (a *StoreActivities) readLocal(fileName string) ([]byte, error) {
+	if filepath.Dir(fileName) != a.LocalDir {
+		return nil, temporal.NewNonRetryableApplicationError(fileName+" is not on this host", "FileNotOnHost", nil)
+	}
+	return os.ReadFile(fileName)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-worker-specific-taskqueue-activities-->
+[java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/StoreActivitiesImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/StoreActivitiesImpl.java)
 ```java
-// StoreActivitiesImpl.java
+import io.temporal.failure.ApplicationFailure;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
 public class StoreActivitiesImpl implements StoreActivities {
   private final String hostSpecificTaskQueue;
+  // Stands in for this host's local disk.
+  private final Path localDir;
 
   public StoreActivitiesImpl(String hostSpecificTaskQueue) {
     this.hostSpecificTaskQueue = hostSpecificTaskQueue;
+    try {
+      this.localDir = Files.createTempDirectory("file-processing-");
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   @Override
-  public TaskQueueFileNamePair download(URL source) {
-    File localFile = downloadToLocalDisk(source);
-    return new TaskQueueFileNamePair(
-        hostSpecificTaskQueue,
-        localFile.getAbsolutePath());
+  public TaskQueueFileNamePair download(String source) {
+    // A unique name, so concurrent Workflows don't overwrite each other's files.
+    Path localFile = localDir.resolve(UUID.randomUUID() + "-" + Path.of(source).getFileName());
+    try {
+      Files.copy(Path.of(source), localFile);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return new TaskQueueFileNamePair(hostSpecificTaskQueue, localFile.toString());
   }
 
   @Override
   public String process(String fileName) {
-    File processed = processLocalFile(new File(fileName));
-    return processed.getAbsolutePath();
+    Path processed = Path.of(fileName + ".processed");
+    try {
+      Files.writeString(processed, Files.readString(requireLocal(fileName)).toUpperCase());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return processed.toString();
   }
 
   @Override
-  public void upload(String fileName, URL destination) {
-    uploadFromLocalDisk(new File(fileName), destination);
+  public void upload(String fileName, String destination) {
+    try {
+      Files.copy(requireLocal(fileName), Path.of(destination));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private Path requireLocal(String fileName) {
+    Path file = Path.of(fileName);
+    if (!localDir.equals(file.getParent())) {
+      throw ApplicationFailure.newNonRetryableFailure(
+          fileName + " is not on this host", "FileNotOnHost");
+    }
+    return file;
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// activities.ts
-// In TypeScript, the host-specific Task Queue name is captured via
-// closure when defining the activity functions. A common approach is
-// to initialize it at Worker startup and reference it from activities.
+<!--SNIPSTART typescript-pattern-worker-specific-taskqueue-activities-->
+[typescript-sandbox/src/design-patterns/worker-specific-taskqueue/activities.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/worker-specific-taskqueue/activities.ts)
+```ts
+import { ApplicationFailure } from '@temporalio/activity';
+import { randomUUID } from 'crypto';
+import { copyFile, mkdtemp, readFile, writeFile } from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import type { TaskQueueFileNamePair } from './shared';
 
-let hostSpecificTaskQueue: string;
+// The host-specific Task Queue name is captured by closure when the Worker
+// creates the Activities at startup.
+export async function createActivities(hostSpecificTaskQueue: string) {
+  // Stands in for this host's local disk.
+  const localDir = await mkdtemp(path.join(os.tmpdir(), 'file-processing-'));
 
-export function initActivities(taskQueue: string) {
-  hostSpecificTaskQueue = taskQueue;
-}
+  function requireLocal(fileName: string): void {
+    if (path.dirname(fileName) !== localDir) {
+      throw ApplicationFailure.nonRetryable(`${fileName} is not on this host`, 'FileNotOnHost');
+    }
+  }
 
-function getHostSpecificTaskQueue(): string {
-  return hostSpecificTaskQueue;
-}
-
-export async function download(source: string): Promise<TaskQueueFileNamePair> {
-  const localFile = await downloadToLocalDisk(source);
   return {
-    hostTaskQueue: getHostSpecificTaskQueue(),
-    fileName: localFile,
+    async download(source: string): Promise<TaskQueueFileNamePair> {
+      // A unique name, so concurrent Workflows don't overwrite each other's files.
+      const localFile = path.join(localDir, `${randomUUID()}-${path.basename(source)}`);
+      await copyFile(source, localFile);
+      return {
+        hostTaskQueue: hostSpecificTaskQueue,
+        fileName: localFile,
+      };
+    },
+
+    async process(fileName: string): Promise<string> {
+      requireLocal(fileName);
+      const processed = `${fileName}.processed`;
+      await writeFile(processed, (await readFile(fileName, 'utf8')).toUpperCase());
+      return processed;
+    },
+
+    async upload(fileName: string, destination: string): Promise<void> {
+      requireLocal(fileName);
+      await copyFile(fileName, destination);
+    },
   };
 }
 
-export async function process(fileName: string): Promise<string> {
-  return await processLocalFile(fileName);
-}
-
-export async function upload(fileName: string, destination: string): Promise<void> {
-  await uploadFromLocalDisk(fileName, destination);
-}
+export type StoreActivities = Awaited<ReturnType<typeof createActivities>>;
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
 
 The `download` method returns the host-specific Task Queue name alongside the file path.
 The `process` and `upload` methods operate on local files, which are guaranteed to exist because they run on the same host.
+In these examples, they also reject a file that isn't in the host's local directory, so a misrouted Activity fails instead of reading the wrong file.
 
 ### Workflow implementation
 
@@ -438,130 +523,210 @@ The Workflow uses the default Task Queue for the initial download and switches t
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# workflows.py
+<!--SNIPSTART python-pattern-worker-specific-taskqueue-workflow-->
+[python-sandbox/design-patterns/worker-specific-taskqueue/workflows.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/worker-specific-taskqueue/workflows.py)
+```py
 from datetime import timedelta
+
 from temporalio import workflow
+from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from activities import download, process, upload
+    from activities import StoreActivities
+
+MAX_ATTEMPTS = 5
+
 
 @workflow.defn
 class FileProcessingWorkflow:
     @workflow.run
     async def run(self, source: str, destination: str) -> None:
-        downloaded = await workflow.execute_activity(
-            download,
+        # Retry the whole sequence, so a failed host is replaced by whichever
+        # Worker picks up the next download.
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                await self.process_file(source, destination)
+                return
+            except ActivityError:
+                if attempt == MAX_ATTEMPTS:
+                    raise
+                workflow.logger.warning(f"Attempt {attempt} failed, retrying on another host")
+
+    async def process_file(self, source: str, destination: str) -> None:
+        downloaded = await workflow.execute_activity_method(
+            StoreActivities.download,
             source,
             start_to_close_timeout=timedelta(seconds=20),
         )
 
-        processed = await workflow.execute_activity(
-            process,
+        processed = await workflow.execute_activity_method(
+            StoreActivities.process,
             downloaded.file_name,
             task_queue=downloaded.host_task_queue,
             schedule_to_start_timeout=timedelta(seconds=10),
             start_to_close_timeout=timedelta(seconds=20),
         )
-
-        await workflow.execute_activity(
-            upload,
+        await workflow.execute_activity_method(
+            StoreActivities.upload,
             args=[processed, destination],
             task_queue=downloaded.host_task_queue,
             schedule_to_start_timeout=timedelta(seconds=10),
             start_to_close_timeout=timedelta(seconds=20),
         )
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-worker-specific-taskqueue-workflow-->
+[go-sandbox/design-patterns/worker-specific-taskqueue/workflow.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/worker-specific-taskqueue/workflow.go)
 ```go
-// workflow.go
+import (
+	"time"
+
+	"go.temporal.io/sdk/workflow"
+)
+
+const maxAttempts = 5
+
 func FileProcessingWorkflow(ctx workflow.Context, source string, destination string) error {
-    defaultOptions := workflow.ActivityOptions{
-        StartToCloseTimeout: 20 * time.Second,
-    }
-    defaultCtx := workflow.WithActivityOptions(ctx, defaultOptions)
+	// Retry the whole sequence, so a failed host is replaced by whichever
+	// Worker picks up the next download.
+	var err error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err = processFile(ctx, source, destination); err == nil {
+			return nil
+		}
+		workflow.GetLogger(ctx).Warn("Attempt failed, retrying on another host", "attempt", attempt, "error", err)
+	}
+	return err
+}
 
-    var activities *StoreActivities
-    var downloaded TaskQueueFileNamePair
-    err := workflow.ExecuteActivity(defaultCtx, activities.Download, source).Get(ctx, &downloaded)
-    if err != nil {
-        return err
-    }
+func processFile(ctx workflow.Context, source string, destination string) error {
+	defaultOptions := workflow.ActivityOptions{
+		StartToCloseTimeout: 20 * time.Second,
+	}
+	defaultCtx := workflow.WithActivityOptions(ctx, defaultOptions)
 
-    hostOptions := workflow.ActivityOptions{
-        TaskQueue:              downloaded.HostTaskQueue,
-        ScheduleToStartTimeout: 10 * time.Second,
-        StartToCloseTimeout:    20 * time.Second,
-    }
-    hostCtx := workflow.WithActivityOptions(ctx, hostOptions)
+	var activities *StoreActivities
+	var downloaded TaskQueueFileNamePair
+	err := workflow.ExecuteActivity(defaultCtx, activities.Download, source).Get(ctx, &downloaded)
+	if err != nil {
+		return err
+	}
 
-    var processed string
-    err = workflow.ExecuteActivity(hostCtx, activities.Process, downloaded.FileName).Get(ctx, &processed)
-    if err != nil {
-        return err
-    }
+	hostOptions := workflow.ActivityOptions{
+		TaskQueue:              downloaded.HostTaskQueue,
+		ScheduleToStartTimeout: 10 * time.Second,
+		StartToCloseTimeout:    20 * time.Second,
+	}
+	hostCtx := workflow.WithActivityOptions(ctx, hostOptions)
 
-    return workflow.ExecuteActivity(hostCtx, activities.Upload, processed, destination).Get(ctx, nil)
+	var processed string
+	err = workflow.ExecuteActivity(hostCtx, activities.Process, downloaded.FileName).Get(ctx, &processed)
+	if err != nil {
+		return err
+	}
+
+	return workflow.ExecuteActivity(hostCtx, activities.Upload, processed, destination).Get(ctx, nil)
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-worker-specific-taskqueue-workflow-->
+[java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorkflowImpl.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorkflowImpl.java)
 ```java
-// FileProcessingWorkflowImpl.java
+import io.temporal.activity.ActivityOptions;
+import io.temporal.failure.ActivityFailure;
+import io.temporal.workflow.Workflow;
+import java.time.Duration;
+
 public class FileProcessingWorkflowImpl implements FileProcessingWorkflow {
+  private static final int MAX_ATTEMPTS = 5;
+
   private final StoreActivities defaultTaskQueueActivities;
 
   public FileProcessingWorkflowImpl() {
-    ActivityOptions defaultOptions = ActivityOptions.newBuilder()
-        .setStartToCloseTimeout(Duration.ofSeconds(20))
-        .build();
+    ActivityOptions defaultOptions =
+        ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(20)).build();
     this.defaultTaskQueueActivities =
         Workflow.newActivityStub(StoreActivities.class, defaultOptions);
   }
 
   @Override
-  public void processFile(URL source, URL destination) {
-    TaskQueueFileNamePair downloaded =
-        defaultTaskQueueActivities.download(source);
+  public void processFile(String source, String destination) {
+    // Retry the whole sequence, so a failed host is replaced by whichever
+    // Worker picks up the next download.
+    for (int attempt = 1; ; attempt++) {
+      try {
+        processFileOnce(source, destination);
+        return;
+      } catch (ActivityFailure e) {
+        if (attempt == MAX_ATTEMPTS) {
+          throw e;
+        }
+        Workflow.getLogger(FileProcessingWorkflowImpl.class)
+            .warn("Attempt " + attempt + " failed, retrying on another host");
+      }
+    }
+  }
 
-    ActivityOptions hostOptions = ActivityOptions.newBuilder()
-        .setTaskQueue(downloaded.getHostTaskQueue())
-        .setScheduleToStartTimeout(Duration.ofSeconds(10))
-        .setStartToCloseTimeout(Duration.ofSeconds(20))
-        .build();
+  private void processFileOnce(String source, String destination) {
+    StoreActivities.TaskQueueFileNamePair downloaded = defaultTaskQueueActivities.download(source);
+
+    ActivityOptions hostOptions =
+        ActivityOptions.newBuilder()
+            .setTaskQueue(downloaded.hostTaskQueue())
+            .setScheduleToStartTimeout(Duration.ofSeconds(10))
+            .setStartToCloseTimeout(Duration.ofSeconds(20))
+            .build();
     StoreActivities hostSpecificActivities =
         Workflow.newActivityStub(StoreActivities.class, hostOptions);
 
-    String processed = hostSpecificActivities.process(downloaded.getFileName());
+    String processed = hostSpecificActivities.process(downloaded.fileName());
     hostSpecificActivities.upload(processed, destination);
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// workflows.ts
-import { proxyActivities } from '@temporalio/workflow';
-import type * as activities from './activities';
+<!--SNIPSTART typescript-pattern-worker-specific-taskqueue-workflow-->
+[typescript-sandbox/src/design-patterns/worker-specific-taskqueue/workflows.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/worker-specific-taskqueue/workflows.ts)
+```ts
+import { ActivityFailure, log, proxyActivities } from '@temporalio/workflow';
+import type { StoreActivities } from './activities';
 
-const { download } = proxyActivities<typeof activities>({
-  startToCloseTimeout: '20s',
-});
+const MAX_ATTEMPTS = 5;
 
-export async function fileProcessingWorkflow(
-  source: string,
-  destination: string,
-): Promise<void> {
+export async function fileProcessingWorkflow(source: string, destination: string): Promise<void> {
+  // Retry the whole sequence, so a failed host is replaced by whichever
+  // Worker picks up the next download.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await processFile(source, destination);
+      return;
+    } catch (err) {
+      if (!(err instanceof ActivityFailure) || attempt === MAX_ATTEMPTS) throw err;
+      log.warn(`Attempt ${attempt} failed, retrying on another host`);
+    }
+  }
+}
+
+async function processFile(source: string, destination: string): Promise<void> {
+  const { download } = proxyActivities<StoreActivities>({
+    startToCloseTimeout: '20s',
+  });
+
   const downloaded = await download(source);
 
-  const hostSpecificActivities = proxyActivities<typeof activities>({
+  const hostSpecificActivities = proxyActivities<StoreActivities>({
     taskQueue: downloaded.hostTaskQueue,
     scheduleToStartTimeout: '10s',
     startToCloseTimeout: '20s',
@@ -571,6 +736,7 @@ export async function fileProcessingWorkflow(
   await hostSpecificActivities.upload(processed, destination);
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>
@@ -584,145 +750,205 @@ Each Worker registers with both the default Task Queue and its own host-specific
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-```python
-# worker.py
+<!--SNIPSTART python-pattern-worker-specific-taskqueue-worker-->
+[python-sandbox/design-patterns/worker-specific-taskqueue/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/design-patterns/worker-specific-taskqueue/worker.py)
+```py
 import asyncio
-import uuid
 import socket
+import uuid
+
 from temporalio.client import Client
 from temporalio.worker import Worker
+
+from activities import StoreActivities
+from shared import DEFAULT_TASK_QUEUE
 from workflows import FileProcessingWorkflow
-from activities import download, process, upload, host_specific_task_queue
-import activities as act_module
+
+
+def create_workers(client: Client, activities: StoreActivities) -> tuple[Worker, Worker]:
+    store_activities = [activities.download, activities.process, activities.upload]
+    default_worker = Worker(
+        client,
+        task_queue=DEFAULT_TASK_QUEUE,
+        workflows=[FileProcessingWorkflow],
+        activities=store_activities,
+    )
+    host_worker = Worker(
+        client,
+        task_queue=activities.host_task_queue,
+        activities=store_activities,
+    )
+    return default_worker, host_worker
+
 
 async def main():
     client = await Client.connect("localhost:7233")
 
-    default_task_queue = "FileProcessing"
     host_task_queue = f"FileProcessing-{socket.gethostname()}-{uuid.uuid4()}"
-
-    act_module.host_specific_task_queue = host_task_queue
-
-    default_worker = Worker(
-        client,
-        task_queue=default_task_queue,
-        workflows=[FileProcessingWorkflow],
-        activities=[download, process, upload],
-    )
-    host_worker = Worker(
-        client,
-        task_queue=host_task_queue,
-        activities=[download, process, upload],
-    )
+    default_worker, host_worker = create_workers(client, StoreActivities(host_task_queue))
 
     await asyncio.gather(default_worker.run(), host_worker.run())
+
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="go" label="Go">
 
+<!--SNIPSTART go-pattern-worker-specific-taskqueue-worker-->
+[go-sandbox/design-patterns/worker-specific-taskqueue/worker/main.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/design-patterns/worker-specific-taskqueue/worker/main.go)
 ```go
-// worker/main.go
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
+	. "my-org/quickstart/design-patterns/worker-specific-taskqueue"
+)
+
 func main() {
-    c, err := client.Dial(client.Options{})
-    if err != nil {
-        log.Fatalln("Unable to create client", err)
-    }
-    defer c.Close()
+	c, err := client.Dial(client.Options{})
+	if err != nil {
+		log.Fatalln("Unable to create client", err)
+	}
+	defer c.Close()
 
-    defaultTaskQueue := "FileProcessing"
-    hostTaskQueue := fmt.Sprintf("FileProcessing-%s-%s", getHostName(), uuid.New().String())
+	hostName, err := os.Hostname()
+	if err != nil {
+		log.Fatalln("Unable to get host name", err)
+	}
+	hostTaskQueue := fmt.Sprintf("FileProcessing-%s-%s", hostName, uuid.New().String())
 
-    activities := &StoreActivities{HostSpecificTaskQueue: hostTaskQueue}
+	activities, err := NewStoreActivities(hostTaskQueue)
+	if err != nil {
+		log.Fatalln("Unable to create activities", err)
+	}
+	defaultWorker, hostWorker := createWorkers(c, activities)
 
-    defaultWorker := worker.New(c, defaultTaskQueue, worker.Options{})
-    defaultWorker.RegisterWorkflow(FileProcessingWorkflow)
-    defaultWorker.RegisterActivity(activities)
+	err = defaultWorker.Start()
+	if err != nil {
+		log.Fatalln("Unable to start default worker", err)
+	}
+	err = hostWorker.Start()
+	if err != nil {
+		log.Fatalln("Unable to start host worker", err)
+	}
 
-    hostWorker := worker.New(c, hostTaskQueue, worker.Options{})
-    hostWorker.RegisterActivity(activities)
+	// Block until interrupted
+	<-worker.InterruptCh()
+	hostWorker.Stop()
+	defaultWorker.Stop()
+}
 
-    err = defaultWorker.Start()
-    if err != nil {
-        log.Fatalln("Unable to start default worker", err)
-    }
-    err = hostWorker.Start()
-    if err != nil {
-        log.Fatalln("Unable to start host worker", err)
-    }
+func createWorkers(c client.Client, activities *StoreActivities) (worker.Worker, worker.Worker) {
+	defaultWorker := worker.New(c, DefaultTaskQueue, worker.Options{})
+	defaultWorker.RegisterWorkflow(FileProcessingWorkflow)
+	defaultWorker.RegisterActivity(activities)
 
-    // Block until interrupted
-    select {}
+	hostWorker := worker.New(c, activities.HostSpecificTaskQueue, worker.Options{})
+	hostWorker.RegisterActivity(activities)
+	return defaultWorker, hostWorker
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="java" label="Java">
 
+<!--SNIPSTART java-pattern-worker-specific-taskqueue-worker-->
+[java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorker.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/design-patterns/worker-specific-taskqueue/src/main/java/io/temporal/docs/designpatterns/workerspecifictaskqueue/FileProcessingWorker.java)
 ```java
-// FileProcessingWorker.java
+import io.temporal.client.WorkflowClient;
+import io.temporal.serviceclient.WorkflowServiceStubs;
+import io.temporal.worker.Worker;
+import io.temporal.worker.WorkerFactory;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.UUID;
+
 public class FileProcessingWorker {
-  public static void main(String[] args) {
+  public static void main(String[] args) throws UnknownHostException {
+    WorkflowServiceStubs service = WorkflowServiceStubs.newLocalServiceStubs();
     WorkflowClient client = WorkflowClient.newInstance(service);
 
-    String defaultTaskQueue = "FileProcessing";
-    String hostTaskQueue = "FileProcessing-" + getHostName();
+    String hostTaskQueue =
+        "FileProcessing-" + InetAddress.getLocalHost().getHostName() + "-" + UUID.randomUUID();
 
     WorkerFactory factory = WorkerFactory.newInstance(client);
+    createWorkers(factory, hostTaskQueue);
+    factory.start();
+  }
 
-    Worker defaultWorker = factory.newWorker(defaultTaskQueue);
-    defaultWorker.registerWorkflowImplementationTypes(
-        FileProcessingWorkflowImpl.class);
-    defaultWorker.registerActivitiesImplementations(
-        new StoreActivitiesImpl(hostTaskQueue));
+  public static void createWorkers(WorkerFactory factory, String hostTaskQueue) {
+    StoreActivitiesImpl activities = new StoreActivitiesImpl(hostTaskQueue);
+
+    Worker defaultWorker = factory.newWorker(Shared.DEFAULT_TASK_QUEUE);
+    defaultWorker.registerWorkflowImplementationTypes(FileProcessingWorkflowImpl.class);
+    defaultWorker.registerActivitiesImplementations(activities);
 
     Worker hostWorker = factory.newWorker(hostTaskQueue);
-    hostWorker.registerActivitiesImplementations(
-        new StoreActivitiesImpl(hostTaskQueue));
-
-    factory.start();
+    hostWorker.registerActivitiesImplementations(activities);
   }
 }
 ```
+<!--SNIPEND-->
 
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-```typescript
-// worker.ts
-import { Worker, NativeConnection } from '@temporalio/worker';
-import * as activities from './activities';
-import { v4 as uuid } from 'uuid';
+<!--SNIPSTART typescript-pattern-worker-specific-taskqueue-worker-->
+[typescript-sandbox/src/design-patterns/worker-specific-taskqueue/worker.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/design-patterns/worker-specific-taskqueue/worker.ts)
+```ts
+import { NativeConnection, Worker } from '@temporalio/worker';
+import { randomUUID } from 'crypto';
 import os from 'os';
+import { createActivities } from './activities';
+import { DEFAULT_TASK_QUEUE } from './shared';
 
-async function run() {
-  const defaultTaskQueue = 'FileProcessing';
-  const hostTaskQueue = `FileProcessing-${os.hostname()}-${uuid()}`;
-
-  activities.initActivities(hostTaskQueue);
+export async function createWorkers(connection: NativeConnection, hostTaskQueue: string): Promise<[Worker, Worker]> {
+  const activities = await createActivities(hostTaskQueue);
 
   const defaultWorker = await Worker.create({
+    connection,
     workflowsPath: require.resolve('./workflows'),
     activities,
-    taskQueue: defaultTaskQueue,
+    taskQueue: DEFAULT_TASK_QUEUE,
   });
 
   const hostWorker = await Worker.create({
+    connection,
     activities,
     taskQueue: hostTaskQueue,
   });
 
+  return [defaultWorker, hostWorker];
+}
+
+async function run() {
+  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
+  const hostTaskQueue = `FileProcessing-${os.hostname()}-${randomUUID()}`;
+  const [defaultWorker, hostWorker] = await createWorkers(connection, hostTaskQueue);
+
   await Promise.all([defaultWorker.run(), hostWorker.run()]);
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
 ```
+<!--SNIPEND-->
 
 </TabItem>
 </Tabs>

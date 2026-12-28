@@ -1,7 +1,7 @@
 ---
 id: external-interaction-patterns
 title: "External Interaction Patterns"
-description: "Compares five patterns for waiting on external systems and human decisions: polling, heartbeating Activities, delayed start, webhooks, and approval."
+description: "When to use polling, heartbeating Activities, delayed start, webhooks, or approval to wait on external systems and human decisions."
 tags:
   - Design Patterns
 ---
@@ -22,7 +22,7 @@ These patterns cover how a Workflow waits on or interacts with the world outside
   {
     href: "/design-patterns/long-running-activity",
     icon: "long-running-activity-icon.svg",
-    title: "Long Running Activity",
+    title: "Long-Running Activity",
     description: "Reports progress via heartbeats and resumes after failures, with cancellation support, for Activities that run for minutes to hours.",
   },
   {
@@ -49,7 +49,7 @@ These patterns cover how a Workflow waits on or interacts with the world outside
 
 **The external system offers no notification**: use [Polling External Services](/design-patterns/polling) and tune the interval to the expected latency.
 
-**One Activity runs for a long time**: use a [Long Running Activity](/design-patterns/long-running-activity) with heartbeats so failures resume instead of restarting.
+**One Activity runs for a long time**: use a [Long-Running Activity](/design-patterns/long-running-activity) with heartbeats so failures resume instead of restarting.
 
 **A person or external system must decide**: use [Approval](/design-patterns/approval) to block on a Signal.
 

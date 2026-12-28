@@ -19,8 +19,8 @@ supports [Skills](https://agentskills.io).
 
 ### Install the coding agent plugin
 
-The Temporal plugin installs a bundle of skills. Install it once, then read the sections below for what each skill
-covers.
+The Temporal plugin installs the Developer, Observability, Ops, Serverless, and Cloud Setup skills. Install it once,
+then read the sections below for what each skill covers.
 
 <Tabs groupId="skill-install" queryString>
 <TabItem value="claude-code" label="Claude Code Plugin">
@@ -61,15 +61,27 @@ Install from the Codex app or CLI:
 
 Restart your coding agent after installing.
 
-Every skill in the bundle also has its own repository, linked in the sections below. If you want one skill instead of
-the bundle, install it with the `skills` CLI (`npx skills add <repository-url>`) or clone the repository into your
-agent's skills directory.
+Each skill except Cloud Setup also has its own repository, linked in the sections below. If you want one skill instead of the bundle, install it with
+the `skills` CLI (`npx skills add <repository-url>`) or clone the repository into your agent's skills directory.
 
 ### Temporal Developer skill
 
 The [Temporal Developer skill](https://github.com/temporalio/skill-temporal-developer) gives your AI coding agent
 expert-level knowledge of Temporal's programming model, including Workflow Definition determinism rules, Activity patterns, Retry
 Policies, error handling, testing strategies, Worker configuration, versioning, and common gotchas.
+
+### Temporal Observability skill
+
+<ReleaseNoteHeader type="publicPreview">
+  The skill's coverage and structure may change before the stable release.
+</ReleaseNoteHeader>
+
+The [Temporal Observability skill](https://github.com/temporalio/skill-temporal-observability) helps your AI coding agent
+set up metrics collection, queries, dashboards, and alerts for Temporal Cloud, a self-hosted Temporal Service, and the
+SDKs. It also diagnoses problems from those metrics. It covers the [Cloud OpenMetrics endpoint](/cloud/metrics/openmetrics),
+Prometheus, Grafana, Datadog, and the OpenTelemetry Collector.
+
+Trigger the skill with a slash command: `/temporal:temporal-observability`.
 
 ### Temporal Ops skill
 
@@ -97,11 +109,11 @@ running.
 
 Trigger the skill with a slash command: `/temporal:temporal-serverless`.
 
-### Temporal Cloud skill
+### Temporal Cloud troubleshooting skill {/* #temporal-cloud-skill */}
 
-The [Temporal Cloud skill](https://github.com/temporalio/skill-temporal-cloud) is a standalone skill that isn't part of
-the plugin bundle. It helps your AI coding agent troubleshoot Temporal Cloud connectivity, authentication, and
-configuration issues.
+The [Temporal Cloud troubleshooting skill](https://github.com/temporalio/skill-temporal-cloud) helps your AI coding agent
+troubleshoot Temporal Cloud connectivity, authentication, and configuration issues. The plugin doesn't include it, so
+install it separately:
 
 <Tabs groupId="skill-install" queryString>
 <TabItem value="npx" label="npx">
@@ -141,55 +153,45 @@ Trigger the skill with a slash command: `/temporal:temporal-cloud-setup`. */}
 
 ## Temporal Docs MCP Server
 
-Connect Temporal expertise directly to your AI assistant for accurate, up-to-date answers about Temporal. The
-Temporal Docs MCP Server gives AI tools real-time access to best practices compiled from our documentation, educational materials, community forum responses, and slack channels, so responses draw from current expertise
-rather than training data.
+The Temporal Docs MCP Server lets an AI tool search Temporal's documentation, SDK references, code samples, community
+forum answers, and blog while it works, so its answers come from current sources rather than its training data.
+It needs no account or sign-in, so it also works in CI and headless agents.
 
-:::info Authentication required
-
-The Temporal Docs MCP Server is publicly available, but requires a one-time login with a Google or GitHub account to enforce rate limits and prevent abuse.
-Only an opaque user ID is used for rate limiting. Your name, email, repositories, and other personal data are not accessed or collected.
-
-:::
+The server at `https://docs.temporal.io/api/mcp` uses the Streamable HTTP transport and is rate limited per IP address.
+The server logs questions, client names, user agents, countries, and hashed IP addresses. It sends questions to Kapa
+with a hashed user ID and client name, not your IP address. Don't include personal data in your questions.
 
 ### Claude Code
 
-Add the Temporal Docs MCP Server globally so it's available in all your projects:
-
-1. Register the MCP server with Claude Code:
-
-   ```bash
-   claude mcp add --scope user --transport http temporal-docs https://temporal.mcp.kapa.ai
-   ```
-
-2. Restart Claude Code and run `/mcp` to authenticate with your Google or GitHub account.
-
-To add the server to a specific project only, omit the `--scope user` flag. This stores the configuration in the
-project's `.mcp.json` file:
+If you added the earlier server at `https://temporal.mcp.kapa.ai` as `temporal-docs`, remove it with
+`claude mcp remove temporal-docs`.
+Then add the server for all your projects:
 
 ```bash
-claude mcp add --transport http temporal-docs https://temporal.mcp.kapa.ai
+claude mcp add --scope user --transport http temporal-docs https://docs.temporal.io/api/mcp
 ```
+
+To add it to one project only, omit `--scope user`. Claude Code then stores it in the project's `.mcp.json` file.
 
 ### Claude Desktop
 
-1. Open Claude Desktop settings
-2. Navigate to **Settings > Connectors**
-3. Add a new MCP server with the URL: `https://temporal.mcp.kapa.ai`
+1. Open **Settings > Connectors**.
+2. Add a custom connector with the URL `https://docs.temporal.io/api/mcp`.
 
 ### Other MCP-compatible tools
 
-The Temporal Docs MCP Server URL is:
+Add a remote MCP server with the URL `https://docs.temporal.io/api/mcp` and no authentication.
+For tools configured with JSON, such as Cursor, the entry looks like this:
 
+```json
+{
+  "mcpServers": {
+    "temporal-docs": {
+      "url": "https://docs.temporal.io/api/mcp"
+    }
+  }
+}
 ```
-https://temporal.mcp.kapa.ai
-```
-
-The server requires authentication through MCP OAuth.
-Not all MCP clients support this protocol.
-If your client supports MCP OAuth, it will open a browser window to verify with Google or GitHub on first connection.
-If your client does not support MCP OAuth, you may need to use a stdio proxy that handles the OAuth flow and passes credentials to the remote server.
-Check your client's documentation for details on connecting to OAuth-protected MCP servers.
 
 ## Temporal MCP server
 
@@ -210,7 +212,7 @@ and the [deployment guide](https://github.com/temporalio/temporal-mcp/blob/main/
 ## Markdown pages and llms.txt
 
 Every documentation page is also available as Markdown, so AI tools that fetch a URL can read the docs without an MCP
-connection or sign-in.
+connection.
 
 - Append `.md` to any page's URL to fetch its Markdown version. For example, `https://docs.temporal.io/workflows.md`.
 - Each page has **Copy for LLM**, **View Markdown**, **Open in ChatGPT**, and **Open in Claude** buttons above its

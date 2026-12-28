@@ -83,12 +83,14 @@ finished.
 
 **Deduplicate with the Activity ID**
 
-Use a business identifier you already have as the Activity ID, and Temporal enforces uniqueness for you: an
-[Activity ID Conflict Policy](#activity-id-conflict-policy) covers a job that's already running, and an
-[Activity ID Reuse Policy](#activity-id-reuse-policy) covers one that already completed.
+Use a business identifier you already have as the Activity ID. By default, the
+[Activity ID Conflict Policy](#activity-id-conflict-policy) rejects a second submission while the job is running.
+After the job closes, the default [Activity ID Reuse Policy](#activity-id-reuse-policy) allows a new execution with
+the same ID. Set the reuse policy to **Reject Duplicate** to reject submissions with the same ID as a closed execution
+within the retention period.
 
-This is a different problem from idempotency, and you need both. The Activity ID stops you submitting the same job
-twice. Idempotent code stops one job's side effects happening twice if retried.
+This is a different problem from idempotency, and you need both. Idempotent code stops one job's side effects happening
+twice if retried.
 
 **Priority and fairness**
 
@@ -175,6 +177,7 @@ Group total: 1, values: Running
 This is the count of Activity Executions (Completed, Running, Failed, etc.) - not the number of queued tasks.
 
 `temporal activity describe` shows one job's status, attempt count, and last error.
+It also returns the [Principal Attribution](/principal-attribution#standalone-activities) fields when they are recorded.
 
 ```
 temporal activity describe -a process_files-1786633958
@@ -352,6 +355,10 @@ These capabilities are in
 
 - [Operator commands](/activity-operations): Pause, Unpause, Reset, and Update Options.
 - Batch operations by [List Filter](/list-filter): Request Cancel, Terminate, and Delete.
+- [Principal Attribution](/principal-attribution): see which user or Worker started, handled, and closed an Activity Execution, for audit and investigation.
+
+[Exporting closed Standalone Activity Executions](/cloud/export#standalone-activity-executions) is in
+[Pre-release](/evaluate/product-release-stages#pre-release) in Temporal Cloud.
 
 ## Limitations {/* #limitations */}
 
@@ -363,7 +370,6 @@ The following features are not yet supported:
   [Workflow Activity](/workflow-activity) rather than a Standalone Activity.
 - Starting from [Temporal Nexus](/evaluate/features/nexus).
 - Batch Reset, Pause, Unpause, Update Options, Complete, and Fail.
-- Export for Standalone Activities similar to [Workflow Export](/cloud/export).
 
 ## Temporal CLI support
 
@@ -395,6 +401,8 @@ The `temporal activity` subcommand supports Standalone Activities with `start`, 
 ## Temporal Cloud support
 
 Standalone Activities are Generally Available in Temporal Cloud, in all [regions](/evaluate/cloud/regions).
+Standalone Activity Executions count toward [Active and Retained Storage](/cloud/pricing#storage), like Workflow
+Executions.
 
 Standalone Activity requests have the same [latency SLO](/cloud/slo#latency) as Workflow requests, and List and Count
 requests for Activity Executions are covered by the [Visibility availability SLO](/cloud/slo#visibility-availability).

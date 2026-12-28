@@ -968,6 +968,12 @@ The current number of open workflows in a namespace.
 
 **Type**: Value
 
+#### temporal\_cloud\_v1\_namespace\_open\_activities
+
+The current number of open [Standalone Activities](/standalone-activity) in a namespace.
+
+**Type**: Value
+
 #### temporal\_cloud\_v1\_total\_action\_count
 
 The total number of actions performed per second. Actions with `is_background=false` are counted toward the ``temporal_cloud_v1_action_limit``.
@@ -1069,6 +1075,24 @@ Schedule executions dropped per second due to the overlap policy. This metric is
 | `schedule_overlap_policy` | The overlap policy that caused the execution to be dropped |
 
 **Type**: Rate
+
+#### temporal\_cloud\_v1\_schedule\_action\_delay\_p50
+
+The 50th percentile delay from when an execution became eligible to start to actual start, in seconds. Excludes overlap-policy wait. Not emitted for backfills.
+
+**Type**: Latency
+
+#### temporal\_cloud\_v1\_schedule\_action\_delay\_p95
+
+The 95th percentile delay from when an execution became eligible to start to actual start, in seconds. Excludes overlap-policy wait. Not emitted for backfills.
+
+**Type**: Latency
+
+#### temporal\_cloud\_v1\_schedule\_action\_delay\_p99
+
+The 99th percentile delay from when an execution became eligible to start to actual start, in seconds. Excludes overlap-policy wait. Not emitted for backfills.
+
+**Type**: Latency
 
 #### temporal\_cloud\_v1\_schedule\_action\_e2e\_delay\_p50
 
