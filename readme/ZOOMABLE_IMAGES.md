@@ -11,6 +11,7 @@ Large images in the docs are now **click-to-expand**, matching the behavior on
 - **If the image is wider than the space available**, hovering it shows a `zoom-in` cursor and clicking opens a full-width modal of the image at full resolution.
 - Inside the modal the cursor is `zoom-out`; clicking the image, clicking the backdrop, pressing `Escape`, or the `×` button closes it and restores the page.
 - **If the image already fits, nothing changes** — no cursor change, no modal, no behavioral difference.
+- Keyboard users reach a zoomable image with Tab and open it with Enter or Space. The image gets `role="button"` and the name "Expand image: {alt}". A zoomable Mermaid diagram gets a separate "Expand diagram" button that appears in its top-right corner when focused; the diagram itself can't be the button, because a button's content is hidden from screen readers.
 
 The effect is automatic for every image in the docs. Authors do not need to do anything; whether an image is zoomable is decided at runtime by comparing the image's natural pixel width to the width it is actually displayed at.
 
@@ -59,7 +60,7 @@ Docusaurus adds intrinsic `width` and `height` attributes to Markdown images (to
 - **Zero author overhead.** Works on existing and future Markdown images automatically — no new component to remember.
 - **No false affordance.** Images that already fit are completely untouched, so we don't invite clicks that do nothing.
 - **One consistent interaction.** The older `EnlargeImage` (opened a raw image in a new tab), `ZoomingImage`, and `CaptionedImage zoom="true"` (inline toggles) now share one modal.
-- **Accessible modal.** `role="dialog"`, `aria-modal`, `Escape` to close, focusable close button, and body-scroll lock while open.
+- **Accessible modal.** The modal is a native `<dialog>` opened with `showModal()`, so the page behind it is inert, focus starts on the close button and returns to the image or button that opened it, and `Escape` closes it. `overscroll-behavior: contain` keeps scrolling inside the modal from reaching the page, without setting `overflow: hidden` on `body`.
 
 ## Note: dark/light images now load on demand (performance trade-off)
 
