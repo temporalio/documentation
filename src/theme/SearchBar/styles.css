@@ -8,12 +8,13 @@
   --temporal-light: #f8fafc;
   --temporal-border: rgba(20, 20, 20, 0.08);
   --temporal-border-strong: rgba(20, 20, 20, 0.12);
-  --temporal-text-muted: rgba(20, 20, 20, 0.5);
-  --temporal-text-content: rgba(20, 20, 20, 0.6);
+  /* Alphas keep text at 4.5:1 or better on the modal and on a highlighted result. */
+  --temporal-text-muted: rgba(20, 20, 20, 0.62);
+  --temporal-text-content: rgba(20, 20, 20, 0.72);
   --temporal-bg-subtle: rgba(20, 20, 20, 0.02);
   --temporal-bg-hover: rgba(68, 76, 231, 0.04);
   --temporal-icon: rgba(20, 20, 20, 0.3);
-  --temporal-placeholder: rgba(20, 20, 20, 0.4);
+  --temporal-placeholder: rgba(20, 20, 20, 0.6);
 }
 
 [data-theme='dark'] {
@@ -28,7 +29,7 @@
   --temporal-bg-subtle: rgba(255, 255, 255, 0.03);
   --temporal-bg-hover: rgba(107, 115, 255, 0.08);
   --temporal-icon: rgba(255, 255, 255, 0.4);
-  --temporal-placeholder: rgba(255, 255, 255, 0.4);
+  --temporal-placeholder: rgba(255, 255, 255, 0.55);
 }
 
 .DocSearch-Button {
