@@ -739,6 +739,11 @@
   "description": "When we announced our Series B fundraising, we also decided to experiment with live Intro and Q&A sessions for the thousands of developers who would be hearing about us for the first time.",
   "url": "https://temporal.io/blog/2022-start-here"
  },
+ "https://temporal.io/blog/2026-durable-execution-mainstream": {
+  "title": "2026 in review: the year Durable Execution went mainstream",
+  "description": "Durable Execution went mainstream in 2026. See what Temporal shipped and what teams built with it, from AI agents at scale to zero-downtime migrations.",
+  "url": "https://temporal.io/blog/2026-durable-execution-mainstream"
+ },
  "https://temporal.io/blog/25-key-terms-for-speaking-distributed-systems-and-temporal": {
   "title": "25 key terms for speaking Distributed Systems and Temporal",
   "description": "Learn the minimum set of terms to understand and discuss distributed systems challenges and Temporal with all your friends, in plain English.",
@@ -871,7 +876,7 @@
  },
  "https://temporal.io/blog/announcing-openai-agents-sdk-integration": {
   "title": "Production-ready agents with the OpenAI Agents SDK + Temporal",
-  "description": "OpenAI and Temporal have teamed up to add Durable Execution to agents built using OpenAI’s Agents SDK, and today we released the new integration in Public Preview.",
+  "description": "OpenAI and Temporal have teamed up to add Durable Execution to agents built with OpenAI’s Agents SDK. The integration is now Generally Available.",
   "url": "https://temporal.io/blog/announcing-openai-agents-sdk-integration"
  },
  "https://temporal.io/blog/announcing-our-new-partnership-with-aws-activate-to-help-more-startups-build": {
@@ -963,6 +968,11 @@
   "title": "How BPMN and legacy orchestration tools are holding you back",
   "description": "Learn about the downsides of legacy orchestration tooling alongside examples from real companies and get advice to help your team improve your dev efficiency.",
   "url": "https://temporal.io/blog/bpmn-legacy-orchestration-tools-holding-you-back"
+ },
+ "https://temporal.io/blog/bridging-kafka-to-temporal-with-signals": {
+  "title": "Bridging Kafka to Temporal with Signals",
+  "description": "See how Avalara uses Temporal Signals to route Kafka replies to waiting Child Workflows, with durable timeouts and idempotent command handling.",
+  "url": "https://temporal.io/blog/bridging-kafka-to-temporal-with-signals"
  },
  "https://temporal.io/blog/bridging-pub-sub-to-temporal-with-standalone-activities": {
   "title": "Bridging Pub/Sub to Temporal with Standalone Activities",
@@ -1139,6 +1149,11 @@
   "description": "I recently gave a talk at the CodeMesh conference, and I spent half of it reflecting on the seemingly boring topic of dealing with failures.",
   "url": "https://temporal.io/blog/dealing-with-failure"
  },
+ "https://temporal.io/blog/december-2026-temporal-product-edition": {
+  "title": "The December 2026 Temporal Product Edition",
+  "description": "Temporal Labs is here, Temporal Cloud gets a monthly usage credit, and a round of updates to help you build, ship, and run durable apps and agents.",
+  "url": "https://temporal.io/blog/december-2026-temporal-product-edition"
+ },
  "https://temporal.io/blog/deep-dive-temporal-access-control-strategy-aws": {
   "title": "A deep dive into Temporal's access control strategy in AWS",
   "description": "This blog post gives some insight into Temporal's strategy for securing our cloud environment. It also calls attention to an unexpected facet of AWS access policies encountered along the way.",
@@ -1165,8 +1180,8 @@
   "url": "https://temporal.io/blog/designing-for-journey-candance-van-oostrum"
  },
  "https://temporal.io/blog/designing-high-performance-financial-ledgers-with-temporal": {
-  "title": "Designing Robust Financial Ledgers with Temporal",
-  "description": "Learn how Temporal's durable execution solves core challenges — scalability, reconciliation, and compliance — to create reliable, future-proof ledger systems.",
+  "title": "Designing high-performance financial ledgers with Temporal",
+  "description": "Sagard CTO Kris Hansen on what a financial ledger has to get right, and where Temporal fits into the design.",
   "url": "https://temporal.io/blog/designing-high-performance-financial-ledgers-with-temporal"
  },
  "https://temporal.io/blog/developers-and-distributed-systems-and-dinosaurs-oh-my": {
@@ -1699,6 +1714,11 @@
   "description": "How to get your manager to send you to Temporal Replay 2026: use data, talks, and takeaways to boost reliability and developer productivity.",
   "url": "https://temporal.io/blog/how-to-get-your-boss-to-send-you-to-replay"
  },
+ "https://temporal.io/blog/how-to-keep-docs-code-examples-from-breaking-when-sdks-change": {
+  "title": "How Temporal’s docs team keeps code examples from breaking",
+  "description": "Temporal’s docs team now tests about 80% of the code on docs.temporal.io in CI. See how snipsync keeps examples working when an SDK changes.",
+  "url": "https://temporal.io/blog/how-to-keep-docs-code-examples-from-breaking-when-sdks-change"
+ },
  "https://temporal.io/blog/how-to-migrate-your-self-hosted-service-to-temporal-cloud": {
   "title": "How to Migrate to Temporal Cloud from Self-Hosted",
   "description": "Learn how migrating to Temporal Cloud enhances scalability, availability, and reduces latency, offering a more efficient, consumption-based solution.",
@@ -1718,6 +1738,11 @@
   "title": "How to build scheduled Workflows",
   "description": "Building scheduled workflows has never been easier when using Temporal. It allows for overlapping runs and includes a schedule-specific API that devs will love.",
   "url": "https://temporal.io/blog/how-we-build-it-building-scheduled-workflows-in-temporal"
+ },
+ "https://temporal.io/blog/how-we-built-durable-terabyte-scale-data-sync-with-temporal": {
+  "title": "How we built durable, terabyte-scale data sync with Temporal",
+  "description": "See how Sprinto uses Temporal Activities, S3 streaming, and dedicated Task Queues to run about 380,000 Workflows a day and recover from sync failures.",
+  "url": "https://temporal.io/blog/how-we-built-durable-terabyte-scale-data-sync-with-temporal"
  },
  "https://temporal.io/blog/how-we-built-it-running-replay-on-temporal": {
   "title": "How we built it: Running Replay on Temporal",
@@ -1821,7 +1846,7 @@
  },
  "https://temporal.io/blog/introducing-temporal-developer-skill": {
   "title": "Introducing the Temporal Developer Skill",
-  "description": "Supercharge your AI coding agent with the Temporal Developer Skill. Get expert-level guidance on Workflow determinism, retry policies, and SDK best practices in real-time.",
+  "description": "Supercharge your AI coding agent with the Temporal Developer Skill. Get expert-level guidance on Workflow determinism, retry policies, and SDK best practices.",
   "url": "https://temporal.io/blog/introducing-temporal-developer-skill"
  },
  "https://temporal.io/blog/introducing-temporal-dotnet": {
@@ -2316,7 +2341,7 @@
  },
  "https://temporal.io/blog/simplifying-distributed-transactions-microservices": {
   "title": "Simplifying distributed transactions with microservices",
-  "description": "Simplify distributed transactions in microservices with Temporal. Learn how durable execution, automatic retries, and centralized orchestration improve reliability, visibility, and debugging in complex systems.",
+  "description": "Simplify distributed transactions in microservices with Temporal’s durable execution, automatic retries, and centralized orchestration.",
   "url": "https://temporal.io/blog/simplifying-distributed-transactions-microservices"
  },
  "https://temporal.io/blog/snakes-live-demo-on-resilience": {
@@ -2435,8 +2460,8 @@
   "url": "https://temporal.io/blog/temporal-a-students-dream"
  },
  "https://temporal.io/blog/temporal-agent-harness-durable-agent-infrastructure": {
-  "title": "Temporal Agent Harness: An early look at durable agent infrastructure",
-  "description": "Temporal's new Agent Harness brings durable execution, tool-call approvals, and typed interfaces to production AI agents. An early look.",
+  "title": "Temporal Agent Kit: An early look at durable agent infrastructure",
+  "description": "Temporal's new Agent Kit brings durable execution, tool-call approvals, and typed interfaces to production AI agents. An early look.",
   "url": "https://temporal.io/blog/temporal-agent-harness-durable-agent-infrastructure"
  },
  "https://temporal.io/blog/temporal-ai-partner-ecosystem": {
@@ -2478,6 +2503,11 @@
   "title": "Temporal Cloud metrics in Datadog: Easy, out-of-the-box observability",
   "description": "Monitor Temporal Cloud with Datadog metrics. Gain deeper visibility into workflow performance and reliability.",
   "url": "https://temporal.io/blog/temporal-cloud-metrics-in-datadog"
+ },
+ "https://temporal.io/blog/temporal-cloud-monthly-usage-credit": {
+  "title": "Get $5 of Temporal Cloud usage free every month",
+  "description": "Paygo accounts with Developer support now get $5 in Temporal Cloud usage credit every month, about 100,000 Actions, so small projects keep running for free.",
+  "url": "https://temporal.io/blog/temporal-cloud-monthly-usage-credit"
  },
  "https://temporal.io/blog/temporal-cloud-pricing-update-2024": {
   "title": "Temporal Cloud Pricing Update",
@@ -2615,8 +2645,8 @@
   "url": "https://temporal.io/blog/temporal-series-e-letter-from-ceo-samar-abbas"
  },
  "https://temporal.io/blog/temporal-supercharges-video-processing-at-the-washington-post": {
-  "title": "Temporal Boosts Video Processing by 600% at The Washington Post",
-  "description": "See how The Washington Post used Temporal to supercharge video processing, achieving a 600% improvement in runtime efficiency and streamlining media workflows.",
+  "title": "How The Washington Post picks thumbnails for 4,000 videos a day",
+  "description": "A model picks the thumbnails. With Temporal, a five-minute video takes about 10 seconds, and the yearly cost fell from around $40,000 to $4,000.",
   "url": "https://temporal.io/blog/temporal-supercharges-video-processing-at-the-washington-post"
  },
  "https://temporal.io/blog/temporal-tips-tricks-1": {
@@ -2761,7 +2791,7 @@
  },
  "https://temporal.io/blog/the-heros-journey-to-ai-durability-with-temporal": {
   "title": "The hero’s journey to AI durability with Temporal",
-  "description": "Ship AI features that survive real-world failures. Learn how Temporal Workflows and Activities make multi-step LLM and tool chains durable—so restarts, timeouts, and rate limits don’t cause duplicate work or lost state.",
+  "description": "Why AI features break after the demo, and how Temporal Workflows and Activities help them survive crashes, timeouts, and slow approvals. With Python examples.",
   "url": "https://temporal.io/blog/the-heros-journey-to-ai-durability-with-temporal"
  },
  "https://temporal.io/blog/the-immortal-life-of-pi-running-the-pi-coding-agent-on-temporal": {
