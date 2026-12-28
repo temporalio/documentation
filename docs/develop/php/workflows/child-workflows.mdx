@@ -120,13 +120,16 @@ We need `yield` here to ensure that a Child Workflow Execution starts before the
 
 #### Keep abandoned Child Workflows running when the parent is canceled {/* #keep-abandoned-children */}
 
-The Parent Close Policy doesn't decide what happens when the parent is canceled. By default, when the parent is
-canceled, the PHP SDK also requests cancellation of every Child Workflow the parent started, including ones with
-`POLICY_ABANDON`. The `FeatureFlags::$cancelAbandonedChildWorkflows` flag controls this. It defaults to `true`.
+When a canceled parent closes, the Temporal Service applies each child's Parent Close Policy, as it does for any other
+close. Before that, the PHP SDK itself requests cancellation of every Child Workflow the parent started, including ones
+with `POLICY_ABANDON`. The `FeatureFlags::$cancelAbandonedChildWorkflows` flag controls this request. It defaults to
+`true`.
 
-The request reaches a child only if the parent is still open when the Temporal Service processes it. A parent that
-closes in the same Workflow Task that handles its cancellation leaves its children running. A parent that runs cleanup
-after it's canceled, for example in `Workflow::asyncDetached()`, cancels them.
+This matters only for children with `POLICY_ABANDON`, because the Parent Close Policy already terminates or cancels the
+others. The SDK's request reaches an abandoned child only if the parent is still open when the Temporal Service
+processes it. If the parent closes in the same Workflow Task that handles its cancellation, the abandoned child keeps
+running. If the parent runs cleanup after it's canceled, for example in `Workflow::asyncDetached()`, the abandoned child
+is canceled.
 
 In PHP SDK 2.16.0 and later, you can keep Child Workflows that use `POLICY_ABANDON` running whether or not the parent
 runs cleanup. Set the flag to `false` in your Worker script before you create the `WorkerFactory`, and the SDK stops
