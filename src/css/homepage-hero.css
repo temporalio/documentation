@@ -40,7 +40,8 @@
     align-items: center;
     display: flex;
     justify-content: center;
-    background-image: linear-gradient(255deg, #444ce7 0%, #b664ff 100%);
+    /* #8b3ff5 keeps white text at 4.5:1 or better across the gradient. */
+    background-image: linear-gradient(255deg, #444ce7 0%, #8b3ff5 100%);
     color: #fff;
     font-family: var(--ifm-font-family-monospace);
     font-weight: 500;
@@ -55,7 +56,7 @@
     z-index: 1;
 
     &::before {
-      background-image: linear-gradient(255deg, #5a5ce7 0%, #c474ff 100%);
+      background-image: linear-gradient(255deg, #4f46e5 0%, #9333ea 100%);
       bottom: 0;
       content: '';
       height: 100%;

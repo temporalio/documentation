@@ -1401,7 +1401,7 @@ code {
 
 /* Ask AI Navbar Button */
 .ask-ai-navbar-button {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #444ce7 0%, #764ba2 100%);
   color: white;
   border: none;
   border-radius: 20px;
@@ -1423,7 +1423,7 @@ code {
 .ask-ai-navbar-button:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+  background: linear-gradient(135deg, #3b42cc 0%, #6a4190 100%);
   color: white;
 }
 

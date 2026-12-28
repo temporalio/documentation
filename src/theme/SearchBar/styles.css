@@ -55,7 +55,9 @@
   width: auto;
   margin: 12px 0;
   padding: 10px 20px;
-  background-color: var(--temporal-primary);
+  /* Fixed rather than --temporal-primary, which dark mode lightens for text
+     links and is then too light behind white button text. */
+  background-color: #444ce7;
   border: none;
   border-radius: 6px;
   font-size: 14px;
