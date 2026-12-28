@@ -114,6 +114,11 @@
       text-decoration: none;
     }
 
+    /* The border is a gradient background, which forced-colors mode removes. */
+    @media (forced-colors: active) {
+      border: 1px solid CanvasText;
+    }
+
     .action-card-inner {
       display: flex;
       gap: 0.875rem;

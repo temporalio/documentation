@@ -218,6 +218,13 @@
   outline: none;
 }
 
+/* The input draws no outline of its own, so mark the row that holds it.
+   An outline, unlike a box-shadow, survives forced-colors mode. */
+.custom-search-form:focus-within {
+  outline: 2px solid var(--temporal-primary);
+  outline-offset: -2px;
+}
+
 .custom-search-input::placeholder {
   color: var(--temporal-placeholder);
   opacity: 1;
@@ -757,20 +764,18 @@
   width: 100%;
   padding: 14px 18px;
   font-size: 16px;
-  border: 2px solid var(--ifm-color-primary);
+  border: 2px solid var(--ifm-color-emphasis-400);
   border-radius: 6px;
   background: var(--ifm-background-color);
   color: var(--ifm-font-color-base);
-  outline: none;
   font-family: inherit;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
-.search-page-input:focus {
+.search-page-input:focus-visible {
   border-color: var(--ifm-color-primary);
-  box-shadow: 0 0 0 3px rgba(68, 76, 231, 0.1);
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
 }
 
 .search-page-input::placeholder {
