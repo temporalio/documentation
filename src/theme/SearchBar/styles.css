@@ -465,6 +465,17 @@
   padding: 0;
 }
 
+/* Forced-colors mode turns a mark's text into MarkText but keeps the transparent
+   background, which leaves the matched letters invisible. Restore the Mark background. */
+@media (forced-colors: active) {
+  .custom-search-hit mark,
+  .search-page-result-title mark,
+  .sdk-reference-result mark {
+    background-color: Mark;
+    color: MarkText;
+  }
+}
+
 .custom-search-language-filter {
   padding: 14px 20px;
   border-bottom: 1px solid var(--temporal-border);

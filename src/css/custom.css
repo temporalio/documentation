@@ -572,6 +572,26 @@ h3 {
   height: 35px;
 }
 
+/* Forced-colors mode doesn't recolor images, so the logo for the site's theme can
+   match the forced background. Paint the logo shape in the forced text color instead,
+   keeping the img (and its alt text) in place but transparent. */
+@media (forced-colors: active) {
+  .navbar__logo {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    /* The comment keeps the bundler from inlining the SVG into this stylesheet.
+       A custom property holds the URL once, so the prefixed copy of mask that
+       the build adds doesn't get inlined either. */
+    --navbar-logo-mask: /* webpackIgnore: true */ url('/img/assets/temporal-logo.svg');
+    mask: var(--navbar-logo-mask) left center / contain no-repeat;
+    height: 35px;
+  }
+
+  .navbar__logo img {
+    opacity: 0;
+  }
+}
+
 .landing-card {
   /* padding-left: 1.25rem; */
   padding-right: 1.25rem;
