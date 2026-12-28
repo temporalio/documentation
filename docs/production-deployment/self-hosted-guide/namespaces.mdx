@@ -76,7 +76,9 @@ For SDK-based namespace management:
   [How to delete a Global Namespace](/self-hosted-guide/multi-cluster-replication#how-to-delete-a-global-namespace).
 
 Don't deprecate a Namespace to pause it. If you might need the Namespace again, leave it registered and stop new
-Workflow Executions at their source: stop the Clients that start them and [pause any Schedules](/schedule#pause).
+Workflow Executions at their source: stop the Clients that start them, [pause any Schedules](/schedule#pause), and
+[terminate any Temporal Cron Jobs](/cron-job#stop-cron-schedules). You can't resume a terminated Cron Job, so start it
+again when you need it.
 
 To retire a Namespace, stop new Workflow Executions the same way, wait for the running ones to close, and then delete
 the Namespace. You don't need to deprecate it first. The `DeprecateNamespace` API is itself deprecated, and the Temporal
