@@ -69,15 +69,23 @@ For SDK-based namespace management:
 
 ### Deprecate vs Delete
 
-- **Deprecate**: Prevents new Workflow Executions from starting, but existing Workflows continue to run.
+- **Deprecate**: Rejects requests to start new Workflow Executions, but existing Workflows continue to run. You can't
+  return a deprecated Namespace to the `REGISTERED` state; you can only delete it.
 - **Delete**: Removes the Namespace and all Workflow Executions. This is irreversible. For a Global Namespace, deleting
   it on the active Temporal Service leaves a copy on each passive Temporal Service. To remove every copy, see
   [How to delete a Global Namespace](/self-hosted-guide/multi-cluster-replication#how-to-delete-a-global-namespace).
 
+Don't deprecate a Namespace to pause it. If you might need the Namespace again, leave it registered and stop new
+Workflow Executions at their source: stop the Clients that start them and [pause any Schedules](/schedule#pause).
+
+To retire a Namespace, stop new Workflow Executions the same way, wait for the running ones to close, and then delete
+the Namespace. You don't need to deprecate it first. The `DeprecateNamespace` API is itself deprecated, and the Temporal
+CLI has no command for it.
+
 ## Security
 
 Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service to control who can
-create, update, or deprecate Namespaces.
+create, update, or delete Namespaces.
 
 Without an Authorizer configured, Temporal uses the `nopAuthority` authorizer that allows all API calls unconditionally.
 
