@@ -754,6 +754,8 @@ Each field of Priority (`priority_key`, `fairness_key`, `fairness_weight`) is re
 3. Inherited from the parent Workflow (Child Workflows only)
 4. Default value (`priority_key=3`, `fairness_key=""`, `fairness_weight=1.0`)
 
+Queries and Updates sent to a Workflow Execution use that Workflow Execution's Priority.
+
 Continue-As-New inherits from the current execution unless explicit values are passed.
 
 ### Enabling or disabling Fairness with an active backlog

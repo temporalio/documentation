@@ -923,12 +923,20 @@ Workflow replays from the top each time it progresses:
     {/* SNIPSTART java-worker-max-cached-workflows */}
     [features/snippets/worker/worker.java](https://github.com/temporalio/features/blob/main/features/snippets/worker/worker.java)
     ```java
-    WorkerFactory factory =
-        WorkerFactory.newInstance(
-            client, WorkerFactoryOptions.newBuilder().setWorkflowCacheSize(0).build());
-    Worker worker = factory.newWorker("task-queue");
+    // Java has no zero-size Workflow cache: setWorkflowCacheSize(0) means the default.
+    // Turning off sticky execution sends every Workflow Task with full history,
+    // so the Workflow replays from the beginning each time.
+    WorkerOptions options =
+        WorkerOptions.newBuilder().setStickyQueueScheduleToStartTimeout(Duration.ZERO).build();
+    WorkerFactory factory = WorkerFactory.newInstance(client);
+    Worker worker = factory.newWorker("task-queue", options);
     ```
     {/* SNIPEND */}
+
+    In Java, set `WorkerOptions.setStickyQueueScheduleToStartTimeout(Duration.ZERO)` to turn off sticky execution. Each
+    Workflow Task then arrives with the full Event History, so the Workflow replays from the beginning. Don't use
+    `setWorkflowCacheSize(0)` for this: it
+    [falls back to the default size](/troubleshooting/worker-capacity#sticky-cache-holding-zero-entries-under-load).
   </SdkTabs.Java>
   <SdkTabs.TypeScript>
     {/* SNIPSTART typescript-worker-max-cached-workflows */}
