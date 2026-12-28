@@ -17,8 +17,9 @@ three new parameters, with different names depending on the language:
 - `UseVersioning`: This enables the Versioning functionality for this Worker.
 - A `Version` to identify the revision that this Worker will be allowed to execute. This is a combination of a
   deployment name and a build ID number.
-- (Optional) The [Default Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#definition). If unset, you'll be required to specify the behavior on
-  each Workflow. Or you can default to Pinned or Auto-Upgrade.
+- The [Default Versioning Behavior](/production-deployment/worker-deployments/worker-versioning#definition), Pinned or
+  Auto-Upgrade. It's optional in most SDKs; if unset, you must specify the behavior on each Workflow. The TypeScript SDK
+  requires it.
 
 Follow the example for your SDK below. Select a concept to highlight the matching lines:
 
@@ -171,8 +172,8 @@ If you run Pinned Workflows that use Local Activities on Workers that default to
     {
       label: 'Default Versioning Behavior',
       description:
-        'Optional. This TypeScript example does not set a default; set Versioning Behavior on each Workflow, or add a default when your SDK supports it on Worker options.',
-      lines: [],
+        'Required when useWorkerVersioning is true. Set it to PINNED or AUTO_UPGRADE. Versioning Behavior set on a Workflow overrides it.',
+      lines: [7],
     },
   ]}
 >
@@ -183,6 +184,7 @@ const myWorker = await Worker.create({
   workerDeploymentOptions: {
     useWorkerVersioning: true,
     version: { buildId: '1.0', deploymentName: 'llm_srv' },
+    defaultVersioningBehavior: 'AUTO_UPGRADE',
   },
   connection: nativeConnection,
 });

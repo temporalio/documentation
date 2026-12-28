@@ -320,7 +320,8 @@ fn your_workflow() {
 ```
 
 Each Temporal SDK offers APIs that enable Workflow Definitions to have logic that gets and uses time, random numbers, and data from unreliable resources.
-When those APIs are used, the results are stored as part of the Event History, which means that a re-executed Workflow Function will issue the same sequence of Commands, even if there is branching involved.
+Those APIs either record their results in the Event History, as Activities and Side Effects do, or derive them deterministically from it, as the Workflow's current time and SDK-provided random sources do.
+Either way, a re-executed Workflow Function issues the same sequence of Commands, even if there is branching involved.
 
 In other words, all operations that do not purely mutate the Workflow Execution's state should occur through a Temporal SDK API.
 
