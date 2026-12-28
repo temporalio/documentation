@@ -1,0 +1,28 @@
+---
+id: data-handling
+title: Data handling
+slug: /develop/php/best-practices/data-handling
+sidebar_label: Data handling
+description:
+  The PHP SDK's Data Converter turns Workflow and Activity values into Payloads. Customize serialization or encrypt every
+  Payload.
+toc_max_heading_level: 3
+tags:
+  - Data Converters
+  - PHP SDK
+  - Temporal SDKs
+---
+
+All data sent to and from the Temporal Service passes through the **Data Converter**.
+In the PHP SDK, the Data Converter is a list of Payload Converters, each of which serializes some kinds of values into a
+[Payload](/dataconversion#payload) and back.
+
+The PHP SDK has no Payload Codec.
+To encrypt or compress Payloads, wrap the Data Converter in your own implementation of `DataConverterInterface`.
+
+| Page                                                                          | Covers                                                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [Payload conversion](/develop/php/best-practices/data-handling/data-conversion) | The default Payload Converters, custom ones, and adding fields to a DTO |
+| [Payload encryption](/develop/php/best-practices/data-handling/data-encryption) | Encrypting every Payload                                                 |
+
+For a deeper conceptual explanation, see the [Data Conversion encyclopedia](/dataconversion).

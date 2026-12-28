@@ -1,0 +1,155 @@
+---
+id: data-conversion
+title: Payload conversion
+sidebar_label: Payload conversion
+toc_max_heading_level: 3
+tags:
+  - Data Converters
+  - PHP SDK
+  - Temporal SDKs
+description:
+  Payload Converters in the PHP SDK serialize Workflow and Activity values; write a custom one, set it on Workers and
+  Clients, and add DTO fields without breaking running Workflows.
+---
+
+Payload Converters serialize your application values into a [Payload](/dataconversion#payload) and deserialize them
+back.
+
+## Default Payload Converters {/* #default-payload-converters */}
+
+`DataConverter::createDefault()` returns a `DataConverter` with these Payload Converters, in this order:
+
+- `NullConverter` handles `null`.
+- `BinaryConverter` handles `Temporal\DataConverter\Bytes`.
+- `ProtoJsonConverter` writes Protobuf messages as proto3 JSON, and `ProtoConverter` reads binary Protobuf Payloads.
+- `JsonConverter` handles everything else: scalars, arrays, and objects, which it serializes through their properties.
+
+When it encodes a value, the `DataConverter` tries each Payload Converter in order and uses the first one that returns a
+Payload.
+When it decodes, it picks the Payload Converter by the Payload's `encoding` metadata and converts the value to the type
+that your Workflow or Activity method declares.
+
+## Use a custom Payload Converter {/* #custom-payload-converter */}
+
+You only need a custom Payload Converter when the default converters don't handle a type the way you want.
+Implement `PayloadConverterInterface`: `getEncodingType()` names the encoding, `toPayload()` returns `null` for values
+the converter doesn't handle, and `fromPayload()` reads a value of the requested type.
+
+`JsonConverter` accepts almost any value, so a converter placed after it never sees most values.
+To change how JSON values are written, replace `JsonConverter` instead: give your converter the `json/plain` encoding
+type and pass values you don't handle to a `JsonConverter`, as the following example does.
+A `DataConverter` keeps one Payload Converter per encoding type.
+
+The following example writes a `Money` value as a JSON string such as `"12.34 USD"` and reads it back:
+
+<!--SNIPSTART php-data-conversion-custom-payload-converter-->
+[php-sandbox/best-practices/data-handling/data-conversion/MoneyPayloadConverter.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-conversion/MoneyPayloadConverter.php)
+```php
+/** Payload Converter that writes Money as a JSON string such as "12.34 USD". */
+final class MoneyPayloadConverter implements PayloadConverterInterface
+{
+    // This converter replaces the default "json/plain" converter, so it
+    // delegates every other value to the default JSON converter.
+    private readonly JsonConverter $json;
+
+    public function __construct()
+    {
+        $this->json = new JsonConverter();
+    }
+
+    public function getEncodingType(): string
+    {
+        return EncodingKeys::METADATA_ENCODING_JSON;
+    }
+
+    public function toPayload($value): ?Payload
+    {
+        if (!$value instanceof Money) {
+            return $this->json->toPayload($value);
+        }
+        return $this->json->toPayload((string) $value);
+    }
+
+    public function fromPayload(Payload $payload, Type $type)
+    {
+        if ($type->getName() !== Money::class) {
+            return $this->json->fromPayload($payload, $type);
+        }
+        return Money::parse($this->json->fromPayload($payload, Type::create(Type::TYPE_STRING)));
+    }
+}
+```
+<!--SNIPEND-->
+
+Create a `DataConverter` with the same Payload Converters as the default, and your converter in place of
+`JsonConverter`:
+
+<!--SNIPSTART php-data-conversion-create-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-conversion/Converters.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-conversion/Converters.php)
+```php
+// The same Payload Converters as DataConverter::createDefault(), with
+// MoneyPayloadConverter in place of the default JsonConverter.
+$converter = new DataConverter(
+    new NullConverter(),
+    new BinaryConverter(),
+    new ProtoJsonConverter(),
+    new ProtoConverter(),
+    new MoneyPayloadConverter(),
+);
+```
+<!--SNIPEND-->
+
+Pass the Data Converter to the `WorkerFactory` that runs your Workers:
+
+<!--SNIPSTART php-data-conversion-set-worker-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-conversion/Converters.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-conversion/Converters.php)
+```php
+$factory = WorkerFactory::create(converter: $converter);
+```
+<!--SNIPEND-->
+
+Pass the same Data Converter to every Client that starts Workflow Executions or reads their results:
+
+<!--SNIPSTART php-data-conversion-set-client-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-conversion/Converters.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-conversion/Converters.php)
+```php
+$client = WorkflowClient::create(
+    serviceClient: ServiceClient::create($address),
+    converter: $converter,
+);
+```
+<!--SNIPEND-->
+
+## Add a field to a DTO {/* #add-a-field-to-a-dto */}
+
+Workflow Executions that are already running keep the Payloads they were started with, and Event History replays
+them.
+When you add a field to a class that a Workflow or Activity receives, old Payloads don't have it.
+
+`JsonConverter` creates the object without calling its constructor, and sets only the fields that the Payload
+contains.
+Give a new field a property default, which PHP applies when it creates the object:
+
+<!--SNIPSTART php-data-conversion-dto-new-field-->
+[php-sandbox/best-practices/data-handling/data-conversion/Customer.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-conversion/Customer.php)
+```php
+final class Customer
+{
+    public string $name;
+
+    // Added after Workflows that pass a Customer started. The JSON converter
+    // doesn't call the constructor, so give a new field a property default.
+    public string $tier = 'standard';
+
+    public function __construct(string $name, string $tier = 'standard')
+    {
+        $this->name = $name;
+        $this->tier = $tier;
+    }
+}
+```
+<!--SNIPEND-->
+
+Don't rely on the default of a promoted constructor parameter, such as `public string $tier = 'standard'` in the
+constructor's parameter list.
+The constructor doesn't run, so an old Payload leaves that property uninitialized, and reading it throws an `Error`.

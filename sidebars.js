@@ -595,7 +595,23 @@ const developPhpCategory = {
           type: 'doc',
           id: 'develop/php/best-practices/index',
         },
-        items: ['develop/php/best-practices/testing-suite', 'develop/php/best-practices/debugging'],
+        items: [
+          'develop/php/best-practices/testing-suite',
+          'develop/php/best-practices/debugging',
+          {
+            type: 'category',
+            label: 'Data handling',
+            collapsed: true,
+            link: {
+              type: 'doc',
+              id: 'develop/php/best-practices/data-handling/data-handling',
+            },
+            items: [
+              'develop/php/best-practices/data-handling/data-conversion',
+              'develop/php/best-practices/data-handling/data-encryption',
+            ],
+          },
+        ],
       },
     ],
 };
