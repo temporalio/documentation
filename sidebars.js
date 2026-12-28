@@ -766,6 +766,7 @@ const developPythonCategory = {
           'develop/python/integrations/google-genai',
           'develop/python/integrations/langgraph',
           'develop/python/integrations/langsmith',
+          'develop/python/integrations/locus',
           'develop/python/integrations/mcp',
           'develop/python/integrations/microsoft-agent-framework',
           'develop/python/integrations/nemo-relay',

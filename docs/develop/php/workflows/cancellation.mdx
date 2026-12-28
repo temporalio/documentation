@@ -11,6 +11,9 @@ tags:
 description: Cancel a PHP Activity from a Workflow using Heartbeats and a Heartbeat Timeout, and reset a Workflow Execution from its Event History.
 ---
 
+For what happens to Child Workflows when their parent is canceled, see
+[Keep abandoned Child Workflows running](/develop/php/workflows/child-workflows#keep-abandoned-children).
+
 ## Cancel an Activity from a Workflow {/* #cancel-an-activity */}
 
 To cancel an Activity from a Workflow, the Activity must Heartbeat, because it receives the cancellation request in a
