@@ -790,10 +790,18 @@
   transition: border-color 0.2s ease;
 }
 
+/* The border is gray at rest, so turning it the primary color marks focus. */
 .search-page-input:focus-visible {
   border-color: var(--ifm-color-primary);
-  outline: 2px solid var(--ifm-color-primary);
-  outline-offset: 2px;
+  outline: none;
+}
+
+/* Forced-colors mode draws both border colors the same, so add an outline there. */
+@media (forced-colors: active) {
+  .search-page-input:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
 }
 
 .search-page-input::placeholder {
