@@ -177,6 +177,9 @@ For the prerelease of time skipping on a full Temporal server (V2), see [Skip ti
 
 Use the [`start_time_skipping()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#start_time_skipping) method to start a test server process and skip time automatically. In time-skipping mode, Timers, which include sleeps and conditional timeouts, are fast-forwarded except when Activities are running.
 
+
+Use the [`start_local()`](https://python.temporal.io/temporalio.testing.WorkflowEnvironment.html#start_local) method for testing a full local Temporal Server. There is no time skipping in this environment, so any Timers will wait the actual amount of time. You can find an example of this being used in [the code above](/develop/python/best-practices/testing-suite#test-workflows).
+
 The V1 test server uses a shared clock, so a time advance can affect other Workflows running on that server.
 Use separate environments when tests need independent control of time. For a full local Temporal Service with time skipping, use the prerelease `start_time_skipping_v2()` method described below.
 
@@ -200,6 +203,8 @@ async def test_manual_time_skipping():
 
 ### Skip time on a server {/* #skip-time-on-a-server */}
 
+Enabling time skipping is done on a per-namespace level in Temporal server, both local and cloud. Time skipping should not be enabled on production namespaces.
+
 <ReleaseNoteHeader type="prerelease">
 APIs and configuration may change before the stable release.
 Server-based time skipping requires a compatible Python SDK build and time skipping enabled on your test Namespace. Time skipping can be enabled on Temporal Server v1.33.0 or higher.
@@ -211,7 +216,7 @@ Use the [`start_time_skipping_v2()`](https://python.temporal.io/temporalio.testi
 This requires a compatible CLI build and server configuration that enables time skipping for your test Namespace.
 Start Workflows through `env.client`; skipping is enabled at Workflow start rather than when you await a result.
 
-Use [`TimeSkipper`](https://python.temporal.io/temporalio.testing._timeskipping.TimeSkipper.html) to wrap a Client connected to an existing development server or an enabled Temporal Cloud test Namespace.
+Use [`TimeSkipper`](https://python.temporal.io/temporalio.testing.TimeSkipper.html) to wrap a Client connected to an existing development server or an enabled Temporal Cloud test Namespace.
 It doesn't start a server.
 Start Workflows through `skipper.client` to apply time-skipping configuration.
 
@@ -257,8 +262,6 @@ async def test_server_time_skipping():
             )
             assert await asyncio.wait_for(handle.result(), timeout=60) == "done"
 ```
-
-For more scenarios, see the [time-skipping examples](https://github.com/feiyang3cat/timeskipping-examples/tree/main/v2).
 
 ## How to Replay a Workflow Execution {/* #replay */}
 

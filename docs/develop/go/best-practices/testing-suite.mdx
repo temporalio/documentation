@@ -643,6 +643,8 @@ func TestSleepForDaysWorkflow(t *testing.T) {
 
 ### Skip time on a server {/* #skip-time-on-a-server */}
 
+Enabling time skipping is done on a per-namespace level in Temporal server, both local and cloud. Time skipping should not be enabled on production namespaces.
+
 <ReleaseNoteHeader type="prerelease">
 APIs and configuration may change before the stable release.
 Server-based time skipping requires a compatible Go SDK build and time skipping enabled on your test Namespace. Time skipping can be enabled on Temporal Server v1.33.0 or higher.
@@ -658,6 +660,7 @@ Use [`client.Dial()`](https://pkg.go.dev/go.temporal.io/sdk/client#Dial) to conn
 Pass that Client to your Workers and the `timeskipping` functions; these functions don't start a server.
 
 Set [`StartWorkflowOptions.TimeSkippingConfig`](https://pkg.go.dev/go.temporal.io/sdk/client#StartWorkflowOptions) to `&client.TimeSkippingConfig{Enabled: true}` to enable skipping when starting a Workflow.
+A workflow handle used with time skipping must have a run ID. Pass a run ID to `GetWorkflow` to get a workflow handle with the run ID or call `GetRunID` on a workflow handle to load the current run ID into the workflow handle.
 Skipping begins when the Workflow starts; you don't need to call `run.Get()`.
 
 Use [`timeskipping.FastForwardWorkflow()`](https://pkg.go.dev/go.temporal.io/sdk/timeskipping#FastForwardWorkflow) with a positive `Duration` to advance a specific Workflow's clock by a bounded amount.
@@ -672,6 +675,7 @@ Use [`timeskipping.GetWorkflowCurrentTime()`](https://pkg.go.dev/go.temporal.io/
 
 Supported waits include Workflow Timers, Workflow and Activity retry backoff, Workflow Run and Execution Timeouts, Workflow start delays, and cron intervals.
 In-flight Activities and Workflow Tasks still need to complete before time can skip.
+Use mock Activities if you want Activites to complete immediately in a time skipping test.
 Time skipping doesn't accelerate Activity code or external services.
 Standalone Activities are outside the prerelease scope.
 
