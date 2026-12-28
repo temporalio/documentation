@@ -5,7 +5,8 @@ import aa from './algoliaInsights';
 import { useAnalyticsConsent } from './useAnalyticsConsent';
 import { ClearButton } from './ClearButton';
 import { LanguageFilter } from './LanguageFilter';
-import { SearchResults } from './SearchResults';
+import { SEARCH_LISTBOX_ID, SearchResults } from './SearchResults';
+import { searchOptionId } from './Hit';
 import { SearchFooter } from './SearchFooter';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
 import { SearchAnalyticsProvider } from './SearchAnalytics';
@@ -15,6 +16,14 @@ import { SearchAnalyticsProvider } from './SearchAnalytics';
 // "Hits Viewed" for results it already reported.
 const INSIGHTS_CONFIG_ENABLED = { insightsClient: aa };
 const INSIGHTS_CONFIG_DISABLED = { insightsClient: undefined };
+
+function optionElements(root: HTMLElement | null): HTMLAnchorElement[] {
+  return Array.from(root?.querySelectorAll<HTMLAnchorElement>(`#${SEARCH_LISTBOX_ID} [role="option"]`) ?? []);
+}
+
+function optionKey(option: HTMLElement): string | null {
+  return option.dataset.searchHitId ?? option.dataset.searchOption ?? null;
+}
 
 interface CustomSearchModalProps {
   appId: string;
@@ -103,14 +112,22 @@ export function CustomSearchModal({
     });
   }, []);
 
+  // Focus stays in the input; aria-activedescendant on the input tells screen
+  // readers which option the arrow keys picked, so scroll that option into view.
+  useEffect(() => {
+    if (selectedHitId) {
+      document.getElementById(searchOptionId(selectedHitId))?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [selectedHitId]);
+
   // Keyboard navigation and focus trap
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Only handle if the modal is mounted
       if (!modalRef.current) return;
 
-      const hits = Array.from(modalRef.current.querySelectorAll<HTMLAnchorElement>('[data-search-hit-id]'));
-      const selectedIndex = hits.findIndex((hit) => hit.dataset.searchHitId === selectedHitId);
+      const hits = optionElements(modalRef.current);
+      const selectedIndex = hits.findIndex((hit) => optionKey(hit) === selectedHitId);
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -124,7 +141,7 @@ export function CustomSearchModal({
         e.stopPropagation();
         const nextIndex =
           e.key === 'ArrowDown' ? Math.min(selectedIndex + 1, hits.length - 1) : selectedIndex - 1;
-        setSelectedHitId(hits[nextIndex]?.dataset.searchHitId ?? null);
+        setSelectedHitId(hits[nextIndex] ? optionKey(hits[nextIndex]) : null);
         return;
       }
 
@@ -205,6 +222,13 @@ export function CustomSearchModal({
             <SearchBox
               placeholder="Search documentation..."
               autoFocus
+              inputProps={{
+                role: 'combobox',
+                'aria-autocomplete': 'list',
+                'aria-controls': SEARCH_LISTBOX_ID,
+                'aria-expanded': resultCount > 0,
+                'aria-activedescendant': selectedHitId ? searchOptionId(selectedHitId) : undefined,
+              }}
               classNames={{
                 root: 'custom-search-box',
                 form: 'custom-search-form',

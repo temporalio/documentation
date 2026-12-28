@@ -1018,6 +1018,12 @@
   margin-inline: 54px 20px;
 }
 
+/* Picked with the arrow keys, like a selected result. */
+.sdk-reference-modal .sdk-reference-more[aria-selected='true'] {
+  outline: 2px solid var(--temporal-primary);
+  outline-offset: 2px;
+}
+
 .sdk-reference-jump-link {
   display: inline-block;
   margin: 0 16px 16px 0;
