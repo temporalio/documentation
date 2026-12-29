@@ -283,9 +283,11 @@ h1 {
   }
 }
 
+/* Aeonik is loaded at 300, 400, and 700 only. A request for 500 falls back to
+   the 400 face, so ask for 400 directly. */
 h2,
 h3 {
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.5px;
 }
 
