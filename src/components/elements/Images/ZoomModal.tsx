@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './ZoomableImage.module.css';
 
@@ -15,33 +15,35 @@ type ZoomModalProps = {
  * Shared full-width "expanded view" modal used by both raster/vector images
  * (`ZoomableImage`) and Mermaid diagrams (`MermaidZoomWrapper`). Renders
  * either an `<img src>` or a raw HTML string (e.g. a serialized, id-rewritten
- * clone of a live Mermaid `<svg>`) inside the same overlay/backdrop/close
- * button chrome.
+ * clone of a live Mermaid `<svg>`) inside a native modal `<dialog>`.
  *
- * Clicking the backdrop, the content itself, the close button, or pressing
- * Escape all close the modal (no `stopPropagation`, matching the previous
- * inline-modal behavior in `ZoomableImage`).
+ * `showModal()` makes the page inert, keeps focus inside, focuses the close
+ * button, closes on Escape, and returns focus to the control that opened it.
+ * Clicking anywhere (the backdrop, the content, or the close button) closes it.
  */
 export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
   const { isOpen, onClose, label } = props;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  // Callers pass an inline onClose; keep the latest without reopening the dialog.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!isOpen) {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) {
       return;
     }
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
+    dialog.showModal();
+    // Fires for every way the dialog closes, including Escape.
+    const handleClose = () => onCloseRef.current();
+    dialog.addEventListener('close', handleClose);
+    return () => {
+      dialog.removeEventListener('close', handleClose);
+      if (dialog.open) {
+        dialog.close();
       }
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') {
     return null;
@@ -56,19 +58,15 @@ export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
   const svgMaxWidthStyle = { maxWidth: '95vw' };
 
   return createPortal(
-    <div
+    <dialog
+      ref={dialogRef}
       className={styles.overlay}
-      role="dialog"
-      aria-modal="true"
       aria-label={label || 'Expanded view'}
-      onClick={onClose}
+      // Light dismiss where supported; the click handler covers other browsers.
+      {...({ closedby: 'any' } as Record<string, string>)}
+      onClick={() => dialogRef.current?.close()}
     >
-      <button
-        type="button"
-        className={styles.close}
-        aria-label="Close expanded view"
-        onClick={onClose}
-      >
+      <button type="button" className={styles.close} aria-label="Close expanded view">
         &times;
       </button>
       {props.html !== undefined ? (
@@ -83,7 +81,7 @@ export default function ZoomModal(props: ZoomModalProps): JSX.Element | null {
       ) : (
         <img src={props.src} alt={props.alt} className={styles.modalImage} />
       )}
-    </div>,
+    </dialog>,
     document.body
   );
 }

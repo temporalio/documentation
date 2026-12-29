@@ -126,6 +126,7 @@ export default function MermaidZoomWrapper({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const isZoomableRef = useRef(false);
+  const [isZoomable, setIsZoomable] = useState(false);
   const [modalState, setModalState] = useState<ModalState | null>(null);
 
   const handleSvgClick = useCallback(() => {
@@ -153,6 +154,7 @@ export default function MermaidZoomWrapper({
         capToNaturalWidth: false,
       });
     isZoomableRef.current = zoomable;
+    setIsZoomable(zoomable);
     svg.classList.toggle(styles.zoomable, zoomable);
   }, []);
 
@@ -220,7 +222,17 @@ export default function MermaidZoomWrapper({
 
   return (
     <>
-      <div ref={containerRef}>{children}</div>
+      <div ref={containerRef} className={styles.diagramContainer}>
+        {children}
+        {/* The svg can't be the button: a button's content is presentational,
+            which would hide the diagram's text from screen readers. This
+            button stays out of sight until it has keyboard focus. */}
+        {isZoomable && (
+          <button type="button" className={styles.expandDiagram} onClick={handleSvgClick}>
+            Expand diagram
+          </button>
+        )}
+      </div>
       <ZoomModal
         isOpen={modalState !== null}
         onClose={() => setModalState(null)}

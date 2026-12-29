@@ -24,6 +24,7 @@ export default function ZoomableImage({
   className,
   style,
   onClick,
+  onKeyDown,
   onLoad,
   ...rest
 }: ZoomableImageProps): JSX.Element {
@@ -78,6 +79,9 @@ export default function ZoomableImage({
 
   return (
     <>
+      {/* A zoomable image acts as its own button. Wrapping it in a <button>
+          would remount the img whenever zoomability changes, which happens
+          right after hydration and makes the image flash. */}
       <img
         ref={imgRef}
         src={resolvedSrc}
@@ -96,6 +100,19 @@ export default function ZoomableImage({
           }
           onClick?.(event);
         }}
+        onKeyDown={(event) => {
+          if (isZoomable && (event.key === 'Enter' || event.key === ' ')) {
+            // Space would otherwise scroll the page.
+            event.preventDefault();
+            setIsOpen(true);
+          }
+          onKeyDown?.(event);
+        }}
+        {...(isZoomable && {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': alt ? `Expand image: ${alt}` : 'Expand image',
+        })}
         {...rest}
       />
       <ZoomModal

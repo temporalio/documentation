@@ -6,6 +6,9 @@ import { trackNoResults } from './trackSearchEvent';
 import { useSearchAnalytics, useSearchResultsAnalytics } from './SearchAnalytics';
 import { DOCS_BEFORE_FILTERED_REFERENCES, SdkReferenceResults, useReferenceSearch } from './SdkReferenceResults';
 
+// The search input's aria-controls points here. Only one search modal is open at a time.
+export const SEARCH_LISTBOX_ID = 'custom-search-listbox';
+
 interface SearchResultsProps {
   onClose: () => void;
   selectedHitId: string | null;
@@ -49,16 +52,20 @@ export function SearchResults({ onClose, selectedHitId, selectedLanguages, onRes
     ),
   }));
   return (
-    <div className="custom-search-results" role="listbox" aria-label="Search results">
-      {query && (
-        <GroupedHits
-          selectedHitId={selectedHitId}
-          onNavigate={onClose}
-          leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
-          promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
-          relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
-        />
-      )}
+    <div className="custom-search-results">
+      {/* A listbox may hold only options and groups of options, so the buttons
+          and the no-results message below sit outside it. */}
+      <div role="listbox" id={SEARCH_LISTBOX_ID} aria-label="Search results">
+        {query && (
+          <GroupedHits
+            selectedHitId={selectedHitId}
+            onNavigate={onClose}
+            leadCount={references.prioritizeRelated ? DOCS_BEFORE_FILTERED_REFERENCES : undefined}
+            promotedReferences={referenceSections.filter(({ promoted }) => promoted).map(({ section }) => section)}
+            relatedReferences={referenceSections.filter(({ promoted }) => !promoted).map(({ section }) => section)}
+          />
+        )}
+      </div>
       {query && references.settled && totalHits === 0 && (
         <div className="custom-search-no-results">
           No results found for "{query}"
