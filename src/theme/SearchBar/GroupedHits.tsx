@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, useId } from 'react';
 import { useHits } from 'react-instantsearch';
 import { Hit } from './Hit';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
@@ -47,6 +47,7 @@ function DocHitGroups({
   selectedHitId,
   onNavigate,
 }: GroupedHitsProps & Pick<ReturnType<typeof useHits>, 'items' | 'sendEvent'> & { titleCounts: Map<string, number> }) {
+  const groupIdPrefix = useId();
   // Group hits by their top-level category (hierarchy.lvl0)
   const groupedByCategory = items.reduce((acc: any, hit: any) => {
     const category = hit.hierarchy?.lvl0 || 'Other';
@@ -65,7 +66,7 @@ function DocHitGroups({
 
   return (
     <>
-      {categories.map((category) => {
+      {categories.map((category, categoryIndex) => {
         // Within each category, group by page (url_without_anchor)
         const hitsByPage = groupedByCategory[category].reduce((acc: any, hit: any) => {
           const pageUrl = hit.url_without_anchor || hit.url;
@@ -95,10 +96,14 @@ function DocHitGroups({
         }, new Map<string | null, any[]>());
         const languageLabel = (language: string) => SDK_LANGUAGES.find((sdk) => sdk.id === language)?.label || language;
 
+        const headerId = `${groupIdPrefix}-category-${categoryIndex}`;
+
         return (
-          <div key={category} className="custom-search-section">
-            <div className="custom-search-section-header">{category}</div>
-            <div className="custom-search-section-hits">
+          <div key={category} className="custom-search-section" role="group" aria-labelledby={headerId}>
+            <div className="custom-search-section-header" id={headerId} role="presentation">
+              {category}
+            </div>
+            <div className="custom-search-section-hits" role="none">
               {[null, ...[...languageGroups.keys()].filter(Boolean)].map((language) => {
                 const pages = languageGroups.get(language) || [];
 
@@ -117,7 +122,7 @@ function DocHitGroups({
                       const remainingAnchors = firstAnchorAsPage ? anchors.slice(1) : anchors;
 
                       return (
-                        <div key={pageUrl} className="custom-search-page-group">
+                        <div key={pageUrl} className="custom-search-page-group" role="none">
                           {page && (
                             <Hit
                               key={page.objectID}

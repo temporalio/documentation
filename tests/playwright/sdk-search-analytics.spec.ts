@@ -132,8 +132,8 @@ test('continues a modal SDK search when See more opens the full page', async ({ 
   await page.goto('/search');
   await page.getByRole('button', { name: /^Search\b/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Search documentation' });
-  await dialog.getByRole('searchbox').fill('worker.New');
-  await dialog.getByRole('link', { name: 'See more Go results' }).click();
+  await dialog.getByRole('combobox').fill('worker.New');
+  await dialog.getByRole('option', { name: 'See more Go results' }).click();
   await expect
     .poll(() => events.some((event) => event.name === exposure && event.properties.surface === 'page'))
     .toBe(true);
