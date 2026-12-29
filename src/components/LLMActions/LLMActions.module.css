@@ -14,15 +14,17 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  height: 30px;
-  padding: 0 0.7rem;
+  /* A minimum, not a fixed height, so the button grows with larger text
+     instead of letting the label spill out. */
+  min-block-size: 30px;
+  padding: 0.35rem 0.7rem;
   border: 1px solid var(--ifm-color-emphasis-300);
   background: transparent;
   color: var(--ifm-color-emphasis-700);
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.2;
   box-sizing: border-box;
   cursor: pointer;
   text-decoration: none;
@@ -82,8 +84,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  min-inline-size: 30px;
+  min-block-size: 30px;
+  /* Room around the 1em icon: 30px at the default text size, and the box
+     grows when the text size does. */
+  padding: 0.375em;
   border: 1px solid var(--ifm-color-emphasis-300);
   background: transparent;
   color: var(--ifm-color-emphasis-700);
@@ -156,12 +161,12 @@
     width: 100%;
   }
 
-  .button {
-    height: 38px;
+  .button,
+  .iconLink {
+    min-block-size: 38px;
   }
 
   .iconLink {
-    width: 38px;
-    height: 38px;
+    min-inline-size: 38px;
   }
 }
