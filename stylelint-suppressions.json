@@ -1,0 +1,15 @@
+{
+  "src/css/custom.css": {
+    "declaration-property-value-no-unknown": {
+      "count": 5
+    },
+    "selector-type-no-unknown": {
+      "count": 1
+    }
+  },
+  "src/components/Demos/ServerlessWorker/serverless-worker-demo.module.css": {
+    "declaration-property-value-keyword-no-deprecated": {
+      "count": 1
+    }
+  }
+}

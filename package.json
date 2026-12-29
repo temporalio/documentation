@@ -57,7 +57,8 @@
     "prepare": "husky",
     "e2e:install": "npx playwright install --with-deps",
     "e2e:dev": "concurrently \"docusaurus start\" \"wait-on http://localhost:3000 && playwright test --project=chromium-desktop\"",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "lint:css": "stylelint \"src/**/*.css\""
   },
   "resolutions": {
     "qs": "6.14.1"
@@ -122,6 +123,8 @@
     "husky": "^9.1.7",
     "hyperlink": "^5.0.4",
     "pyright": "^1.1.414",
+    "stylelint": "^18.3.0",
+    "stylelint-config-recommended": "^19.1.0",
     "typescript": "^6.0.3"
   }
 }
