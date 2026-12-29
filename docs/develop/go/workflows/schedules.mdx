@@ -372,6 +372,31 @@ func UpdateSchedule(ctx context.Context, temporalClient client.Client) error {
 ```
 <!--SNIPEND-->
 
+When a [time zone's rules change](/schedule#time-zones), call `Update()` and return the Schedule unchanged from `DoUpdate` to apply the new rules right away.
+
+<!--SNIPSTART go-schedule-refresh-time-zone {"highlightedLines": "5-12"}-->
+[go-sandbox/workflows/schedules/schedules.go](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/go-sandbox/workflows/schedules/schedules.go)
+```go {5-12}
+func RefreshScheduleTimeZone(ctx context.Context, temporalClient client.Client) error {
+	scheduleID := "schedule_id"
+	scheduleHandle := temporalClient.ScheduleClient().GetHandle(ctx, scheduleID)
+
+	err := scheduleHandle.Update(ctx, client.ScheduleUpdateOptions{
+		DoUpdate: func(input client.ScheduleUpdateInput) (*client.ScheduleUpdate, error) {
+			// Return the Schedule unchanged to apply the current time zone rules.
+			return &client.ScheduleUpdate{
+				Schedule: &input.Description.Schedule,
+			}, nil
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("unable to refresh schedule time zone: %w", err)
+	}
+	return nil
+}
+```
+<!--SNIPEND-->
+
 ## Start Delay {/* #start-delay */}
 
 Use `StartDelay` to schedule a Workflow Execution at a specific one-time future point rather than on a recurring schedule.
