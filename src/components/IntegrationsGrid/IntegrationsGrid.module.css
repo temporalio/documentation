@@ -57,7 +57,6 @@
   box-shadow: inset 0 0 0 1px var(--ig-search-border);
   background: var(--ig-search-bg);
   color: var(--ig-search-text);
-  outline: none;
   transition: box-shadow 0.2s ease;
 }
 
@@ -67,6 +66,26 @@
 
 .searchInput:focus {
   box-shadow: inset 0 0 0 1px var(--ig-focus-color), var(--ig-focus-shadow);
+}
+
+.searchInput:focus-visible {
+  outline: 2px solid var(--ig-focus-color);
+  outline-offset: 2px;
+}
+
+/* Forced-colors mode drops box-shadows, which draw these borders, and
+   background colors, which mark the active filter. */
+@media (forced-colors: active) {
+  .searchInput,
+  .pill {
+    border: 1px solid CanvasText;
+  }
+
+  .pillActive {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* Filters */

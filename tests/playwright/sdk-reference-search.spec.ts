@@ -127,16 +127,16 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
 
   await page.keyboard.press('Control+k');
   const modal = page.getByRole('dialog', { name: 'Search documentation' });
-  await modal.getByRole('searchbox').fill('worker.create');
-  const modalReference = modal.getByRole('region', { name: 'TypeScript SDK reference' });
+  await modal.getByRole('combobox').fill('worker.create');
+  const modalReference = modal.getByRole('group', { name: 'TypeScript SDK reference' });
   const modalMatch = modalReference.getByRole('option', { name: matchingSymbol, exact: true });
   await expect(modalMatch).toHaveAccessibleDescription('External site');
   await expect(modalReference.getByText('typescript.temporal.io', { exact: true })).toBeVisible();
   await expect(modal.getByRole('checkbox', { name: 'Include SDK references' })).toHaveCount(0);
   await expect(modalMatch.locator('.sdk-reference-external-icon svg')).toBeVisible();
-  await expect(modalReference.getByRole('link', { name: 'See more TypeScript results' }))
+  await expect(modalReference.getByRole('option', { name: 'See more TypeScript results' }))
     .not.toHaveAttribute('aria-description', 'External site');
-  await modal.getByRole('searchbox').press('Escape');
+  await modal.getByRole('combobox').press('Escape');
 
   await page.getByRole('searchbox').fill('worker');
   await expect(docsResult).toBeVisible();
@@ -146,7 +146,7 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   )).toBe(true);
 
   const docsBeforeReference = (scope: typeof page | typeof modal) => scope
-    .getByRole('region', { name: 'TypeScript SDK reference' })
+    .getByRole(scope === page ? 'region' : 'group', { name: 'TypeScript SDK reference' })
     .evaluate((reference) => {
       const container = reference.closest('[role="dialog"]') ?? document;
       return [...container.querySelectorAll('.search-page-result, [data-search-hit-id]')].filter(
@@ -165,14 +165,14 @@ test('exact symbols and SDK filters prioritize reference results', async ({ page
   await expect.poll(() => docsBeforeReference(page)).toBe(3);
 
   await page.keyboard.press('Control+k');
-  await modal.getByRole('searchbox').fill('worker');
+  await modal.getByRole('combobox').fill('worker');
   await expect.poll(() => docsBeforeReference(modal)).toBe(3);
   await modal.getByRole('checkbox', { name: 'TypeScript', exact: true }).check();
   await expect.poll(() => docsBeforeReference(modal)).toBe(2);
   await expect(modal.getByRole('option', { name: 'Deploy a Worker', exact: true })).toBeVisible();
 
   await modal.getByRole('checkbox', { name: 'TypeScript', exact: true }).uncheck();
-  await modal.getByRole('searchbox').press('Escape');
+  await modal.getByRole('combobox').press('Escape');
 
   await page.getByRole('searchbox').fill('Client#start_workflow');
   const rubyReference = page.getByRole('region', { name: 'Ruby SDK reference' });
