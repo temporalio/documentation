@@ -42,9 +42,28 @@
   outline-offset: 2px;
 }
 
-.button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.button[data-copy-state='failed'] {
+  border-color: var(--ifm-color-danger-dark);
+  color: var(--ifm-color-danger-darkest);
+}
+
+:global([data-theme='dark']) .button[data-copy-state='failed'] {
+  border-color: var(--ifm-color-danger);
+  color: var(--ifm-color-danger-lightest);
+}
+
+/* The status message is for screen readers; the button label shows the result. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .openIn {
