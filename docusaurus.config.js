@@ -100,6 +100,10 @@ module.exports = async function createConfigAsync() {
       metadata: [
         { name: 'robots', content: 'follow, index' },
         { property: 'og:type', content: 'website' },
+        // Lets the browser paint a dark canvas and dark scrollbars before the
+        // stylesheet loads, instead of flashing white for dark-mode readers.
+        // Infima sets color-scheme per theme once the CSS arrives.
+        { name: 'color-scheme', content: 'light dark' },
       ],
       image: '/img/assets/open-graph-shiny.jpg',
       prism: {
