@@ -4,8 +4,13 @@ import ZoomableImage from "./ZoomableImage";
 import styles from "./CaptionedImage.module.css";
 
 const CaptionedImage = ({ src, srcDark, alt, title, width, inset = "0%" }) => {
+  // The figcaption already names the figure. Giving the image the same text
+  // as alt makes screen readers read the caption twice, so a captioned image
+  // keeps an empty alt unless the page supplies a different description.
+  const imageAlt = title && (!alt || alt === title) ? "" : alt;
+
   return (
-    <div
+    <figure
       className={styles.imageContainer}
       style={{
         width: width || "auto",
@@ -18,11 +23,12 @@ const CaptionedImage = ({ src, srcDark, alt, title, width, inset = "0%" }) => {
       <ZoomableImage
         src={src}
         srcDark={srcDark}
-        alt={alt || title}
+        alt={imageAlt}
+        zoomLabel={title ? `Expand image: ${title}` : undefined}
         className={styles.image}
       />
-      {title && <p className={styles.title}>{title}</p>}
-    </div>
+      {title && <figcaption className={styles.title}>{title}</figcaption>}
+    </figure>
   );
 };
 
