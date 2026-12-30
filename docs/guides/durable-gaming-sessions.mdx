@@ -148,7 +148,7 @@ This guide references the following roles:
 ### Required software and infrastructure
 
 - **Python 3.11 or later**
-- **Temporal Python SDK (`temporalio`)** version 1.9.0 or later (`pip install "temporalio>=1.9.0"`)
+- **Temporal Python SDK (`temporalio`)** version 1.35.0 or later (`pip install "temporalio>=1.35.0"`)
 - **Temporal CLI** for running a local development server (`temporal server start-dev`)
 
 ### Required concepts
@@ -226,8 +226,9 @@ This section walks you through building a complete player session Actor Workflow
 
 Create a file named `models.py` to hold all data structures used by the Workflows and Activities. Using `dataclasses` keeps payloads lightweight and avoids additional dependencies, though Pydantic models work equally well if you need validation.
 
-```python
-# models.py
+<!--SNIPSTART python-guide-gaming-models-->
+[python-sandbox/guides/durable-gaming-sessions/models.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/models.py)
+```py
 from __future__ import annotations
 
 import enum
@@ -323,6 +324,7 @@ class PlayerState:
     total_actions_count: int = 0
     pending_notifications: list[str] = field(default_factory=list)
 ```
+<!--SNIPEND-->
 
 The `PlayerState` dataclass is the single source of truth for a player's session. It is passed as the argument to the Workflow's `@workflow.run` method and carried forward through each Continue-As-New cycle. The `session_actions_count` field tracks the number of actions in the *current* execution (reset on Continue-As-New), while `total_actions_count` tracks the lifetime total.
 
@@ -332,8 +334,9 @@ The separation of `session_actions_count` from `total_actions_count` gives you t
 
 Create a file named `activities.py`. Activities contain all non-deterministic code: network calls, database writes, game server interactions, and notifications. Each Activity is designed to be idempotent so that retries do not produce duplicate effects.
 
-```python
-# activities.py
+<!--SNIPSTART python-guide-gaming-activities-->
+[python-sandbox/guides/durable-gaming-sessions/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/activities.py)
+```py
 from __future__ import annotations
 
 import uuid
@@ -467,6 +470,7 @@ def record_session_metrics(
     # Production: write to metrics/analytics pipeline
     # analytics.record_session(player_id, total_actions, duration)
 ```
+<!--SNIPEND-->
 
 Each Activity follows a consistent pattern:
 
@@ -480,8 +484,9 @@ Activities are defined as synchronous functions. The Python SDK runs synchronous
 
 Create a file named `player_workflow.py`. This is the core of the system: a long-running Actor Workflow that represents a single player's game session.
 
-```python
-# player_workflow.py
+<!--SNIPSTART python-guide-gaming-player-workflow-->
+[python-sandbox/guides/durable-gaming-sessions/player_workflow.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/player_workflow.py)
+```py
 from __future__ import annotations
 
 import asyncio
@@ -925,6 +930,7 @@ class PlayerSessionWorkflow:
             )
         workflow.upsert_search_attributes(updates)
 ```
+<!--SNIPEND-->
 
 The `PlayerSessionWorkflow` is the central piece of this system. Several design decisions are worth examining in detail:
 
@@ -950,8 +956,9 @@ These Queries are invaluable for live operations: finding all players in a room 
 
 Create a file named `worker.py`. The Worker registers the `PlayerSessionWorkflow` and all Activities on a single Task Queue.
 
-```python
-# worker.py
+<!--SNIPSTART python-guide-gaming-worker-->
+[python-sandbox/guides/durable-gaming-sessions/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/worker.py)
+```py
 from __future__ import annotations
 
 import asyncio
@@ -1019,6 +1026,7 @@ async def main() -> None:
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 The Worker configuration makes several deliberate choices:
 
@@ -1029,8 +1037,9 @@ The Worker configuration makes several deliberate choices:
 
 Create a file named `starter.py`. This module demonstrates how a game backend API would start player sessions and send commands to them.
 
-```python
-# starter.py
+<!--SNIPSTART python-guide-gaming-starter-->
+[python-sandbox/guides/durable-gaming-sessions/starter.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/starter.py)
+```py
 from __future__ import annotations
 
 import asyncio
@@ -1197,6 +1206,7 @@ async def main() -> None:
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 The client code demonstrates the two interaction patterns available to external callers:
 
@@ -1227,11 +1237,11 @@ temporal workflow list --query 'PlayerLevel >= 10'
 
 ### (Optional) Phase 7: Add Heartbeating to long-running Activities
 
-If your game includes Activities that run for extended periods, such as maintaining a persistent connection to a game room server or processing a large batch of analytics events, add Heartbeating to track progress and enable resumption after failures.
+If your game includes Activities that run for extended periods, such as maintaining a persistent connection to a game room server or processing a large batch of analytics events, add Heartbeating to track progress and enable resumption after failures. Add the following Activity to `activities.py`:
 
-```python
-# activities.py (additional long-running Activity example)
-
+<!--SNIPSTART python-guide-gaming-batch-leaderboard-activity-->
+[python-sandbox/guides/durable-gaming-sessions/activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/durable-gaming-sessions/activities.py)
+```py
 @activity.defn
 def process_batch_leaderboard_update(
     entries: list[LeaderboardEntry],
@@ -1266,6 +1276,7 @@ def process_batch_leaderboard_update(
 
     return processed_count
 ```
+<!--SNIPEND-->
 
 When calling this Activity from a Workflow, configure the `heartbeat_timeout` parameter:
 
