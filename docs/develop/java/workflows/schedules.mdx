@@ -196,6 +196,18 @@ handle.update(
 ```
 <!--SNIPEND-->
 
+When a [time zone's rules change](/schedule#time-zones), call `update()` and return the Schedule unchanged from the callback to apply the new rules right away.
+
+<!--SNIPSTART java-schedules-refresh-time-zone {"enable_code_dedenting": true}-->
+[java-sandbox/workflows/schedules/src/main/java/io/temporal/docs/workflows/schedules/SchedulesExample.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/workflows/schedules/src/main/java/io/temporal/docs/workflows/schedules/SchedulesExample.java)
+```java
+ScheduleHandle handle = client.getHandle("schedule-id");
+// Return the Schedule unchanged to apply the current time zone rules
+handle.update(
+    (ScheduleUpdateInput input) -> new ScheduleUpdate(input.getDescription().getSchedule()));
+```
+<!--SNIPEND-->
+
 ## Set a Cron Schedule {/* #cron-schedule */}
 
 :::caution Cron support is not recommended

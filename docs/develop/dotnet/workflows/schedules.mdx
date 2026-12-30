@@ -185,6 +185,8 @@ To update a Scheduled Workflow Execution in .NET, use the [UpdateAsync()](https:
 This method accepts a callback that provides input with the current schedule.
 A new schedule can be created and returned from that callback to perform the update.
 
+To keep the Workflow's Priority on the Schedule when you update it, use .NET SDK 1.23.0 or later.
+
 <!--SNIPSTART dotnet-schedules-update-->
 [dotnet-sandbox/workflows/Schedules/ScheduleClient.cs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/dotnet-sandbox/workflows/Schedules/ScheduleClient.cs)
 ```cs
@@ -198,6 +200,19 @@ await handle.UpdateAsync(input =>
         new(id: "my-workflow-id", taskQueue: "my-task-queue"));
     return new(input.Description.Schedule with { Action = newAction });
 });
+```
+<!--SNIPEND-->
+
+When a [time zone's rules change](/schedule#time-zones), call `UpdateAsync()` and return the Schedule unchanged from the callback to apply the new rules right away.
+
+<!--SNIPSTART dotnet-schedules-refresh-time-zone-->
+[dotnet-sandbox/workflows/Schedules/ScheduleClient.cs](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/dotnet-sandbox/workflows/Schedules/ScheduleClient.cs)
+```cs
+var client = await TemporalClient.ConnectAsync(new("localhost:7233"));
+
+var handle = client.GetScheduleHandle("my-schedule-id");
+// Return the Schedule unchanged to apply the current time zone rules.
+await handle.UpdateAsync(input => new(input.Description.Schedule));
 ```
 <!--SNIPEND-->
 

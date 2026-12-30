@@ -230,6 +230,20 @@ export async function updateSchedule(client: Client): Promise<void> {
 ```
 <!--SNIPEND-->
 
+When a [time zone's rules change](/schedule#time-zones), call `update()` and return the Schedule unchanged from the callback to apply the new rules right away.
+
+<!--SNIPSTART typescript-schedules-refresh-time-zone-->
+[typescript-sandbox/src/workflows/schedules/refresh-time-zone.ts](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/typescript-sandbox/src/workflows/schedules/refresh-time-zone.ts)
+```ts
+export async function refreshScheduleTimeZone(client: Client): Promise<void> {
+  const handle = client.schedule.getHandle('sample-schedule');
+
+  // Return the Schedule unchanged to apply the current time zone rules.
+  await handle.update((schedule) => schedule);
+}
+```
+<!--SNIPEND-->
+
 ## Temporal Cron Jobs {/* #temporal-cron-jobs */}
 
 :::caution Cron support is not recommended
