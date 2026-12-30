@@ -1,4 +1,14 @@
 import React, { useState, useMemo } from "react";
+import styles from "./DocsTable.module.css";
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+const SortIcon = () => (
+  <svg className={styles.sortIcon} viewBox="0 0 10 14" width="10" height="14" aria-hidden="true">
+    <path className={styles.sortUp} d="M5 0 10 5H0z" fill="currentColor" />
+    <path className={styles.sortDown} d="M5 14 0 9h10z" fill="currentColor" />
+  </svg>
+);
 
 export function DocsTable({ Columns, children, sortable = false, defaultSort = null }) {
   const [sortConfig, setSortConfig] = useState(() => {
@@ -42,7 +52,7 @@ export function DocsTable({ Columns, children, sortable = false, defaultSort = n
           rowCells.push("");
         }
 
-        rows.push(rowCells);
+        rows.push({ key: child.key ?? `row-${rows.length}`, cells: rowCells });
       }
       // Fallback to old parsing method for backward compatibility
       else if (child.type === NewDocsCell) {
@@ -52,7 +62,7 @@ export function DocsTable({ Columns, children, sortable = false, defaultSort = n
         currentCell = [];
 
         if (currentRow.length === columnsPerRow) {
-          rows.push([...currentRow]);
+          rows.push({ key: `row-${rows.length}`, cells: [...currentRow] });
           currentRow = [];
         }
       } else {
@@ -69,7 +79,7 @@ export function DocsTable({ Columns, children, sortable = false, defaultSort = n
       while (currentRow.length < columnsPerRow) {
         currentRow.push("");
       }
-      rows.push([...currentRow]);
+      rows.push({ key: `row-${rows.length}`, cells: [...currentRow] });
     }
 
     return rows;
@@ -90,25 +100,18 @@ export function DocsTable({ Columns, children, sortable = false, defaultSort = n
   };
 
   const sortedRows = useMemo(() => {
-    if (!sortable || !sortConfig.key) return rawRows;
+    if (!sortable || sortConfig.key === null) return rawRows;
 
-    return [...rawRows].sort((a, b) => {
-      const aVal = extractTextContent(a[sortConfig.key]);
-      const bVal = extractTextContent(b[sortConfig.key]);
-
-      // Try to parse as numbers for numeric sorting
-      const aNum = parseFloat(aVal);
-      const bNum = parseFloat(bVal);
-      
-      let comparison = 0;
-      if (!isNaN(aNum) && !isNaN(bNum)) {
-        comparison = aNum - bNum;
-      } else {
-        comparison = aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
-      }
-
-      return sortConfig.direction === 'desc' ? -comparison : comparison;
-    });
+    const factor = sortConfig.direction === 'desc' ? -1 : 1;
+    // Array.prototype.sort is stable, so rows with equal values keep their order.
+    return [...rawRows].sort(
+      (a, b) =>
+        factor *
+        collator.compare(
+          extractTextContent(a.cells[sortConfig.key]).trim(),
+          extractTextContent(b.cells[sortConfig.key]).trim()
+        )
+    );
   }, [rawRows, sortConfig, sortable]);
 
   const handleSort = (columnIndex) => {
@@ -121,47 +124,61 @@ export function DocsTable({ Columns, children, sortable = false, defaultSort = n
     setSortConfig({ key: columnIndex, direction });
   };
 
-  const getSortIcon = (columnIndex) => {
-    if (!sortable) return '';
-    if (sortConfig.key !== columnIndex) return ' ↕';
-    return sortConfig.direction === 'asc' ? ' ↑' : ' ↓';
+  const ariaSort = (columnIndex) => {
+    if (!sortable || sortConfig.key !== columnIndex) return undefined;
+    return sortConfig.direction === 'desc' ? 'descending' : 'ascending';
   };
 
+  const sortedColumn = sortable && sortConfig.key !== null ? Columns[sortConfig.key] : null;
+
   return (
-    <table style={{ width: "100%", borderCollapse: "collapse" }}>
-      {Columns.length > 0 && (
-        <thead>
-          <tr>
-            {Columns.map((col, index) => (
-              <th 
-                key={index} 
-                style={{ 
-                  padding: "8px", 
-                  borderBottom: "2px solid #ddd", 
-                  textAlign: "left",
-                  cursor: sortable ? "pointer" : "default",
-                  userSelect: "none"
-                }}
-                onClick={() => handleSort(index)}
-              >
-                {col}{getSortIcon(index)}
-              </th>
-            ))}
-          </tr>
-        </thead>
+    <>
+      <table className={styles.table}>
+        {Columns.length > 0 && (
+          <thead>
+            <tr>
+              {Columns.map((col, index) => (
+                <th key={index} scope="col" className={styles.header} aria-sort={ariaSort(index)}>
+                  {sortable ? (
+                    <button
+                      type="button"
+                      className={styles.sortButton}
+                      aria-description="Sortable"
+                      onClick={() => handleSort(index)}
+                    >
+                      {col}
+                      <SortIcon />
+                    </button>
+                  ) : (
+                    col
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {sortedRows.map((row) => (
+            <tr key={row.key}>
+              {row.cells.map((cell, cellIndex) => (
+                <td key={cellIndex} className={styles.cell}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sortable && (
+        // One message per sort. The element is always rendered so screen
+        // readers already track it when the first message arrives.
+        <span role="status" className={styles.visuallyHidden}>
+          {sortedColumn
+            ? `Sorted by ${extractTextContent(sortedColumn)}, ${ariaSort(sortConfig.key)}, ${sortedRows.length} rows`
+            : ''}
+        </span>
       )}
-      <tbody>
-        {sortedRows.map((row, rowIndex) => (
-          <tr key={rowIndex}>
-            {row.map((cell, cellIndex) => (
-              <td key={cellIndex} style={{ padding: "16px 8px 0 8px", borderTop: "1px solid #ddd" }}>
-                {cell}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    </>
   );
 }
 

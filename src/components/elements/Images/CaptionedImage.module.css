@@ -10,6 +10,7 @@
 
 .title {
   margin-top: 0px;
+  margin-bottom: var(--ifm-paragraph-margin-bottom);
   font-size: 0.8em;
   text-align: start;
   font-weight: bold;

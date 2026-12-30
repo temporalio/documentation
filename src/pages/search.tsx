@@ -19,6 +19,7 @@ import {
   useReferenceSearch,
 } from '../theme/SearchBar/SdkReferenceResults';
 import { getLanguageLabel, getSectionLabel } from '../theme/SearchBar/sectionLabel';
+import { decodeHits } from '../theme/SearchBar/decodeHit';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY, ALGOLIA_INDEX_NAME } from '../constants/algolia';
 import '../theme/SearchBar/styles.css';
 
@@ -180,7 +181,7 @@ function SearchResultsList({
   promotedReferences: React.ReactNode[];
   relatedReferences: React.ReactNode[];
 }) {
-  const { items, isLastPage, showMore, sendEvent } = useInfiniteHits();
+  const { items, isLastPage, showMore, sendEvent } = useInfiniteHits({ transformItems: decodeHits });
   const { nbHits } = useStats();
   const sentinelRef = useRef<HTMLDivElement>(null);
 

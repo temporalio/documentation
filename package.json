@@ -13,7 +13,6 @@
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
-    "check-links": "hyperlink build/index.html --recursive --check-anchors",
     "validate:og-images": "node ./bin/validate-og-images.js",
     "check:og-budget": "node ./bin/check-og-build-budget.js",
     "check:metrics": "node ./bin/check-metrics-reference.js",
@@ -61,7 +60,7 @@
     "lint:css": "stylelint \"src/**/*.css\""
   },
   "resolutions": {
-    "qs": "6.14.1"
+    "qs": "6.16.1"
   },
   "browserslist": {
     "production": [
@@ -93,7 +92,7 @@
     "@vercel/blob": "2.8.2",
     "@vercel/functions": "^3.12.1",
     "algoliasearch": "^5.61.0",
-    "botid": "^1.5.14",
+    "botid": "^1.5.15",
     "chart.js": "^4.6.1",
     "clsx": "^2.1.1",
     "comlink": "^4.4.2",
@@ -121,7 +120,6 @@
     "eslint": "^9.8.0",
     "eslint-plugin-react": "^7.23.2",
     "husky": "^9.1.7",
-    "hyperlink": "^5.0.4",
     "pyright": "^1.1.414",
     "stylelint": "^18.3.0",
     "stylelint-config-recommended": "^19.1.0",

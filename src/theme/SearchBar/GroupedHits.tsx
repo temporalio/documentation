@@ -1,5 +1,6 @@
 import React, { type ReactNode, useId } from 'react';
 import { useHits } from 'react-instantsearch';
+import { decodeHits } from './decodeHit';
 import { Hit } from './Hit';
 import { SDK_LANGUAGES } from './SDKLanguageFilter';
 
@@ -14,7 +15,7 @@ export function GroupedHits({
   relatedReferences,
   ...props
 }: GroupedHitsProps & { leadCount?: number; promotedReferences: ReactNode[]; relatedReferences: ReactNode[] }) {
-  const { items, sendEvent } = useHits();
+  const { items, sendEvent } = useHits({ transformItems: decodeHits });
   const lead = leadCount === undefined ? items : items.slice(0, leadCount);
   const titleCounts = items.reduce((counts: Map<string, number>, hit: any) => {
     const title = hit.hierarchy?.[hit.type] || hit.hierarchy?.lvl1;
