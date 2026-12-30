@@ -8,7 +8,7 @@ import {
   type UseInfiniteHitsProps,
 } from 'react-instantsearch';
 import { ALGOLIA_SDK_REFERENCE_INDEX_NAME } from '../../constants/algolia';
-import { Hit } from './Hit';
+import { Hit, searchOptionId } from './Hit';
 import { ExternalSiteIcon } from './Icons';
 import { SDKS } from '../../constants/sdks';
 import { trackSearchClick } from './trackSearchEvent';
@@ -139,8 +139,14 @@ function ReferenceHeading({
   modal?: boolean;
 }) {
   return (
-    <div className={modal ? 'custom-search-section-header sdk-reference-heading' : 'sdk-reference-heading'}>
-      <h2 id={titleId}>{group.label} SDK reference</h2>
+    <div
+      className={modal ? 'custom-search-section-header sdk-reference-heading' : 'sdk-reference-heading'}
+      role={modal ? 'presentation' : undefined}
+    >
+      {/* In the modal this labels a group inside a listbox, which can't hold a heading. */}
+      <h2 id={titleId} role={modal ? 'presentation' : undefined}>
+        {group.label} SDK reference
+      </h2>
       <span className="sdk-reference-host">{group.hostname}</span>
     </div>
   );
@@ -172,10 +178,11 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
   const hasMore = visibleHits.length < items.length || !isLastPage;
 
   if (modal) {
+    const moreOptionKey = `more-${group.id}`;
     return (
-      <section className="custom-search-section sdk-reference-modal" aria-labelledby={titleId}>
+      <div className="custom-search-section sdk-reference-modal" role="group" aria-labelledby={titleId}>
         <ReferenceHeading group={group} titleId={titleId} modal />
-        <div className="custom-search-section-hits">
+        <div className="custom-search-section-hits" role="none">
           {visibleHits.map((hit) => (
             <Hit
               key={hit.objectID}
@@ -191,8 +198,16 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
           ))}
         </div>
         {hasMore && (
+          // An option, not a plain link, so the arrow keys reach it. It uses
+          // data-search-option rather than data-search-hit-id so analytics
+          // doesn't count it as a result.
           <a
             className="sdk-reference-more"
+            id={searchOptionId(moreOptionKey)}
+            role="option"
+            aria-selected={modal.selectedHitId === moreOptionKey}
+            tabIndex={-1}
+            data-search-option={moreOptionKey}
             href={`/search?q=${encodeURIComponent(query)}#${id}`}
             onClick={(event) => {
               analytics?.moreResults(group.id, 'open_search_page');
@@ -205,7 +220,7 @@ function ReferenceHits({ group, query, modal }: ReferenceResultsProps) {
             See more {group.label} results
           </a>
         )}
-      </section>
+      </div>
     );
   }
 

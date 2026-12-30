@@ -1,4 +1,5 @@
 <title>Docs Slack Triage</title>
+<meta name="claude:search" content="A triage queue of Slack threads that report problems with the Temporal docs. Each card shows the status, confidence, evidence, proposed fix, and any pull request. Sort by when the thread last had a message, filter by confidence or pull request state, and claim, dismiss, or request a draft PR.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -58,7 +59,16 @@ h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; te
 }
 .tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .tab .n { font-family: var(--font-mono); font-size: 0.78rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
-.tab:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tab:focus-visible, button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.filters label { display: grid; gap: 3px; font-size: 0.85rem; color: var(--muted); }
+.filters select {
+  font: inherit; font-size: 1rem; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; min-height: 38px; max-width: 100%;
+}
+.filters select.on { border-color: var(--accent); background: var(--accent-soft); }
+.filters .btn { min-height: 38px; }
+.count { color: var(--muted); font-size: 0.85rem; margin: 0; flex-basis: 100%; }
 #list { display: grid; gap: 14px; }
 .card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px;
@@ -71,6 +81,7 @@ h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; te
   font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
   padding: 2px 8px; border-radius: 4px; white-space: nowrap;
 }
+.p-fail { background: var(--act); color: var(--surface); }
 .p-act { background: var(--act-soft); color: var(--act); }
 .p-watch { background: var(--watch-soft); color: var(--watch); }
 .p-closed { background: var(--closed-soft); color: var(--closed); }
@@ -100,6 +111,8 @@ a { color: var(--accent); }
 .empty { background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 28px 20px; color: var(--muted); display: grid; gap: 6px; }
 .empty strong { color: var(--fg); font-weight: 600; }
 .note { font-size: 0.85rem; color: var(--act); margin: 0; }
+.req { margin: 0; font-size: 0.88rem; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 6px 10px; max-width: 68ch; overflow-wrap: anywhere; }
+.req.warn { color: var(--act); background: var(--act-soft); }
 .toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 0.85rem; }
 @media (prefers-reduced-motion: no-preference) { .card { transition: border-color 0.15s; } }
 </style>
@@ -112,6 +125,35 @@ a { color: var(--accent); }
     <p class="note" id="note" hidden></p>
   </header>
   <nav class="bar" id="tabs" aria-label="Filter threads"></nav>
+  <section class="filters" aria-label="Sort and filter">
+    <label for="f-sort">Sort by
+      <select id="f-sort">
+        <option value="updated">Thread updated, newest</option>
+        <option value="updated-asc">Thread updated, oldest</option>
+        <option value="started">Thread started, newest</option>
+        <option value="checked">Last checked by triage</option>
+      </select>
+    </label>
+    <label for="f-conf">Confidence
+      <select id="f-conf">
+        <option value="all">Any</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+        <option value="none">Not rated</option>
+      </select>
+    </label>
+    <label for="f-pr">Pull request
+      <select id="f-pr">
+        <option value="all">Any or none</option>
+        <option value="draft">Draft PR</option>
+        <option value="any">Any PR</option>
+        <option value="failed">PR failed to open</option>
+      </select>
+    </label>
+    <button class="btn" type="button" id="f-clear" hidden>Clear filters</button>
+    <p class="count" id="count" role="status"></p>
+  </section>
   <main id="list">
     <div class="empty">
       <strong>No threads yet</strong>
@@ -124,20 +166,34 @@ a { color: var(--accent); }
 <script>
 (() => {
   const GROUPS = {
-    act: { label: "Needs you", statuses: ["new", "pr-opened", "proposed", "clarify", "stalled"] },
+    act: { label: "Needs you", statuses: ["new", "pr-failed", "pr-opened", "proposed", "clarify", "stalled"] },
     mine: { label: "Mine", statuses: ["mine"] },
     watch: { label: "Watching", statuses: ["claimed", "docs-engaged"] },
     closed: { label: "Closed", statuses: ["resolved", "invalid", "out-of-scope", "dismissed"] },
+    all: { label: "All", statuses: [] },
   };
   const STATUS_LABEL = {
-    "new": "New", "pr-opened": "Draft PR opened", "proposed": "Fix proposed", "clarify": "Needs clarification",
+    "new": "New", "pr-opened": "PR opened", "pr-failed": "PR failed to open", "proposed": "Fix proposed", "clarify": "Needs clarification",
     "stalled": "Stalled", "mine": "Mine", "claimed": "Claimed", "docs-engaged": "Docs engaged",
     "resolved": "Resolved", "invalid": "Not a docs issue", "out-of-scope": "Out of scope", "dismissed": "Dismissed",
   };
   const PILL = { act: "p-act", mine: "p-mine", watch: "p-watch", closed: "p-closed" };
+  const QUEUE_URL = "https://claude.ai/artifact/EecGnHRtt8kSZBYE2jUkJg";
+  const MAX_ATTEMPTS = 5; // Matches the retry limit in SKILL.md section 6b.
+  const PR_LABEL = { draft: "Draft PR", open: "Open PR", merged: "Merged PR", closed: "Closed PR" };
+  const DRAFTABLE = ["proposed", "stalled", "mine"];
+  const prPrompt = (r) => [
+    "Run the docs-slack-triage skill in .claude/skills/docs-slack-triage/SKILL.md with `--from-proposal " + r.id + "`.",
+    "Read SKILL.md and its references first and follow them exactly.",
+    "The triage queue is " + QUEUE_URL + "; use the ArtifactData tool for it, and load deferred tools with ToolSearch.",
+    "Use `gh api` for GitHub, never `gh pr` or `gh issue`. Never post to Slack.",
+    "Never put Slack links, quotes, names, or channel names in anything written to GitHub.",
+  ].join("\n");
   const groupOf = (s) => Object.keys(GROUPS).find((g) => GROUPS[g].statuses.includes(s)) || "act";
 
   let db = null, rows = [], active = "act", canWrite = true, loaded = false;
+  const DEFAULTS = { sort: "updated", conf: "all", pr: "all" };
+  const view = Object.assign({}, DEFAULTS);
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
@@ -146,17 +202,82 @@ a { color: var(--accent); }
   const fmtDate = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
   const fmtTime = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 
+  const time = (iso) => { const t = Date.parse(iso || ""); return isNaN(t) ? 0 : t; };
+  const updatedAt = (r) => time(r.thread_updated) || time(r.thread_started);
+  // Rows written before pr_state existed: a pr-opened row was opened as a draft.
+  const prState = (r) => !r.pr_url ? null : r.pr_state || (r.status === "pr-opened" ? "draft" : "unknown");
+  const attempts = (r) => Number(r.pr_attempts) || 0;
+  const SORTS = {
+    "updated": (a, b) => updatedAt(b) - updatedAt(a),
+    "updated-asc": (a, b) => updatedAt(a) - updatedAt(b),
+    "started": (a, b) => time(b.thread_started) - time(a.thread_started),
+    "checked": (a, b) => time(b.last_checked) - time(a.last_checked),
+  };
+  const matches = (r) =>
+    (view.conf === "all" || (r.confidence || "none") === view.conf) &&
+    (view.pr === "all" || (view.pr === "failed" ? r.status === "pr-failed" : view.pr === "any" ? !!r.pr_url : prState(r) === view.pr));
+  const inTab = (r, key) => key === "all" || groupOf(r.status) === key;
+  const filtered = () => view.conf !== "all" || view.pr !== "all";
+
   function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 1800); }
 
   function renderTabs() {
     const bar = $("tabs"); bar.replaceChildren();
     for (const [key, g] of Object.entries(GROUPS)) {
-      const n = rows.filter((r) => groupOf(r.status) === key).length;
+      const n = rows.filter((r) => inTab(r, key) && matches(r)).length;
       const b = el("button", "tab"); b.type = "button"; b.id = "tab-" + key;
       b.setAttribute("aria-pressed", String(active === key));
       b.append(el("span", null, g.label), el("span", "n", n));
       b.addEventListener("click", () => { active = key; try { localStorage.setItem("tab", key); } catch (e) {} render(); });
       bar.append(b);
+    }
+  }
+
+  function renderFilters() {
+    for (const k of Object.keys(DEFAULTS)) {
+      const s = $("f-" + k); s.value = view[k];
+      s.classList.toggle("on", k !== "sort" && view[k] !== DEFAULTS[k]);
+    }
+    $("f-clear").hidden = !filtered();
+  }
+
+  function setView(patch) {
+    Object.assign(view, patch);
+    try { localStorage.setItem("view", JSON.stringify(view)); } catch (e) {}
+    render();
+  }
+  const clearFilters = () => setView({ conf: "all", pr: "all" });
+
+  async function retryPr(r) {
+    if (!db) return;
+    try {
+      await db.collection("threads").doc(r.id).update({ pr_attempts: 0, user_updated: new Date().toISOString() });
+      toast("The next triage run will try again.");
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; render(); toast("You can view this queue but not change it"); }
+      else toast("Couldn't save. Try again in a moment.");
+    }
+  }
+
+  async function copyText(text, done) {
+    try { await navigator.clipboard.writeText(text); toast(done); return; } catch (e) {}
+    const ta = el("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); toast(ok ? done : "Couldn't copy. Your browser blocked the clipboard.");
+  }
+
+  async function setRequest(r, on) {
+    if (!db) return;
+    const now = new Date().toISOString();
+    const patch = on ? { pr_requested: true, pr_requested_at: now, pr_request_note: null, user_updated: now }
+      : { pr_requested: null, pr_requested_at: null, user_updated: now };
+    try {
+      await db.collection("threads").doc(r.id).update(patch);
+      toast(on ? "Requested. The next triage run opens the draft PR." : "Request canceled");
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; render(); toast("You can view this queue but not change it"); }
+      else toast("Couldn't save. Try again in a moment.");
     }
   }
 
@@ -183,7 +304,7 @@ a { color: var(--accent); }
     const g = groupOf(r.status);
     const c = el("article", "card" + (g === "act" ? " g-act" : g === "mine" ? " g-mine" : ""));
     const top = el("div", "top");
-    top.append(el("span", "pill " + PILL[g], STATUS_LABEL[r.status] || r.status || "New"));
+    top.append(el("span", "pill " + (r.status === "pr-failed" ? "p-fail" : PILL[g]), STATUS_LABEL[r.status] || r.status || "New"));
     top.append(el("h2", null, r.title || "Untitled thread"));
     if (r.confidence) top.append(el("span", "pill conf", r.confidence + " confidence"));
     c.append(top);
@@ -192,11 +313,19 @@ a { color: var(--accent); }
     meta.append(el("span", null, (r.private ? "Private: " : "#") + (r.channel || "unknown channel")));
     if (r.reporter) meta.append(el("span", null, "Reported by " + r.reporter));
     if (r.thread_started) meta.append(el("span", null, "Started " + fmtDate(r.thread_started)));
+    if (r.thread_updated) meta.append(el("span", null, "Updated " + fmtTime(r.thread_updated)));
     if (r.last_checked) meta.append(el("span", null, "Checked " + fmtTime(r.last_checked)));
     c.append(meta);
 
     if (r.summary) c.append(el("p", "summary", r.summary));
     if (r.claimed_by) c.append(section("Already claimed by", el("p", "summary", r.claimed_by)));
+    if (r.status === "pr-failed") {
+      const n = attempts(r);
+      c.append(el("p", "req warn", "The draft PR didn't open" + (r.pr_failed_at ? " on " + fmtTime(r.pr_failed_at) : "") + ": " + (r.pr_error || "no error was recorded") + ". "
+        + (n >= MAX_ATTEMPTS ? "Triage stopped after " + n + " runs. Choose Retry to start again." : "The next scheduled run tries again (" + n + " of " + MAX_ATTEMPTS + " runs used).")));
+    }
+    if (r.pr_requested && !r.pr_url && r.status !== "pr-failed") c.append(el("p", "req", "Draft PR requested " + fmtTime(r.pr_requested_at) + ". The next scheduled triage run opens it and links it here."));
+    if (r.pr_request_note && !r.pr_url) c.append(el("p", "req warn", "No draft PR from the last request: " + r.pr_request_note));
 
     const hasDetail = (r.pages && r.pages.length) || (r.evidence && r.evidence.length) || r.proposal || r.slack_reply;
     if (hasDetail) {
@@ -226,6 +355,29 @@ a { color: var(--accent); }
       });
       actions.append(b);
     }
+    if (r.status === "pr-failed" && !r.pr_url) {
+      if (canWrite && db && !r.locked && attempts(r) >= MAX_ATTEMPTS) {
+        const t = el("button", "btn", "Retry"); t.type = "button";
+        t.title = "Have the next scheduled triage run try to open this PR again";
+        t.addEventListener("click", () => retryPr(r)); actions.append(t);
+      }
+      const p = el("button", "btn", "Copy retry prompt"); p.type = "button";
+      p.title = "Copy a prompt for Claude Code that retries this PR now";
+      p.addEventListener("click", () => copyText(prPrompt(r), "Retry prompt copied. Paste it into Claude Code in the docs repo."));
+      actions.append(p);
+    }
+    if (r.proposal && !r.pr_url && DRAFTABLE.includes(r.status)) {
+      const p = el("button", "btn", "Copy PR prompt"); p.type = "button";
+      p.title = "Copy a prompt for Claude Code that opens a draft PR from this proposal now";
+      p.addEventListener("click", () => copyText(prPrompt(r), "PR prompt copied. Paste it into Claude Code in the docs repo."));
+      actions.append(p);
+      if (canWrite && db && !r.locked) {
+        const q = el("button", "btn", r.pr_requested ? "Cancel PR request" : "Request draft PR"); q.type = "button";
+        q.title = r.pr_requested ? "Stop the next triage run from opening a PR for this row" : "Have the next scheduled triage run open a draft PR from this proposal";
+        q.addEventListener("click", () => setRequest(r, !r.pr_requested));
+        actions.append(q);
+      }
+    }
     if (canWrite && db) {
       if (r.locked) {
         const b = el("button", "btn", "Reopen"); b.type = "button"; b.addEventListener("click", () => setStatus(r, "reopen")); actions.append(b);
@@ -236,7 +388,8 @@ a { color: var(--accent); }
       }
     }
     const links = el("div", "links");
-    if (r.pr_url) links.append(link(r.pr_url, "Draft PR"));
+    if (r.pr_url) links.append(link(r.pr_url, PR_LABEL[prState(r)] || "Pull request"));
+    else if (r.status === "pr-failed" && r.pr_branch) links.append(link("https://github.com/temporalio/documentation/compare/main..." + r.pr_branch + "?expand=1", "Open the PR by hand"));
     if (r.url) links.append(link(r.url, "Open thread in Slack"));
     actions.append(links);
     c.append(actions);
@@ -244,15 +397,21 @@ a { color: var(--accent); }
   }
 
   function render() {
-    renderTabs();
+    renderTabs(); renderFilters();
     const list = $("list");
     if (!loaded) return;
-    const shown = rows.filter((r) => groupOf(r.status) === active)
-      .sort((a, b) => String(b.last_checked || "").localeCompare(String(a.last_checked || "")));
+    const tabRows = rows.filter((r) => inTab(r, active));
+    const shown = tabRows.filter(matches).sort(SORTS[view.sort]);
+    $("count").textContent = filtered() ? "Showing " + shown.length + " of " + tabRows.length + " in " + GROUPS[active].label : "";
     if (!shown.length) {
       const e = el("div", "empty");
-      e.append(el("strong", null, rows.length ? "Nothing in " + GROUPS[active].label : "No threads yet"));
-      e.append(el("span", null, rows.length ? "Threads move here as their status changes." : "Each triage run adds one row per Slack thread it checks. Threads that need you appear here first."));
+      if (tabRows.length) {
+        const b = el("button", "btn", "Clear filters"); b.type = "button"; b.style.justifySelf = "start"; b.addEventListener("click", clearFilters);
+        e.append(el("strong", null, "No threads in " + GROUPS[active].label + " match these filters"), b);
+      } else {
+        e.append(el("strong", null, rows.length ? "Nothing in " + GROUPS[active].label : "No threads yet"));
+        e.append(el("span", null, rows.length ? "Threads move here as their status changes." : "Each triage run adds one row per Slack thread it checks. Threads that need you appear here first."));
+      }
       list.replaceChildren(e); return;
     }
     list.replaceChildren(...shown.map(card));
@@ -269,7 +428,13 @@ a { color: var(--accent); }
   }
 
   try { const t = localStorage.getItem("tab"); if (t && GROUPS[t]) active = t; } catch (e) {}
-  renderTabs();
+  try {
+    const v = JSON.parse(localStorage.getItem("view") || "{}");
+    for (const k of Object.keys(DEFAULTS)) if ([...$("f-" + k).options].some((o) => o.value === v[k])) view[k] = v[k];
+  } catch (e) {}
+  for (const k of Object.keys(DEFAULTS)) $("f-" + k).addEventListener("change", (e) => setView({ [k]: e.target.value }));
+  $("f-clear").addEventListener("click", clearFilters);
+  renderTabs(); renderFilters();
 
   (async () => {
     db = await claude.use("db");
