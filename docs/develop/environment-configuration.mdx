@@ -489,6 +489,23 @@ public class LoadFromFile {
 ```
 
   </SdkTabs.Java>
+  <SdkTabs.PHP>
+
+To load the `default` profile along with any environment variables in PHP, use the `ConfigClient::load()` method from
+the `Temporal\Common\EnvConfig` namespace. The profile's `toServiceClient()` and `toClientOptions()` methods return the
+arguments for `WorkflowClient::create()`. To read a TOML file, install the `internal/toml` Composer package.
+
+{/* SNIPSTART php-envconfig-load-default */}
+[php-sandbox/develop/environment-configuration/EnvConfigExamples.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/environment-configuration/EnvConfigExamples.php)
+```php
+// Load the "default" profile from the default location and the environment variables.
+$profile = ConfigClient::load();
+
+$client = WorkflowClient::create($profile->toServiceClient(), $profile->toClientOptions());
+```
+{/* SNIPEND */}
+
+  </SdkTabs.PHP>
 </SdkTabs>
 
 ## Load configuration from a custom path
@@ -848,5 +865,26 @@ public class LoadFromFile {
 ```
 
 </SdkTabs.Java>
+
+<SdkTabs.PHP>
+
+To load a specific profile from a custom path in PHP, pass the `profileName` and `configFile` arguments to
+`ConfigClient::load()`. Reading the file requires the `internal/toml` Composer package.
+
+{/* SNIPSTART php-envconfig-load-from-file */}
+[php-sandbox/develop/environment-configuration/EnvConfigExamples.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/environment-configuration/EnvConfigExamples.php)
+```php
+// Load the "staging" profile from a config.toml file next to this script.
+// Environment variables still take precedence over the file.
+$profile = ConfigClient::load(
+    profileName: 'staging',
+    configFile: __DIR__ . '/config.toml',
+);
+
+$client = WorkflowClient::create($profile->toServiceClient(), $profile->toClientOptions());
+```
+{/* SNIPEND */}
+
+</SdkTabs.PHP>
 
 </SdkTabs>

@@ -26,6 +26,8 @@ There are two primary Versioning methods that you can use:
 
 Temporal's [Worker Versioning](/production-deployment/worker-deployments/worker-versioning) feature allows you to tag your Workers and programmatically roll them out in Deployment Versions, so that old Workers can run old code paths and new Workers can run new code paths. This way, you can pin your Workflows to specific revisions, avoiding the need for patching.
 
+To turn on Worker Versioning for a PHP Worker, set `WorkerDeploymentOptions` in its `WorkerOptions`, as shown in [Configure a Worker for Versioning](/production-deployment/worker-deployments/worker-versioning/configure-worker). To keep a Workflow Type on the Deployment Version it started on, add `#[WorkflowVersioningBehavior(VersioningBehavior::Pinned)]` to its Workflow method, as shown in [Marking a Workflow Type as Pinned](/production-deployment/worker-deployments/worker-versioning/roll-out-and-pin#marking-a-workflow-type-as-pinned).
+
 ## Versioning with Patching {/* #php-sdk-patching-api */}
 
 ### Patching with `getVersion`

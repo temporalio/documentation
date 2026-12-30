@@ -117,6 +117,21 @@ var handle = await Client.StartWorkflowAsync(
 );
 ```
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<!--SNIPSTART php-priority-workflow-->
+[php-sandbox/develop/task-queue-priority-fairness/ClientExamples.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/ClientExamples.php)
+```php
+$workflow = $workflowClient->newWorkflowStub(
+    ChargeCustomerWorkflowInterface::class,
+    WorkflowOptions::new()
+        ->withWorkflowId('my-workflow-id')
+        ->withTaskQueue('my-task-queue')
+        ->withPriority(Priority::new(5)),
+);
+$workflowClient->start($workflow, '12345');
+```
+<!--SNIPEND-->
+</SdkTabs.PHP>
 </SdkTabs>
 
 You can set priority keys for an Activity within the SDK like so:
@@ -184,6 +199,20 @@ await Workflow.ExecuteActivityAsync(
   );
 ```
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<!--SNIPSTART php-priority-activity-->
+[php-sandbox/develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php)
+```php
+$activity = Workflow::newActivityStub(
+    MyActivityInterface::class,
+    ActivityOptions::new()
+        ->withStartToCloseTimeout('1 minute')
+        ->withPriority(Priority::new(3)),
+);
+yield $activity->doWork();
+```
+<!--SNIPEND-->
+</SdkTabs.PHP>
 </SdkTabs>
 
 You can set priority keys for a Child Workflow within the SDK like so:
@@ -242,6 +271,20 @@ await Workflow.ExecuteChildWorkflowAsync(
 );
 ```
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<!--SNIPSTART php-priority-child-workflow-->
+[php-sandbox/develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php)
+```php
+$child = Workflow::newChildWorkflowStub(
+    MyChildWorkflowInterface::class,
+    ChildWorkflowOptions::new()
+        ->withTaskQueue('child-task-queue')
+        ->withPriority(Priority::new(1)),
+);
+yield $child->run();
+```
+<!--SNIPEND-->
+</SdkTabs.PHP>
 </SdkTabs>
 
 ## Task Queue Fairness
@@ -533,6 +576,49 @@ var handle = await Client.StartWorkflowAsync(
 ```
 </AnnotatedCode>
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<AnnotatedCode
+  annotations={[
+    {
+      label: 'Priority key',
+      description:
+        'Priority key in the range [1, 5]. Lower values run first. If unset, Tasks default to priority 3.',
+      lines: [8],
+    },
+    {
+      label: 'Fairness key',
+      description:
+        'Groups Tasks into a virtual queue (for example, by tenant or workload type) so no single group monopolizes the Task Queue.',
+      lines: [9],
+    },
+    {
+      label: 'Fairness weight',
+      description:
+        'Relative dispatch weight for this fairness key. Default is 1.0. Higher weights get a larger share of dispatches.',
+      lines: [10],
+    },
+  ]}
+>
+<!--SNIPSTART php-fairness-workflow-->
+[php-sandbox/develop/task-queue-priority-fairness/ClientExamples.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/ClientExamples.php)
+```php
+$workflow = $workflowClient->newWorkflowStub(
+    ChargeCustomerWorkflowInterface::class,
+    WorkflowOptions::new()
+        ->withWorkflowId('my-workflow-id')
+        ->withTaskQueue('my-task-queue')
+        ->withPriority(
+            Priority::new()
+                ->withPriorityKey(1)
+                ->withFairnessKey('a-key')
+                ->withFairnessWeight(3.14),
+        ),
+);
+$workflowClient->start($workflow, '12345');
+```
+<!--SNIPEND-->
+</AnnotatedCode>
+</SdkTabs.PHP>
 </SdkTabs>
 
 You can set fairness keys and weights for an Activity within the SDK like so:
@@ -621,6 +707,25 @@ await Workflow.ExecuteActivityAsync(
 );
 ```
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<!--SNIPSTART php-fairness-activity-->
+[php-sandbox/develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php)
+```php
+$activity = Workflow::newActivityStub(
+    MyActivityInterface::class,
+    ActivityOptions::new()
+        ->withStartToCloseTimeout('1 minute')
+        ->withPriority(
+            Priority::new()
+                ->withPriorityKey(1)
+                ->withFairnessKey('a-key')
+                ->withFairnessWeight(3.14),
+        ),
+);
+yield $activity->doWork();
+```
+<!--SNIPEND-->
+</SdkTabs.PHP>
 </SdkTabs>
 
 You can set fairness keys and weights for a Child Workflow within the SDK like so:
@@ -702,6 +807,25 @@ await Workflow.ExecuteChildWorkflowAsync(
 );
 ```
 </SdkTabs.DotNet>
+<SdkTabs.PHP>
+<!--SNIPSTART php-fairness-child-workflow-->
+[php-sandbox/develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php)
+```php
+$child = Workflow::newChildWorkflowStub(
+    MyChildWorkflowInterface::class,
+    ChildWorkflowOptions::new()
+        ->withTaskQueue('child-task-queue')
+        ->withPriority(
+            Priority::new()
+                ->withPriorityKey(1)
+                ->withFairnessKey('a-key')
+                ->withFairnessWeight(3.14),
+        ),
+);
+yield $child->run();
+```
+<!--SNIPEND-->
+</SdkTabs.PHP>
 </SdkTabs>
 
 Tasks that do not have a `fairness_key` set are grouped together under an implicit empty-string key. All unkeyed Tasks share this single default bucket and participate in the same round-robin dispatch alongside named fairness keys, with a default weight of 1.0. This means Fairness adoption can be incremental: you can assign fairness keys to some tenants but not others. Unkeyed Tasks do not bypass Fairness; they compete as one group alongside all explicitly keyed Tasks.

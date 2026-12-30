@@ -294,4 +294,44 @@ If you run Pinned Workflows that use Local Activities on Workers that default to
 :::
 
 </SdkTabs.Ruby>
+<SdkTabs.PHP>
+<AnnotatedCode
+  annotations={[
+    {
+      label: 'UseVersioning',
+      description:
+        'Enables Worker Versioning for this Worker so Tasks are matched to Deployment Versions.',
+      lines: [6],
+    },
+    {
+      label: 'Version',
+      description:
+        'Identifies the revision this Worker may execute: a deployment name plus a Build ID.',
+      lines: [7],
+    },
+    {
+      label: 'Default Versioning Behavior',
+      description:
+        'Optional. If unset, you must set the Versioning Behavior on each Workflow. Otherwise default to Pinned or Auto-Upgrade.',
+      lines: [8],
+    },
+  ]}
+>
+<!--SNIPSTART php-worker-versioning-configure-worker-->
+[php-sandbox/production-deployment/worker-versioning/worker.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/production-deployment/worker-versioning/worker.php)
+```php
+$buildId = \getenv('MY_BUILD_ID') ?: throw new \RuntimeException('Set MY_BUILD_ID');
+$worker = $factory->newWorker(
+    'my-task-queue',
+    WorkerOptions::new()->withDeploymentOptions(
+        WorkerDeploymentOptions::new()
+            ->withUseVersioning(true)
+            ->withVersion(WorkerDeploymentVersion::new('llm_srv', $buildId))
+            ->withDefaultVersioningBehavior(VersioningBehavior::AutoUpgrade),
+    ),
+);
+```
+<!--SNIPEND-->
+</AnnotatedCode>
+</SdkTabs.PHP>
 </SdkTabs>
