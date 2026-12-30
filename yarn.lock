@@ -4896,10 +4896,10 @@ boolbase@^1.0.0:
   resolved "https://registry.npmjs.org/boolbase/-/boolbase-1.0.0.tgz"
   integrity sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==
 
-botid@^1.5.14:
-  version "1.5.14"
-  resolved "https://registry.yarnpkg.com/botid/-/botid-1.5.14.tgz#0ed7b2b077c7db68b778290d28b7b594d8e83a76"
-  integrity sha512-pnT8xJ8U6mRV2EIrQGI7hxxA8P7J4xqa9Z1EdT7hDKKtWeZXYVKvDg/mg8A9uK8K9b/DtOFtAsHm52kXpe/lqA==
+botid@^1.5.15:
+  version "1.5.15"
+  resolved "https://registry.yarnpkg.com/botid/-/botid-1.5.15.tgz#b58d1d18a97f68952d9464215c3bb1962ce56f8b"
+  integrity sha512-5tbD5C1YlNQFx+bQX0Qb3knmTcv8GuMRSpcKQ7wEM2mj7JOTu+JNQXIcWo5+qrrWCdfz2VLbpSLR5TMrK3VNmw==
 
 boxen@^6.2.1:
   version "6.2.1"
