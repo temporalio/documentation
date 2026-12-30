@@ -317,6 +317,32 @@ if __name__ == "__main__":
 ```
 <!--SNIPEND-->
 
+When a [time zone's rules change](/schedule#time-zones), call `update()` and return the Schedule unchanged from the callback to apply the new rules right away.
+
+<!--SNIPSTART python-schedules-refresh-time-zone {"highlightedLines": "10-14"}-->
+[python-sandbox/workflows/schedules/refresh_time_zone.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/workflows/schedules/refresh_time_zone.py)
+```py {10-14}
+import asyncio
+
+from temporalio.client import Client, ScheduleUpdate, ScheduleUpdateInput
+
+
+async def main():
+    client = await Client.connect("localhost:7233")
+    handle = client.get_schedule_handle("workflow-schedule-id")
+
+    async def keep_schedule(input: ScheduleUpdateInput) -> ScheduleUpdate:
+        # Return the Schedule unchanged to apply the current time zone rules.
+        return ScheduleUpdate(schedule=input.description.schedule)
+
+    await handle.update(keep_schedule)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+<!--SNIPEND-->
+
 ## Temporal Cron Jobs {/* #temporal-cron-jobs */}
 
 :::caution Cron support is not recommended
