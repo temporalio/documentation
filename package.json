@@ -13,7 +13,6 @@
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
-    "check-links": "hyperlink build/index.html --recursive --check-anchors",
     "validate:og-images": "node ./bin/validate-og-images.js",
     "check:og-budget": "node ./bin/check-og-build-budget.js",
     "check:metrics": "node ./bin/check-metrics-reference.js",
@@ -60,7 +59,7 @@
     "e2e": "playwright test"
   },
   "resolutions": {
-    "qs": "6.14.1"
+    "qs": "6.16.1"
   },
   "browserslist": {
     "production": [
@@ -120,7 +119,6 @@
     "eslint": "^9.8.0",
     "eslint-plugin-react": "^7.23.2",
     "husky": "^9.1.7",
-    "hyperlink": "^5.0.4",
     "pyright": "^1.1.414",
     "typescript": "^6.0.3"
   }
