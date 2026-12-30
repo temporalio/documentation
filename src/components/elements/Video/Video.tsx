@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Head from '@docusaurus/Head';
 import styles from './Video.module.css';
 
@@ -26,6 +26,28 @@ export interface VideoProps {
  */
 export default function Video({ videoId, title, maxWidth, priority = false }: VideoProps): JSX.Element {
   const [isPlaying, setIsPlaying] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // The play button unmounts when the iframe replaces it, which would drop
+  // keyboard focus to the page body. Move focus to the player instead.
+  useEffect(() => {
+    if (isPlaying) {
+      iframeRef.current?.focus();
+    }
+  }, [isPlaying]);
+
+  // Focusing the iframe element before YouTube's document loads isn't enough:
+  // Chrome keeps focus on the element but doesn't pass it into the document
+  // that loads afterwards, so Space scrolls this page instead of pausing the
+  // video. Once the player loads, focus its window, unless the user has
+  // already moved focus elsewhere. focus() is one of the few methods allowed
+  // on a cross-origin window.
+  const handleLoad = () => {
+    const iframe = iframeRef.current;
+    if (iframe && document.activeElement === iframe) {
+      iframe.contentWindow?.focus();
+    }
+  };
 
   return (
     <div
@@ -40,6 +62,8 @@ export default function Video({ videoId, title, maxWidth, priority = false }: Vi
       <div className={styles.aspectBox}>
         {isPlaying ? (
           <iframe
+            ref={iframeRef}
+            onLoad={handleLoad}
             className={styles.iframe}
             src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`}
             title={title}

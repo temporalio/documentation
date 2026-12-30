@@ -1,0 +1,69 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.header {
+  padding: 8px;
+  border-bottom: 2px solid #ddd;
+  text-align: start;
+}
+
+/* A sortable header's button fills the cell and supplies the padding. */
+.header:has(> .sortButton) {
+  padding: 0;
+}
+
+.sortButton {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  inline-size: 100%;
+  min-block-size: 24px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.sortIcon {
+  flex: none;
+}
+
+.sortUp,
+.sortDown {
+  opacity: 0.35;
+}
+
+.header[aria-sort='ascending'] .sortUp,
+.header[aria-sort='descending'] .sortDown {
+  opacity: 1;
+}
+
+.header[aria-sort='ascending'] .sortDown,
+.header[aria-sort='descending'] .sortUp {
+  opacity: 0;
+}
+
+.cell {
+  padding: 16px 8px 0 8px;
+  border-top: 1px solid #ddd;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
