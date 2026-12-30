@@ -102,16 +102,25 @@ img.zoomable:focus-visible {
    falling back to the default 300x150 replaced-element size, ignoring our
    intended sizing entirely. */
 .modalSvgWrapper {
+  box-sizing: border-box;
   display: flex;
   width: 100%;
   max-height: 90vh;
+  padding: 16px;
+  /* Diagrams have a transparent background and theme-colored text, so without
+     an opaque backing the dark backdrop shows through and light-theme labels
+     become unreadable. Same treatment as .modalImage. */
+  background-color: var(--ifm-background-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   cursor: zoom-out;
 }
 
 .modalSvgWrapper svg {
   width: 100%;
   height: auto;
-  max-height: 90vh;
+  /* The wrapper's padding comes out of its 90vh cap. */
+  max-height: calc(90vh - 32px);
   object-fit: contain;
 }
 

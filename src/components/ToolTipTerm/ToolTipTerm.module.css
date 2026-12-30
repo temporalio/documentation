@@ -1,0 +1,79 @@
+/* Looks like an underlined term in the sentence, but is a button. */
+.term {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5856e7;
+  font: inherit;
+  font-weight: bold;
+  text-decoration: underline;
+  cursor: help;
+}
+
+:global([data-theme='dark']) .term {
+  /* #5856e7 is 3.2:1 on the dark background; this is 5.9:1. */
+  color: #8f8df0;
+}
+
+.term:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+/* A native popover centers itself in the viewport (inset: 0; margin: auto).
+   Don't set display here: it would override the closed state. */
+.card {
+  width: 80%;
+  max-width: 300px;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #5e5e5e, #222222);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  color: #edeff0;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.heading {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.body {
+  display: block;
+  padding: 0 8px;
+}
+
+.paragraph {
+  display: block;
+}
+
+.paragraph + .paragraph {
+  margin-top: 0.75em;
+}
+
+.body a {
+  color: #4d90fe;
+  text-decoration: underline;
+}
+
+.done {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 2px solid #edeff0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #edeff0;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.done:focus-visible,
+.body a:focus-visible {
+  outline: 2px solid #edeff0;
+  outline-offset: 2px;
+}
