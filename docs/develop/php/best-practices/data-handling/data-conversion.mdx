@@ -72,7 +72,8 @@ final class MoneyPayloadConverter implements PayloadConverterInterface
 
     public function fromPayload(Payload $payload, Type $type)
     {
-        if ($type->getName() !== Money::class) {
+        // For Type::arrayOf(Money::class), getName() also returns Money.
+        if ($type->isArrayOf() || $type->getName() !== Money::class) {
             return $this->json->fromPayload($payload, $type);
         }
         return Money::parse($this->json->fromPayload($payload, Type::create(Type::TYPE_STRING)));

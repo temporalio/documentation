@@ -44,6 +44,7 @@ final class EncryptingDataConverter implements DataConverterInterface
     private const ENCODING = 'binary/encrypted';
     private const METADATA_KEY_ID = 'encryption-key-id';
     private const CIPHER = 'aes-256-gcm';
+    private const KEY_LENGTH = 32;
     private const NONCE_LENGTH = 12;
     private const TAG_LENGTH = 16;
 
@@ -61,6 +62,12 @@ final class EncryptingDataConverter implements DataConverterInterface
     ) {
         if (!isset($keys[$activeKeyId])) {
             throw new \InvalidArgumentException("No key with ID $activeKeyId");
+        }
+        // OpenSSL pads or truncates a key of the wrong length without an error.
+        foreach ($keys as $id => $key) {
+            if (\strlen($key) !== self::KEY_LENGTH) {
+                throw new \InvalidArgumentException("Key $id must be " . self::KEY_LENGTH . ' bytes');
+            }
         }
     }
 
