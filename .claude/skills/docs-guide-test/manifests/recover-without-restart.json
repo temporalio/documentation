@@ -2,7 +2,7 @@
   "guide": "docs/guides/recover-without-restart.mdx",
   "language": "typescript",
   "extract": {
-    "mode": "comment-header"
+    "mode": "concat-header"
   },
   "npm": {
     "@temporalio/activity": "^1.13.0",
@@ -19,16 +19,62 @@
     "typescript": "^5.6.3"
   },
   "driver_files": {
+    "src/guide-check.ts": "drivers/_shared/typescript/guide-check.ts",
     "src/check.ts": "drivers/recover-without-restart/check.ts"
   },
   "setup": [
-    "temporal operator search-attribute create --name LoanStatus --type Keyword",
-    "temporal operator search-attribute create --name FailedActivity --type Keyword"
+    {
+      "guide": "npm pkg set scripts.start"
+    },
+    {
+      "guide": "--name LoanStatus --type Keyword"
+    },
+    {
+      "guide": "curl -o public/index.html"
+    }
   ],
-  "worker": "ts-node src/worker.ts",
+  "worker": {
+    "guide": "npm start"
+  },
   "driver": [
-    "ts-node src/client.ts",
-    "ts-node src/check.ts"
+    {
+      "guide": "npm run web",
+      "background": true,
+      "wait_port": 3000
+    },
+    {
+      "guide": "npm run workflow"
+    },
+    "ts-node src/check.ts paused",
+    {
+      "run": "curl -sS -X POST http://localhost:3000/api/workflows/LOAN-009/fix -H 'Content-Type: application/json' -d '{\"key\":\"employerName\",\"value\":\"Acme Corp\"}'"
+    },
+    {
+      "guide": "--workflow-id LOAN-002 --name retry"
+    },
+    {
+      "guide": "--workflow-id LOAN-002 --name retry"
+    },
+    {
+      "guide": "LOAN-003/fix"
+    },
+    "ts-node src/check.ts fixed",
+    {
+      "guide": "temporal workflow list --query \"LoanStatus = 'PENDING_FIX'\""
+    },
+    {
+      "guide": "AND FailedActivity = 'runCreditCheck'\""
+    },
+    {
+      "guide": "api/workflows/search?failedActivity"
+    },
+    {
+      "guide": "--workflow-id LOAN-009 --name getState"
+    },
+    {
+      "guide": "fix-loan-009-ssn"
+    },
+    "ts-node src/check.ts closed"
   ],
   "startup_wait_seconds": 15,
   "driver_timeout_seconds": 120,
@@ -43,9 +89,10 @@
       "LOAN-003 paused status=PENDING_FIX failedActivity=orderAppraisal",
       "LOAN-009 paused status=PENDING_FIX failedActivity=verifyIncome",
       "visibility PENDING_FIX runCreditCheck: LOAN-002",
+      "{\"success\":true,\"message\":\"Fix sent: propertyAddress = 789 Pine Rd, Springfield\"}",
       "LOAN-002 result status=CLOSED fixes=1 completed=verifyIncome,runCreditCheck,orderAppraisal,performTitleSearch,underwrite,closeLoan"
     ],
     "driver_exit_zero": true
   },
-  "_notes": "Tests the published guide, whose files are complete blocks with `// src/...` headers (comment-header mode). The Step 'Add saga compensation' snippets have no header and aren't part of any file, so they're skipped. The guide never shows package.json or tsconfig.json; the harness scaffolds them, with dependencies taken from the source repo (temporal-sa/validated-pattern-keep-business-moving). The source repo doesn't list @temporalio/common, which client.ts, web-service.ts, and workflows.ts import; it's listed here explicitly. web-service.ts is extracted and type-checked but not run; the dashboard it serves lives only in the source repo. src/check.ts is harness-owned: it checks the guide's claims about each scenario (LOAN-001 completes, LOAN-002/003/009 pause at the stated Activity, the List Filter finds LOAN-002, a corrective Signal resumes LOAN-002, and a duplicate Signal id is dropped)."
+  "_notes": "The guide is in Code Sandwich form: each file starts with a block whose first line is a `// src/...` header, and the header-less blocks after it continue that file (concat-header mode). The Step 5 saga snippets are marked `excerpt` and skipped. Step 1's install block is left to the harness, which scaffolds the same package list from the npm fields here; its default tsconfig matches the one the guide shows. The source repo doesn't list @temporalio/common, which client.ts, web-service.ts, and workflows.ts import; the guide's Step 1 and this manifest both install it. Every other step runs the guide's own shell block: the npm scripts, the Search Attributes, the dashboard download, the Worker, the web service (in the background), the client, the Step 10 CLI Signal (twice, to check the duplicate is dropped) and fix-endpoint curl, and the Step 11 List Filters, search endpoint, Query, and LOAN-009's remaining Signals. The one exception is Step 10's dashboard click: a `run` step posts the same employerName fix to the fix endpoint the dashboard calls. src/check.ts is harness-owned and only reads state between those steps: `paused` after Step 9, `fixed` after Step 10, and `closed` after Step 11."
 }
