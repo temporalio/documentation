@@ -180,6 +180,8 @@ For example, `TEMPORAL_GRPC_META_SOME_KEY` sets the `some-key` header.
 
 ## Codec Server variables
 
+The PHP SDK doesn't support these settings. If either one is set, as an environment variable or a TOML key, the PHP SDK throws `CodecNotSupportedException` when it loads the configuration.
+
 ### `TEMPORAL_CODEC_ENDPOINT`
 
 Endpoint of a remote [Codec Server](/codec-server).
@@ -187,7 +189,7 @@ SDKs that read this variable don't apply the codec by default, so set it mainly 
 
 - TOML key: `profile.<name>.codec.endpoint`
 - CLI flag: `--codec-endpoint`
-- Read by: every client except Java and PHP. If it is set, the PHP SDK throws `CodecNotSupportedException`.
+- Read by: every client except Java
 
 ### `TEMPORAL_CODEC_AUTH`
 
@@ -195,7 +197,7 @@ Authorization header value sent to the remote Codec Server.
 
 - TOML key: `profile.<name>.codec.auth`
 - CLI flag: `--codec-auth`
-- Read by: every client except Java and PHP. If it is set, the PHP SDK throws `CodecNotSupportedException`.
+- Read by: every client except Java
 
 ## `temporal env` preset variables
 
