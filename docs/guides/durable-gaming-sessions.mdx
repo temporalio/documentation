@@ -149,7 +149,11 @@ This guide references the following roles:
 
 - **Python 3.11 or later**
 - **Temporal Python SDK (`temporalio`)** version 1.35.0 or later (`pip install "temporalio>=1.35.0"`)
-- **Temporal CLI** for running a local development server (`temporal server start-dev`)
+- **A Temporal Service**: the [Temporal CLI](/cli) development server, a self-hosted Temporal Service, or [Temporal Cloud](https://temporal.io/cloud)
+
+### Resources and access privileges
+
+- Permission to add custom Search Attributes to your Namespace (self-hosted Temporal Service or Temporal Cloud only)
 
 ### Required concepts
 
@@ -966,6 +970,7 @@ import concurrent.futures
 import logging
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
 from activities import (
@@ -987,7 +992,14 @@ logging.basicConfig(
 
 async def main() -> None:
     """Start a Worker that handles player session Workflows."""
-    client = await Client.connect("localhost:7233", namespace="default")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    logging.info(
+        "Connecting to %s, Namespace %s",
+        connect_config["target_host"],
+        connect_config.get("namespace", "default"),
+    )
+    client = await Client.connect(**connect_config)
 
     # Use a ThreadPoolExecutor for synchronous Activities.
     # Size the pool based on expected concurrent Activity executions.
@@ -1033,6 +1045,30 @@ The Worker configuration makes several deliberate choices:
 - **ThreadPoolExecutor sizing:** The `max_workers=100` setting supports up to 100 concurrent Activity executions. Size this based on the expected ratio of concurrent players to Activity execution time. If Activities are fast (under 100 milliseconds), fewer threads are needed. If Activities involve slower external service calls, increase the pool size.
 - **Concurrency limits:** `max_concurrent_workflow_tasks=200` and `max_concurrent_activities=100` prevent the Worker from being overwhelmed. These values should be tuned based on the Worker's available memory and CPU.
 
+The Worker reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
+
+To run the Worker locally, start the Temporal development server in one terminal.
+The `--search-attribute` flags register the three custom Search Attributes that the Workflow and the starter program set:
+
+```bash
+temporal server start-dev \
+  --search-attribute PlayerStatus=Keyword \
+  --search-attribute CurrentRoom=Keyword \
+  --search-attribute PlayerLevel=Int
+```
+
+To connect to a self-hosted Temporal Service or Temporal Cloud instead, set the address, Namespace, and credentials in the profile or environment variables.
+Then add the same three Search Attributes to that Namespace.
+On a self-hosted Temporal Service, run `temporal operator search-attribute create` as described in [Manage custom Search Attributes](/self-hosted-guide/visibility/custom-search-attributes#create-custom-search-attributes).
+On Temporal Cloud, follow [Add custom Search Attributes to a Namespace](/cloud/namespaces#custom-search-attributes).
+
+Start the Worker in a new terminal:
+
+```bash
+python worker.py
+```
+
 ### Phase 5: Start and interact with player sessions from a client
 
 Create a file named `starter.py`. This module demonstrates how a game backend API would start player sessions and send commands to them.
@@ -1050,6 +1086,7 @@ from temporalio.common import (
     SearchAttributePair,
     TypedSearchAttributes,
 )
+from temporalio.envconfig import ClientConfig
 
 from models import (
     CombatMoveRequest,
@@ -1174,7 +1211,9 @@ async def logout_player(
 
 async def main() -> None:
     """Demonstrate a complete player session lifecycle."""
-    client = await Client.connect("localhost:7233", namespace="default")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     # Start two player sessions
     await start_player_session(client, "alice", "Alice the Brave")
@@ -1213,17 +1252,17 @@ The client code demonstrates the two interaction patterns available to external 
 - **Signals** for fire-and-forget commands: `join_room`, `execute_move`, `logout`. The caller does not wait for the Workflow to process the Signal.
 - **Queries** for read-only state inspection: `get_player_state`. The caller reads the Workflow's current state without affecting its execution.
 
-### (Optional) Phase 6: Configure Search Attributes
-
-Before starting the Worker, register the custom Search Attributes with the Temporal Service. When using the Temporal CLI development server, run the following commands:
+The starter connects the same way the Worker does. With the Worker still running, run the starter in a new terminal:
 
 ```bash
-temporal operator search-attribute create --name PlayerStatus --type Keyword
-temporal operator search-attribute create --name CurrentRoom --type Keyword
-temporal operator search-attribute create --name PlayerLevel --type Int
+python starter.py
 ```
 
-Once registered, you can query running player sessions. For example, to find all players currently in room `dungeon-7`:
+The starter prints Alice's state after she joins `dungeon-7` and attacks Bob, showing a score of 35, `Room dungeon-7` as her location, and 2 total actions. It then logs out both players.
+
+### (Optional) Phase 6: Find player sessions with Search Attributes
+
+The Search Attributes you registered in Phase 4 let you find running player sessions. For example, to find all players currently in room `dungeon-7`:
 
 ```bash
 temporal workflow list --query 'PlayerStatus = "in_room" AND CurrentRoom = "dungeon-7"'
