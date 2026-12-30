@@ -1,7 +1,7 @@
 ---
 id: run-worker-process
 title: Run a Worker
-description: Shows how to run Worker processes with the PHP SDK
+description: "PHP Workers under RoadRunner: register Workflow and Activity Types, size and recycle the Activity process pool, reload code, and set feature flags."
 sidebar_label: Run a Worker
 toc_max_heading_level: 3
 tags:
@@ -25,7 +25,8 @@ For more information, see the [Worker tuning guide](/develop/worker-performance)
 
 A Worker Entity contains a Workflow Worker and/or an Activity Worker, which makes progress on Workflow Executions and Activity Executions, respectively.
 
-The [RoadRunner application server](https://roadrunner.dev/) will launch multiple Temporal PHP Worker processes based on provided `.rr.yaml` configuration.
+The [RoadRunner application server](https://roadrunner.dev/) starts PHP processes from your Worker script, based on the `.rr.yaml` configuration.
+See [How a PHP Worker runs under RoadRunner](#roadrunner-processes).
 
 Each Worker might connect to one or multiple Task Queues.
 Workers poll the _Temporal Service_ for tasks, perform those tasks, and communicate task execution results back to the _Temporal Service_.
@@ -175,3 +176,94 @@ after each activity invocation:
 $worker->registerActivityFinalizer(fn() => $kernel->shutdown());
 ```
 <!--SNIPEND-->
+
+## How a PHP Worker runs under RoadRunner {/* #roadrunner-processes */}
+
+RoadRunner's Temporal plugin connects to the Temporal Service and starts PHP processes from your Worker script in two
+pools:
+
+- One process runs every Workflow Task for every Task Queue that the Worker serves. A Workflow Task waits until that
+  process is free, so a slow Workflow Task delays the other Workflows on the Worker.
+- The Activity pool runs Activities and [Local Activities](/develop/php/activities/execution#local-activity). The
+  pool settings under `temporal.activities` in `.rr.yaml`, such as `num_workers`, `max_jobs`, and `supervisor`, apply
+  to this pool only.
+
+RoadRunner never replaces the Workflow process because of its memory use or the number of tasks it has run. If the
+Workflow process exits, RoadRunner restarts both pools.
+
+Don't write to `STDOUT` directly, for example with `fwrite(STDOUT, ...)`. RoadRunner reads its messages from each
+process's standard output, so it kills a process that writes there and the task fails. `echo`, `print`, and `var_dump`
+are safe: the RoadRunner worker library that the SDK uses sends them to standard error, which reaches the
+[RoadRunner log](/develop/php/platform/observability#default-logger).
+
+### Tune the Activity pool {/* #tune-activity-pool */}
+
+Set the Activity pool under `temporal.activities` in `.rr.yaml`.
+Use `max_jobs` or `supervisor.max_worker_memory` to replace an Activity process after a number of Activities or when it
+exceeds a memory limit, for example to contain a memory leak in Activity code.
+
+<!--SNIPSTART php-run-worker-tune-rr-yaml-->
+[php-sandbox/workers/run-worker-process/tuned.rr.yaml](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/workers/run-worker-process/tuned.rr.yaml)
+```yaml
+version: "3"
+
+rpc:
+  listen: tcp://127.0.0.1:6001
+
+server:
+  command: "php worker.php"
+
+temporal:
+  address: "127.0.0.1:7233"
+  activities:
+    # Activity worker processes. Defaults to the number of CPU cores.
+    num_workers: 4
+    # Replace an Activity worker process after it runs 500 Activities.
+    # Defaults to 0, which never replaces it.
+    max_jobs: 500
+    # How long an Activity waits for a free worker process. Defaults to 60s.
+    allocate_timeout: 60s
+    supervisor:
+      # Replace an Activity worker process that uses more than 256 MB.
+      max_worker_memory: 256
+```
+<!--SNIPEND-->
+
+### Load code changes {/* #load-code-changes */}
+
+RoadRunner loads your PHP code when it starts each process, so a running Worker keeps running the old code.
+After you change Workflow or Activity code, run `rr reset` from the directory that holds `.rr.yaml`, or restart
+RoadRunner. `rr reset` replaces every process in both pools.
+
+A reset doesn't make a change safe for Workflow Executions that are already running.
+The Workflow process replays their Event History with the new code, so change Workflow code with
+[Versioning](/develop/php/workflows/versioning).
+
+## Set feature flags {/* #feature-flags */}
+
+Static properties of `Temporal\Worker\FeatureFlags` turn SDK behavior changes on or off.
+Set them in your Worker script before you create the `WorkerFactory`:
+
+<!--SNIPSTART php-run-worker-feature-flags-->
+[php-sandbox/workers/run-worker-process/examples-worker.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/workers/run-worker-process/examples-worker.php)
+```php
+// Set feature flags before you create the WorkerFactory.
+FeatureFlags::$workflowDeferredHandlerStart = true;
+```
+<!--SNIPEND-->
+
+These flags change how Workflows run:
+
+- `$workflowDeferredHandlerStart` defaults to `false`. In PHP SDK 2.11.0 and later, set it to `true` so that the
+  Workflow method starts after the messages in the first Workflow Task are handled. See
+  [Use `#[WorkflowInit]`](/develop/php/workflows/message-passing#use-workflowinit-to-operate-on-workflow-input-before-any-handler-executes).
+- `$cancelAbandonedChildWorkflows` defaults to `true` in PHP SDK 2.16.0 and later, which cancels Child Workflows that
+  use `POLICY_ABANDON` when the parent is canceled. See
+  [Keep abandoned Child Workflows running](/develop/php/workflows/child-workflows#keep-abandoned-children).
+- `$readOnlyWorkflowCallbacks` defaults to `true` in PHP SDK 2.20.0 and later. When it's `true`, a Query handler, an
+  Update validator, a `Workflow::await()` condition, or a `Workflow::sideEffect()` callback that starts an Activity, a
+  Timer, or another command throws an `IllegalStateException`, because replay can't reproduce a command started from a
+  callback.
+
+For every flag, see the
+[`FeatureFlags` API reference](https://php.temporal.io/classes/Temporal-Worker-FeatureFlags.html).
