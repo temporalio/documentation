@@ -95,7 +95,7 @@ These run on every Vercel build rather than in GitHub Actions.
 | `plugins/og-image`            | Renders per-page Open Graph cards, cached by content hash                                                                    |
 | `plugins/cookbook-index`      | Supplies the recipe list/metadata `CookbookHome` and `CookbookDocItem` render — the landing page itself is a normal doc (`ai-cookbook/index.mdx`, written by `bin/write-ai-cookbook-index.js`) covered by `plugins/markdown-pages`/`plugins/og-image` like any other page |
 | `plugins/cloud-region-counts` | Counts regions from the region reference pages                                                                               |
-| `middleware.js`               | Serves the `.md` version of a page for `Accept: text/markdown`                                                               |
+| `middleware.js`               | Serves the `.md` version of a page for `Accept: text/markdown`. Skips paths with a file extension, such as `llms.txt`        |
 | `prebuild` / `postbuild`      | Syncs the AI cookbook, then verifies the preloaded font hash matches `vercel.json`                                           |
 
 ## Local

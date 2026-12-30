@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Highlight, Snippet } from 'react-instantsearch';
 import { useHistory } from '@docusaurus/router';
 import { PageIcon, AnchorIcon, ExternalSiteIcon, TreeBranch } from './Icons';
@@ -20,6 +20,12 @@ interface HitProps {
   referenceLanguage?: string;
   referencePromoted?: boolean;
   sendEvent: (eventType: string, hit: any, eventName: string) => void;
+}
+
+// The search input points aria-activedescendant at this id, so it must be
+// stable for a given hit and valid as an HTML id.
+export function searchOptionId(key: string): string {
+  return `search-option-${key.replace(/[^\w-]/g, '_')}`;
 }
 
 // Get the appropriate hierarchy attribute based on hit type
@@ -76,7 +82,6 @@ export function Hit({
 }: HitProps) {
   const history = useHistory();
   const analytics = useSearchAnalytics();
-  const hitRef = useRef<HTMLAnchorElement>(null);
 
   const hierarchyAttribute = getHierarchyAttribute(hit);
   const hierarchyPath = titleAttribute ? [] : getHierarchyPath(hit, hierarchyAttribute, parentTitle, showSinglePath);
@@ -103,16 +108,6 @@ export function Hit({
     onNavigate();
   };
 
-  // Scroll into view when selected
-  useEffect(() => {
-    if (isSelected && hitRef.current) {
-      hitRef.current.scrollIntoView({
-        block: 'nearest',
-        behavior: 'smooth',
-      });
-    }
-  }, [isSelected]);
-
   const hitClassName = [
     'custom-search-hit',
     isSelected ? 'custom-search-hit--selected' : '',
@@ -123,7 +118,7 @@ export function Hit({
 
   return (
     <a
-      ref={hitRef}
+      id={searchOptionId(hit.objectID)}
       href={hit.url || hit.objectID}
       onClick={handleClick}
       className={hitClassName}

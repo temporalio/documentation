@@ -80,8 +80,8 @@
 }
 
 .actionLink:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ifm-color-emphasis-800) 18%, transparent);
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
 }
 
 .actionIcon {

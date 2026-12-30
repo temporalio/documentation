@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useDoc } from '@docusaurus/plugin-content-docs/client';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-import { FaRegCopy, FaCheck, FaMarkdown } from 'react-icons/fa';
+import { FaRegCopy, FaCheck, FaMarkdown, FaExclamationTriangle } from 'react-icons/fa';
 import { SiClaude } from 'react-icons/si';
 import styles from './LLMActions.module.css';
 import { getMarkdownPath } from './markdownPath';
@@ -17,9 +17,33 @@ function OpenAIIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+type CopyState = 'idle' | 'copying' | 'copied' | 'failed';
+
+const COPY_LABELS: Record<CopyState, string> = {
+  idle: 'Copy for LLM',
+  copying: 'Copying…',
+  copied: 'Copied!',
+  failed: 'Copy failed',
+};
+
+const COPY_ANNOUNCEMENTS: Partial<Record<CopyState, string>> = {
+  copied: 'Copied page as Markdown',
+  failed: 'Copy failed, try again',
+};
+
+// VoiceOver skips a status message identical to the one before it, so a repeat
+// gets a no-break space, which isn't read aloud.
+let lastAnnouncement = '';
+
 export default function LLMActions() {
-  const [copied, setCopied] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [announcement, setAnnouncement] = useState('');
+  // The button stays enabled while copying: disabling it would drop keyboard
+  // focus to the page. This ref ignores clicks while a copy is in flight.
+  const inFlight = useRef(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
 
   const { metadata, frontMatter } = useDoc();
   const { permalink } = metadata;
@@ -30,8 +54,9 @@ export default function LLMActions() {
   // Clean Markdown is generated for every page at <permalink>.md by the
   // markdown-pages plugin (see readme/MARKDOWN_PIPELINE.md). These actions point at
   // that build output rather than the raw MDX source.
-  // NOTE: the .md files only exist after `yarn build`; under `yarn start` (dev
-  // server) these requests will 404. Verify locally with `yarn build && yarn serve`.
+  // NOTE: the .md files only exist after `yarn build`. Under `yarn start` (dev
+  // server) these requests return the site's HTML page, so Copy for LLM reports a
+  // failure. Verify locally with `yarn build && yarn serve`.
   const mdPath = getMarkdownPath(permalink);
   const mdUrl = `${siteConfig.url}${mdPath}`;
 
@@ -39,25 +64,52 @@ export default function LLMActions() {
   const chatGptUrl = `https://chatgpt.com/?prompt=${encodeURIComponent(prompt)}`;
   const claudeUrl = `https://claude.ai/new?q=${encodeURIComponent(prompt)}`;
 
+  const finishCopy = useCallback((result: 'copied' | 'failed') => {
+    let message = COPY_ANNOUNCEMENTS[result] ?? '';
+    if (message === lastAnnouncement) {
+      message += '\u00A0';
+    }
+    lastAnnouncement = message;
+    setCopyState(result);
+    setAnnouncement(message);
+    clearTimeout(resetTimer.current);
+    // Clear the message too, so screen reader browse mode doesn't find a stale one.
+    resetTimer.current = setTimeout(() => {
+      setCopyState('idle');
+      setAnnouncement('');
+    }, result === 'failed' ? 4000 : 2000);
+  }, []);
+
   const handleCopyForLLM = useCallback(async () => {
-    setLoading(true);
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    clearTimeout(resetTimer.current);
+    setCopyState('copying');
+    setAnnouncement('');
     try {
       const response = await fetch(mdPath);
       if (!response.ok) {
         throw new Error(`Failed to fetch: ${response.status}`);
       }
+      // The dev server has no .md files and answers with the site's HTML page
+      // and a 200, which shouldn't be copied as the page's Markdown.
+      if (response.headers.get('content-type')?.includes('text/html')) {
+        throw new Error('Got HTML instead of Markdown');
+      }
       const markdown = await response.text();
       const content = `Source: ${pageUrl}\n\n${markdown}`;
 
       await navigator.clipboard.writeText(content);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      finishCopy('copied');
     } catch (err) {
       console.error('Failed to copy:', err);
+      finishCopy('failed');
     } finally {
-      setLoading(false);
+      inFlight.current = false;
     }
-  }, [mdPath, pageUrl]);
+  }, [mdPath, pageUrl, finishCopy]);
 
   if (!permalink || (frontMatter as { llm_exclude?: string }).llm_exclude) {
     return null;
@@ -67,20 +119,29 @@ export default function LLMActions() {
     <div className={styles.container} data-analytics-component="llm-actions">
       <div className={styles.row}>
         <button
+          type="button"
           className={styles.button}
           onClick={handleCopyForLLM}
-          disabled={loading}
+          aria-busy={copyState === 'copying' || undefined}
+          data-copy-state={copyState}
           title="Copy page markdown for use with LLMs"
           data-analytics-id="copy-for-llm"
           data-analytics-action="click"
         >
-          {copied ? (
+          {copyState === 'copied' ? (
             <FaCheck className={styles.icon} aria-hidden="true" />
+          ) : copyState === 'failed' ? (
+            <FaExclamationTriangle className={styles.icon} aria-hidden="true" />
           ) : (
             <FaRegCopy className={styles.icon} aria-hidden="true" />
           )}
-          {loading ? 'Loading...' : copied ? 'Copied!' : 'Copy for LLM'}
+          {COPY_LABELS[copyState]}
         </button>
+        {/* Outside the button: a button's content is presentational, so a
+            live region inside one isn't reliably announced. */}
+        <span className={styles.visuallyHidden} role="status">
+          {announcement}
+        </span>
 
         <a
           className={styles.button}
