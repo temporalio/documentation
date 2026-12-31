@@ -257,8 +257,8 @@ These flags change how Workflows run:
 - `$workflowDeferredHandlerStart` defaults to `false`. In PHP SDK 2.11.0 and later, set it to `true` so that the
   Workflow method starts after the messages in the first Workflow Task are handled. See
   [Use `#[WorkflowInit]`](/develop/php/workflows/message-passing#use-workflowinit-to-operate-on-workflow-input-before-any-handler-executes).
-- `$cancelAbandonedChildWorkflows` defaults to `true` in PHP SDK 2.16.0 and later, which cancels Child Workflows that
-  use `POLICY_ABANDON` when the parent is canceled. See
+- `$cancelAbandonedChildWorkflows` defaults to `true` in PHP SDK 2.16.0 and later, which requests cancellation of Child
+  Workflows that use `POLICY_ABANDON` when the parent is canceled. See
   [Keep abandoned Child Workflows running](/develop/php/workflows/child-workflows#keep-abandoned-children).
 - `$readOnlyWorkflowCallbacks` defaults to `true` in PHP SDK 2.20.0 and later. When it's `true`, a Query handler, an
   Update validator, a `Workflow::await()` condition, or a `Workflow::sideEffect()` callback that starts an Activity, a
