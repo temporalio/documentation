@@ -45,6 +45,33 @@
     "href": "https://www.braintrust.dev/docs/integrations/sdk-integrations/temporal#typescript"
   },
   {
+    "name": "Bronto",
+    "description": "Trace Temporal Workflows, Activities, and the agent calls inside them, and send Temporal SDK metrics, with Bronto.",
+    "tags": [
+      "Agent observability"
+    ],
+    "sdk": "Go",
+    "href": "https://docs.bronto.io/integrations/temporal"
+  },
+  {
+    "name": "Bronto",
+    "description": "Trace Temporal Workflows, Activities, and the agent calls inside them, and send Temporal SDK metrics, with Bronto.",
+    "tags": [
+      "Agent observability"
+    ],
+    "sdk": "Python",
+    "href": "https://docs.bronto.io/integrations/temporal"
+  },
+  {
+    "name": "Bronto",
+    "description": "Trace Temporal Workflows, Activities, and the agent calls inside them, and send Temporal SDK metrics, with Bronto.",
+    "tags": [
+      "Agent observability"
+    ],
+    "sdk": "TypeScript",
+    "href": "https://docs.bronto.io/integrations/temporal"
+  },
+  {
     "name": "Claude Agent SDK",
     "description": "Drive Claude Code agents from durable Temporal Workflows with the Claude Agent SDK.",
     "tags": [
