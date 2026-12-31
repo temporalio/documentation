@@ -35,7 +35,7 @@ const DOCS_PAGE = path.join(
 );
 
 // Every client that reads environment variables.
-const ALL_CLIENTS = ["Go", "Java", "Python", "TypeScript", ".NET", "Ruby", "CLI"];
+const ALL_CLIENTS = ["Go", "Java", "Python", "TypeScript", ".NET", "Ruby", "PHP", "CLI"];
 
 // The page carries no copy of the support matrix for this script to drift from.
 // Which clients read a variable is read back off the page itself: every variable
@@ -58,7 +58,7 @@ const CLIENT_TOKENS = new Map([
 //   sdk-python  temporalio/envconfig.py      -> temporalio.bridge...envconfig
 //   sdk-dotnet  ClientEnvConfig.cs           -> Bridge.EnvConfig
 //   sdk-ruby    lib/temporalio/env_config.rb -> Internal::Bridge::EnvConfig
-// Go, Java, TypeScript, and the CLI each read variables directly, so they are
+// Go, Java, TypeScript, PHP, and the CLI each read variables directly, so they are
 // listed as their own sources instead. TypeScript in particular reads process.env
 // in packages/envconfig/src/envconfig-toml.ts rather than going through core, so
 // it must not inherit core's set.
@@ -92,6 +92,15 @@ const SOURCES = [
     ],
   },
   {
+    label: "PHP",
+    repo: "temporalio/sdk-php",
+    ref: "master",
+    files: ["src/Common/EnvConfig/Client/ConfigEnv.php"],
+    // ConfigEnv names the codec variables only to reject them: setting either
+    // one throws CodecNotSupportedException. The SDK never applies them.
+    rejects: ["TEMPORAL_CODEC_ENDPOINT", "TEMPORAL_CODEC_AUTH"],
+  },
+  {
     label: "CLI",
     repo: "temporalio/cli",
     ref: "main",
@@ -115,7 +124,11 @@ const PREFIX_VARS = { TEMPORAL_GRPC_META_: "TEMPORAL_GRPC_META_*" };
 // test_load_client_config_profile_ext_with_env checks that core ignores
 // TEMPORAL_EXT_FOO_SOME_FIELD), so neither the bare prefix nor the fixture is a
 // variable any client reads.
-const NOT_A_REAL_VARIABLE = /^TEMPORAL_GRPC_META_SOME|^TEMPORAL_EXT_/;
+//
+// PHP's ConfigEnv reads the TLS variables by the prefix TEMPORAL_TLS_ (each full
+// name also appears in its doc comment), and its doc comment gives
+// TEMPORAL_GRPC_META_X_CUSTOM_HEADER as an example header.
+const NOT_A_REAL_VARIABLE = /^TEMPORAL_GRPC_META_(SOME|X_)|^TEMPORAL_EXT_|^TEMPORAL_TLS_$/;
 
 function extractVariables(text) {
   const found = new Set();
@@ -305,6 +318,7 @@ async function main() {
       process.exit(2);
     }
     for (const name of extractVariables(text)) {
+      if (source.rejects && source.rejects.includes(name)) continue;
       if (!supportBySource.has(name)) supportBySource.set(name, new Set());
       supportBySource.get(name).add(source.label);
     }

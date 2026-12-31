@@ -164,7 +164,7 @@ Not every SDK applies this setting.
 
 - TOML key: `profile.<name>.tls.disable_host_verification`
 - CLI flag: `--tls-disable-host-verification`
-- Read by: every client
+- Read by: every client except PHP
 
 ## gRPC metadata variables
 
@@ -184,10 +184,11 @@ For example, `TEMPORAL_GRPC_META_SOME_KEY` sets the `some-key` header.
 
 Endpoint of a remote [Codec Server](/codec-server).
 SDKs that read this variable don't apply the codec by default, so set it mainly for the Temporal CLI.
+The PHP SDK throws an exception when `TEMPORAL_CODEC_ENDPOINT` or `TEMPORAL_CODEC_AUTH` is set.
 
 - TOML key: `profile.<name>.codec.endpoint`
 - CLI flag: `--codec-endpoint`
-- Read by: every client except Java
+- Read by: every client except Java and PHP
 
 ### `TEMPORAL_CODEC_AUTH`
 
@@ -195,7 +196,7 @@ Authorization header value sent to the remote Codec Server.
 
 - TOML key: `profile.<name>.codec.auth`
 - CLI flag: `--codec-auth`
-- Read by: every client except Java
+- Read by: every client except Java and PHP
 
 ## `temporal env` preset variables
 

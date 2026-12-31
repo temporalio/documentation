@@ -61,8 +61,8 @@ Versioning Info:
 
 ## Marking a Workflow Type as Pinned
 
-You can mark a Workflow Type as pinned when you register it by adding an additional Pinned parameter. This will cause it
-to remain on its original deployed version:
+You can mark a Workflow Type as Pinned so it stays on the Deployment Version it started on. Depending on the SDK, set
+this when you register the Workflow or in the Workflow Definition:
 
 <SdkTabs>
 <SdkTabs.Go>
@@ -141,6 +141,25 @@ end
 ```
 
 </SdkTabs.Ruby>
+<SdkTabs.PHP>
+
+Add the `#[WorkflowVersioningBehavior]` attribute to the Workflow method:
+
+<!--SNIPSTART php-worker-versioning-pinned-->
+[php-sandbox/production-deployment/worker-versioning/HelloWorld.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/production-deployment/worker-versioning/HelloWorld.php)
+```php
+final class HelloWorld implements HelloWorldInterface
+{
+    #[WorkflowVersioningBehavior(VersioningBehavior::Pinned)]
+    public function hello(): string
+    {
+        return 'Hello, World!';
+    }
+}
+```
+<!--SNIPEND-->
+
+</SdkTabs.PHP>
 </SdkTabs>
 
 ## Moving a pinned Workflow {/* #moving-a-pinned-workflow */}

@@ -30,7 +30,7 @@ Here are some common use cases for plugins:
 ## How to build a Plugin
 
 The recommended way to start building plugins is with a `SimplePlugin`. This abstraction will tackle the vast majority
-of plugins people want to write.
+of plugins people want to write. In PHP, extend `AbstractPlugin` instead, as described in [Build a Plugin in PHP](#php).
 
 ### Example Plugins
 
@@ -43,6 +43,46 @@ If you prefer to learn by getting hands-on with code, check out some existing pl
 - [Temporal client and Worker plugin for Pydantic AI](https://github.com/pydantic/pydantic-ai/blob/d9b4b2540183a4426669b2824c87cdfc36144780/pydantic_ai_slim/pydantic_ai/durable_exec/temporal/__init__.py#L142)
 - Temporal's TypeScript SDK ships with an
   [OpenTelemetry Plugin](https://github.com/temporalio/sdk-typescript/blob/main/contrib/interceptors-opentelemetry/src/plugin.ts)
+
+### Build a Plugin in PHP {/* #php */}
+
+PHP SDK [v2.18](https://github.com/temporalio/sdk-php/releases/tag/v2.18) and later supports plugins. A PHP plugin extends `AbstractPlugin` and overrides the hooks it needs:
+
+- `initializeWorker()` registers Workflows and Activities on each Worker.
+- `configureWorker()` adds Worker interceptors and changes Worker options.
+- `configureWorkerFactory()` sets the Data Converter for the Worker.
+- `configureClient()` sets the Data Converter for the Client and adds Client interceptors.
+
+Each hook receives `$next` and must call it so the plugins after it run. Pass plugins to the Worker factory and the
+Client in a `PluginRegistry`. Give each plugin a unique name: `PluginRegistry` throws an exception when two plugins share
+one. The first example registers four plugins on the Worker factory, and the second registers one on the Client.
+
+{/* SNIPSTART php-plugin-register-worker */}
+[php-sandbox/develop/plugins-guide/worker.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/worker.php)
+```php
+$factory = WorkerFactory::create(
+    pluginRegistry: new PluginRegistry([
+        new PluginsGuide\ActivityPlugin(),
+        new PluginsGuide\WorkflowPlugin(),
+        new PluginsGuide\ConverterPlugin($myConverter),
+        new PluginsGuide\InterceptorPlugin(),
+    ]),
+);
+$worker = $factory->newWorker('my-task-queue');
+```
+{/* SNIPEND */}
+
+{/* SNIPSTART php-plugin-register-client */}
+[php-sandbox/develop/plugins-guide/ClientExamples.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/ClientExamples.php)
+```php
+$client = WorkflowClient::create(
+    serviceClient: $serviceClient,
+    pluginRegistry: new PluginRegistry([
+        new InterceptorPlugin(),
+    ]),
+);
+```
+{/* SNIPEND */}
 
 ## What you can provide to users in a plugin
 
@@ -177,6 +217,26 @@ Temporal's Activity retry mechanism gives applications the benefits of Durable E
     {/* SNIPEND */}
 
   </SdkTabs.Ruby>
+  <SdkTabs.PHP>
+    {/* SNIPSTART php-plugin-activity */}
+    [php-sandbox/develop/plugins-guide/ActivityPlugin.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/ActivityPlugin.php)
+    ```php
+    final class ActivityPlugin extends AbstractPlugin
+    {
+        public function __construct()
+        {
+            parent::__construct('organization.ActivityPlugin');
+        }
+
+        public function initializeWorker(WorkerInterface $worker, callable $next): void
+        {
+            $worker->registerActivity(SomeActivity::class);
+            $next($worker);
+        }
+    }
+    ```
+    {/* SNIPEND */}
+  </SdkTabs.PHP>
 </SdkTabs>
 
 ### Workflow-friendly libraries
@@ -227,7 +287,7 @@ See [testing](#testing-your-plugin) to see how to test for this. And, if you mak
 
 ### Built-in Workflows
 
-You can provide a built-in Workflow in a `SimplePlugin`. It’s callable as a Child Workflow or standalone. When you want
+You can provide a built-in Workflow in a Plugin. It’s callable as a Child Workflow or standalone. When you want
 to provide a piece of functionality that's more complex than an Activity, you can:
 
 - Use a [Workflow Library](#workflow-friendly-libraries) that runs directly in the end user’s Workflow
@@ -343,6 +403,26 @@ Any Workflow can be run as a standalone Workflow or as a Child Workflow, so regi
     ```
     {/* SNIPEND */}
   </SdkTabs.Ruby>
+  <SdkTabs.PHP>
+    {/* SNIPSTART php-plugin-workflow */}
+    [php-sandbox/develop/plugins-guide/WorkflowPlugin.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/WorkflowPlugin.php)
+    ```php
+    final class WorkflowPlugin extends AbstractPlugin
+    {
+        public function __construct()
+        {
+            parent::__construct('organization.WorkflowPlugin');
+        }
+
+        public function initializeWorker(WorkerInterface $worker, callable $next): void
+        {
+            $worker->registerWorkflowTypes(HelloWorkflow::class);
+            $next($worker);
+        }
+    }
+    ```
+    {/* SNIPEND */}
+  </SdkTabs.PHP>
 </SdkTabs>
 
 ### Built-in Nexus Operations
@@ -634,6 +714,35 @@ Note that you can use an existing Data Converter such as, in Python, `PydanticPa
     {/* SNIPEND */}
 
   </SdkTabs.Ruby>
+  <SdkTabs.PHP>
+    {/* SNIPSTART php-plugin-converter */}
+    [php-sandbox/develop/plugins-guide/ConverterPlugin.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/ConverterPlugin.php)
+    ```php
+    final class ConverterPlugin extends AbstractPlugin
+    {
+        public function __construct(
+            private readonly DataConverterInterface $converter,
+        ) {
+            parent::__construct('organization.ConverterPlugin');
+        }
+
+        public function configureClient(ClientPluginContext $context, callable $next): void
+        {
+            // This replaces the Data Converter that the user or an earlier plugin set.
+            // Consider how it interacts with other plugins: fail, warn, or wrap it instead.
+            $context->setDataConverter($this->converter);
+            $next($context);
+        }
+
+        public function configureWorkerFactory(WorkerFactoryPluginContext $context, callable $next): void
+        {
+            $context->setDataConverter($this->converter);
+            $next($context);
+        }
+    }
+    ```
+    {/* SNIPEND */}
+  </SdkTabs.PHP>
 </SdkTabs>
 
 ### Interceptors
@@ -803,6 +912,32 @@ Interceptors are middleware that can run before and after various calls such as 
     {/* SNIPEND */}
 
   </SdkTabs.Ruby>
+  <SdkTabs.PHP>
+    {/* SNIPSTART php-plugin-interceptors */}
+    [php-sandbox/develop/plugins-guide/InterceptorPlugin.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/develop/plugins-guide/InterceptorPlugin.php)
+    ```php
+    final class InterceptorPlugin extends AbstractPlugin
+    {
+        public function __construct()
+        {
+            parent::__construct('organization.InterceptorPlugin');
+        }
+
+        public function configureClient(ClientPluginContext $context, callable $next): void
+        {
+            $context->addInterceptor(new SomeClientInterceptor());
+            $next($context);
+        }
+
+        public function configureWorker(WorkerPluginContext $context, callable $next): void
+        {
+            $context->addInterceptor(new SomeWorkerInterceptor());
+            $next($context);
+        }
+    }
+    ```
+    {/* SNIPEND */}
+  </SdkTabs.PHP>
 </SdkTabs>
 
 ### Context propagators {/* #context-propagators */}

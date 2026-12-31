@@ -72,6 +72,9 @@ $workflowClient = WorkflowClient::create($serviceClient);
 
 See the [Advanced connection options](#advanced-connection-options) section for more information on configuring the connection.
 
+To load the address, Namespace, and credentials from a TOML configuration file and environment variables instead of setting them in code, use `ConfigClient::load()`.
+See [Environment configuration](/develop/environment-configuration).
+
 ## Connect to Temporal Cloud {/* #connect-to-temporal-cloud */}
 
 When you connect to [Temporal Cloud](/cloud), you need to provide additional connection and client options that include the following:
