@@ -1,0 +1,127 @@
+name: 'Community digest'
+
+# Lists topics with activity in the last 24 hours on community.temporal.io and
+# opens an issue in this repository with links to them. Skips the issue when no
+# topic had activity. See bin/community-digest.js.
+#
+# A pull request that changes the digest runs the tests and posts the report as
+# a comment on the pull request instead of opening an issue, updating the same
+# comment on later pushes. A manual run with dry_run writes the report to the job
+# summary only.
+on:
+  schedule:
+    # Daily at 07:00 UTC (11 PM Pacific standard time).
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: 'Hours of activity to include'
+        default: '24'
+        required: false
+      dry_run:
+        description: 'Write the report to the job summary without opening an issue'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'bin/community-digest.js'
+      - 'bin/community-digest.test.js'
+      - '.github/workflows/community-digest.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-digest-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    name: 'Build and publish the community digest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Test
+        run: node --test bin/community-digest.test.js
+
+      - name: Build the digest
+        id: digest
+        env:
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '24' }}
+        run: node bin/community-digest.js --out "$RUNNER_TEMP/community-digest.md"
+
+      - name: Open the issue
+        if: >-
+          github.event_name != 'pull_request' && !inputs.dry_run && steps.digest.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Community forum digest: $(date -u +%Y-%m-%d)" \
+            --body-file "$RUNNER_TEMP/community-digest.md"
+
+      # Pull requests from forks get a read-only token, so they skip the comment;
+      # the report is still in the job summary.
+      - name: Comment the report on the pull request
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT_PATH: ${{ runner.temp }}/community-digest.md
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- community-digest -->';
+            const report = fs.readFileSync(process.env.REPORT_PATH, 'utf8').trim();
+            const body = [
+              marker,
+              '',
+              '### Community digest preview',
+              '',
+              'The nightly run opens an issue with this report. This pull request changed the digest, so here is what it produces now.',
+              '',
+              report,
+            ].join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+              core.info(`Updated the digest comment (${existing.id}).`);
+            } else {
+              const { data } = await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+              core.info(`Created the digest comment (${data.id}).`);
+            }
