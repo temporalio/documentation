@@ -69,7 +69,7 @@ This pattern works well when you have many tenants with different service tiers 
 Use this pattern when tenants need compute isolation or dedicated Worker capacity, which Fairness doesn't provide. Each tenant gets dedicated Task Queue(s), with [Workers](/workers) polling multiple tenant Task Queues in a single process.
 
 **Pros:**
-- Strong isolation between tenants
+- Separate Task Queues and backlogs per tenant, with compute isolation when you give a tenant its own Worker pool
 - Efficient resource utilization
 - Flexible worker scaling
 - Easy to add new tenants
@@ -79,6 +79,8 @@ Use this pattern when tenants need compute isolation or dedicated Worker capacit
 - Requires worker configuration management
 - Potential for uneven resource distribution
 - Need to prevent "noisy neighbor" issues at the worker level
+- No credential isolation in Temporal Cloud: a Worker that can poll one tenant's Task Queue can poll every Task Queue in
+  the Namespace. See [Namespace-level permissions](/cloud/manage-access/roles-and-permissions#namespace-level-permissions).
 
 <RelatedReadContainer>
   <RelatedReadItem path="#per-tenant-task-queue-pattern" text="Per-tenant Task Queue pattern details" archetype="feature-guide" />

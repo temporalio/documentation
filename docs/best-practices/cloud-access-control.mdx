@@ -89,6 +89,9 @@ The way you partition Namespaces should usually match the way you partition mach
   should usually have separate Service Accounts and API keys as well.
 - If you use Namespace-per-tenant isolation, expect your credential model and RBAC model to become correspondingly more
   granular.
+- A credential can't be scoped to less than a Namespace. If two services must not be able to poll each other's Task
+  Queues, put them in separate Namespaces. See
+  [Namespace-level permissions](/cloud/manage-access/roles-and-permissions#namespace-level-permissions).
 - If a team owns several Namespaces, group them into a [Project](/cloud/projects). Assign the team a
   [Project role](/cloud/projects#project-roles) instead of a role on each Namespace, and use a
   [Project-scoped Service Account](/cloud/manage-access/service-accounts#project-scoped-service-accounts) for
