@@ -39,7 +39,7 @@ Before you start, it helps to know which Temporal building block replaces each C
 Before you begin, you will need the following:
 
 - Python 3.10 or higher installed on your machine.
-- Temporal Server v1.32.0 or higher (for Standalone Activities)
+- A Temporal Service that supports Standalone Activities: the [Temporal CLI](/cli) development server (started in Step 3), a self-hosted Temporal Service running Temporal Server v1.32.0 or higher, or [Temporal Cloud](https://temporal.io/cloud).
 - The Temporal Python SDK, version 1.33.0 or higher (installed in Step 2).
 - The Temporal CLI, version 1.9.1 or higher (installed in Step 2).
 - An existing Celery task you want to migrate, or the sample task shown in Step 4 if you are following along from scratch.
@@ -58,11 +58,12 @@ Your project will grow into the following files as you work through the tutorial
 
 ```
 temporal-standalone/
-├── my_activity.py        # The Activity (your former Celery task)
-├── worker.py             # Runs the Worker
-├── execute_activity.py   # Runs the Activity and waits for the result
-├── start_activity.py     # Starts the Activity without waiting
-└── inspect_activities.py # Lists and counts Activities
+├── my_activity.py                 # The Activity (your former Celery task)
+├── worker.py                      # Runs the Worker
+├── execute_activity.py            # Runs the Activity and waits for the result
+├── execute_activity_with_retry.py # Runs the Activity with a Retry Policy
+├── start_activity.py              # Starts the Activity without waiting
+└── inspect_activities.py          # Lists and counts Activities
 ```
 
 With the directory in place, you can install the tools you need.
@@ -95,7 +96,7 @@ Confirm the printed version is at least 1.9.1. With the tools installed, you can
 
 ## Step 3: Start the Temporal Development Server
 
-In Celery, work flows through a broker such as Redis. In Temporal, work flows through the Temporal Service, which also stores each Activity's durable state. In this step, you will start a local development server that stands in for that service.
+In Celery, work flows through a broker such as Redis. In Temporal, work flows through the Temporal Service, which also stores each Activity's durable state. In this step, you will start a local development server that stands in for that service. If you're using a self-hosted Temporal Service or Temporal Cloud, skip to Step 4.
 
 Start the development server:
 
@@ -110,7 +111,7 @@ Server:  localhost:7233
 UI:      http://localhost:8233
 ```
 
-Your application code will connect to `localhost:7233`. The Web UI at `http://localhost:8233` lets you inspect Activities and their results; Standalone Activities appear under their own item in the UI's navigation. Leave this process running and open a new terminal for the remaining steps.
+Your application code connects to `localhost:7233` by default; Step 5 shows how to point it elsewhere. The Web UI at `http://localhost:8233` lets you inspect Activities and their results; Standalone Activities appear under their own item in the UI's navigation. Leave this process running and open a new terminal for the remaining steps.
 
 ## Step 4: Convert a Celery task into an Activity
 
@@ -136,8 +137,9 @@ def send_welcome_email(self, user_id):
 
 Create `my_activity.py` and add the Temporal equivalent:
 
-```python
-# my_activity.py
+<!--SNIPSTART python-guide-celery-my-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/my_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/my_activity.py)
+```py
 from dataclasses import dataclass
 from temporalio import activity
 
@@ -172,6 +174,7 @@ def send_welcome_email(input: WelcomeEmailInput) -> str:
     deliver_email(user.email, "Welcome!")
     return f"sent to {user.email}"
 ```
+<!--SNIPEND-->
 
 Two changes are worth noting. First, the retry boilerplate is gone: you no longer catch `TransientError` or call `self.retry()`, because Temporal retries a failed Activity automatically. You will configure how it retries in Step 8. Second, the Activity takes a single `dataclass` argument instead of positional parameters. Passing one structured argument is the recommended Temporal pattern, because it lets you add fields later without breaking callers.
 
@@ -183,19 +186,23 @@ Just as `celery worker` pulls jobs from a broker, a Temporal Worker polls a Task
 
 Create `worker.py`:
 
-```python
-# worker.py
+<!--SNIPSTART python-guide-celery-worker-->
+[python-sandbox/guides/celery-to-standalone-activity/worker.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/worker.py)
+```py
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
 from my_activity import send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     worker = Worker(
         client,
@@ -210,6 +217,12 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
+
+The Worker reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
+The scripts in the following steps connect the same way.
+To connect to a self-hosted Temporal Service or Temporal Cloud instead, set the address, Namespace, and credentials in the profile or environment variables, as shown in [Run Standalone Activities with Temporal Cloud](/develop/python/activities/standalone-activities#run-standalone-activities-temporal-cloud).
 
 The `task_queue` name is the routing key that ties your Worker and your invocation scripts together, similar to a Celery queue name. Because your Activity is a synchronous function, you pass a `ThreadPoolExecutor` as the `activity_executor`; `max_workers` controls how many Activities run concurrently, much like Celery's `--concurrency` flag.
 
@@ -227,18 +240,22 @@ In Celery, running a task and waiting for its result looks like `send_welcome_em
 
 Create `execute_activity.py`:
 
-```python
-# execute_activity.py
+<!--SNIPSTART python-guide-celery-execute-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/execute_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/execute_activity.py)
+```py
 import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     result = await client.execute_activity(
         send_welcome_email,
@@ -253,6 +270,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 
@@ -277,18 +295,22 @@ Celery's `.delay()` is fire-and-forget: it enqueues the task and returns immedia
 
 Create `start_activity.py`:
 
-```python
-# start_activity.py
+<!--SNIPSTART python-guide-celery-start-activity-->
+[python-sandbox/guides/celery-to-standalone-activity/start_activity.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/start_activity.py)
+```py
 import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     handle = await client.start_activity(
         send_welcome_email,
@@ -307,6 +329,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 
@@ -329,21 +352,25 @@ In Celery, retries are your responsibility: you set `max_retries` and call `self
 
 However, if you want to replicate the Celery workflow exactly, migrating means adding a limit back in to match Celery's `max_retries`. In this step, you will attach a retry policy to the invocation. Note that Celery counts *retries* after the first attempt, whereas Temporal counts total attempts. Therefore, you'll set `maximum_attempts` to 6, which mimics Celery's `max_retries` of 5.
 
-Update `execute_activity.py` to pass a `retry_policy`:
+Create `execute_activity_with_retry.py`, a copy of `execute_activity.py` that adds a `retry_policy` argument:
 
-```python
-# execute_activity.py (updated)
+<!--SNIPSTART python-guide-celery-execute-activity-with-retry-->
+[python-sandbox/guides/celery-to-standalone-activity/execute_activity_with_retry.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/execute_activity_with_retry.py)
+```py
 import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
 from temporalio.common import RetryPolicy
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     result = await client.execute_activity(
         send_welcome_email,
@@ -363,6 +390,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Here, `maximum_attempts=6` is similar to Celery's `max_retries`, and `maximum_interval` caps the backoff between attempts. The `non_retryable_error_types` list names errors that should fail immediately without retrying — the equivalent of *not* calling `self.retry()` for a permanent failure. To raise such an error from the Activity, use `ApplicationError` with `non_retryable=True` in `my_activity.py`:
 
@@ -379,6 +407,12 @@ def send_welcome_email(input: WelcomeEmailInput) -> str:
     return f"sent to {user.email}"
 ```
 
+With the Worker from Step 5 still running, run the script:
+
+```bash
+python execute_activity_with_retry.py
+```
+
 Because the mock `deliver_email` in this tutorial never fails, the happy path completes on the first attempt. To watch a retry happen, make `deliver_email` raise an exception on its first call or two; Temporal will re-run the Activity automatically according to the policy above. The same `retry_policy` argument works on `start_activity` as well.
 
 ## Step 9: Inspect Activities in place of Flower
@@ -387,15 +421,19 @@ Celery users reach for Flower or `celery inspect` to see what is running. Tempor
 
 Create `inspect_activities.py`:
 
-```python
-# inspect_activities.py
+<!--SNIPSTART python-guide-celery-inspect-activities-->
+[python-sandbox/guides/celery-to-standalone-activity/inspect_activities.py](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/python-sandbox/guides/celery-to-standalone-activity/inspect_activities.py)
+```py
 import asyncio
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     query = "TaskQueue = 'email-tasks'"
 
@@ -411,6 +449,7 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+<!--SNIPEND-->
 
 Run it:
 

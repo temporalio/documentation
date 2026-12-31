@@ -218,6 +218,11 @@ that file. The marker goes in the guide, not the manifest, so it survives edits 
 ignores it when rendering. Fence tags match by language (`py` and `python`, `ts` and `typescript`), and other fence
 metadata, such as a `{12}` line highlight, doesn't stop a block from being extracted.
 
+Also in every mode, a block synced by Snipsync is named by the source link Snipsync writes on the line above its fence,
+such as `[python-sandbox/guides/x/worker.py](https://github.com/...)`. The extractor uses the link's basename,
+`worker.py`, as if the block's first line were `# worker.py`. Synced blocks drop that comment, so without this rule
+they'd extract as nothing. In `concat-header` mode, consecutive synced blocks from the same file are appended to it.
+
 `comment-header` mode keys on the `# filename.py` header and takes the **first** block per filename, ignoring any
 header-less blocks. Use it for a guide not yet rewritten in Code Sandwich form: such a guide often shows a complete file
 once, then later a header-less variant ("add `versioning_behavior=...`"), and first-block-wins runs the real file while
