@@ -1,5 +1,14 @@
 [
   {
+    "name": "Agnost AI",
+    "description": "See the agent runs, LLM calls, and tool calls of OpenAI Agents SDK Workflows as conversations per user in Agnost AI.",
+    "tags": [
+      "Agent observability"
+    ],
+    "sdk": "Python",
+    "href": "https://docs.agnost.ai/temporal"
+  },
+  {
     "name": "AI SDK by Vercel",
     "description": "Build AI-powered applications with Durable Execution using the Vercel AI SDK.",
     "tags": [
