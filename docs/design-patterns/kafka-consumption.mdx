@@ -1,0 +1,179 @@
+---
+id: kafka-consumption
+title: "Kafka Consumption Pattern"
+sidebar_label: "Kafka Consumption"
+description: "Starts one Workflow per Kafka message and makes at-least-once delivery safe, with three options for where the consumer runs."
+tags:
+  - Design Patterns
+  - Workflows
+---
+
+## Overview
+
+The Kafka Consumption pattern reads events from a message topic and starts one Workflow Execution per event, so the work triggered by each event inherits Durable Execution.
+You can place the consumer in an external application, in a Workflow, or in a long-running Activity.
+The three options differ in how much visibility you get and how much each message costs.
+
+While this pattern is written with Kafka in mind, the same structure applies to other messaging systems such as RabbitMQ, Amazon SQS, Amazon Kinesis, Google Cloud Pub/Sub, and IBM MQ.
+
+## Problem
+
+Consider an eCommerce system that publishes an `OrderCompleted` event to a Kafka topic, with a downstream consumer that sends the order confirmation email.
+That consumer has to look up the order, fetch shipping details, and attach an invoice before it can send anything.
+When the email provider is unavailable or the order database is slow to respond, the consumer fails partway through, and the customer never receives the email.
+
+Message brokers deliver events reliably, but they say nothing about the work those events trigger.
+You are left to implement retries, backoff, and partial-failure recovery in the consumer, where a process restart discards whatever progress was in memory.
+
+Kafka's default delivery semantics compound this.
+Delivery is at-least-once, so any consumer restart or partition rebalance can replay records whose offsets were not yet committed.
+A consumer that starts work on every record it sees will send some customers a second email.
+
+You need consumption that starts durable work per event, survives restarts on both sides, and starts the work only once when the same message arrives twice.
+
+## Solution
+
+You place the Kafka consumer in one of three locations, and in every case you start a Workflow rather than performing the work inline.
+The consumer hands each event to Temporal and moves on, which decouples consumption throughput from downstream latency.
+
+### Choose where to run the consumer
+
+```mermaid
+flowchart TD
+    Start([Consume events from a topic]) --> Vis{How much visibility<br/>do you need?}
+
+    Vis -->|None, or handled<br/>by your own logging| Ext[External Application]
+    Vis -->|Every message,<br/>in Event History| WF[Consumer Workflow]
+    Vis -->|Liveness and<br/>progress only| Act[Long-Running Activity]
+
+    Ext --> ExtImpl[Consumer app starts<br/>a Workflow per message]
+    WF --> WFImpl[Activities poll, start, and commit<br/>plus Continue-As-New]
+    Act --> ActImpl[One Activity loops,<br/>polls, and heartbeats]
+```
+
+The following describes each path in the diagram:
+
+1. If you don't need per-message visibility inside Temporal, use an [external application](/design-patterns/kafka-consumption-external-application). This is the least expensive option at one Action per message, and the closest to a conventional consumer deployment.
+2. If you need every message that was read to appear in Event History, use a [Consumer Workflow](/design-patterns/kafka-consumption-consumer-workflow) that calls Activities to poll, start, and commit. This is the only option that records each step durably, and it costs the most Actions.
+3. If you need to know that a consumer is alive and making progress but don't need to see each message, use a [long-running Activity](/design-patterns/kafka-consumption-long-running-activity) that loops and heartbeats.
+
+### Make at-least-once delivery safe
+
+Every option needs all three of these steps.
+
+1. Derive the Workflow ID from the message itself, such as the order ID, so a redelivered message resolves to the same Workflow Execution rather than starting a new one.
+2. Set the [Workflow ID Reuse Policy](/workflow-execution/workflowid-runid#workflow-id-reuse-policy) to `ALLOW_DUPLICATE_FAILED_ONLY`, which rejects duplicates of successful runs while allowing a failed run to be retried. The policy only checks Closed Workflow Executions that are still retained, so set the Namespace retention period to cover how far back Kafka can replay, or deduplicate in your application.
+3. Commit the Kafka offset only after the Workflow start has been durably accepted.
+
+```mermaid
+sequenceDiagram
+    participant Kafka
+    participant Consumer
+    participant Temporal
+
+    Kafka->>Consumer: poll() returns records
+    Consumer->>Temporal: start Workflow (ID derived from order)
+
+    alt First delivery
+        Temporal-->>Consumer: accepted
+    else Redelivery of a completed order
+        Temporal-->>Consumer: already started, treated as success
+    end
+
+    Consumer->>Kafka: commit offsets
+    Note over Consumer,Kafka: Commit happens last, so a failure<br/>anywhere earlier causes redelivery<br/>rather than a lost event
+```
+
+The following describes each step in the diagram:
+
+1. The consumer polls and receives one or more records.
+2. For each record, the consumer starts a Workflow whose ID is derived from the message payload.
+3. On a first delivery, Temporal accepts the start.
+4. On a redelivery of an order that already ran successfully, the reuse policy rejects the start. The consumer treats that rejection as success, because the work is already accounted for.
+5. Only after every record in the batch is handed off does the consumer commit its offsets. A failure before that point leaves the offsets uncommitted, so Kafka redelivers.
+
+### Scale and the partition ceiling
+
+All three options share one throughput ceiling, which is the number of partitions on the Kafka topic.
+Kafka assigns each partition to at most one consumer in a group, so a fleet of Consumer Workflows and a fleet of long-running Activities are bounded the same way.
+Adding a seventh consumer of any kind to a six-partition topic yields an idle consumer, not more throughput.
+If throughput is the problem, add partitions.
+
+Because the ceiling is shared, choose between the options based on visibility requirements, Action cost, and your preferred deployment model, not on throughput.
+Load-test the whole pipeline before you tune consumption, because the target Workflows and downstream services usually limit throughput before consumption does.
+
+## When to use
+
+This pattern is a good fit when each event on a topic triggers work that can fail partway, such as calling several downstream systems, and you want retries, backoff, and recovery handled by Temporal instead of by consumer code.
+Each option page lists when that option fits and when it doesn't.
+
+It is not a good fit when an event only needs a fast, idempotent write that a plain consumer already handles reliably.
+
+It is also not a good fit when several independent processes must each receive every event.
+[Temporal Task Queues](/task-queue) implement the competing consumers pattern, where one Worker handles each message.
+[Workflow Streams](/workflow-streams) (Public Preview) lets multiple subscribers follow one Workflow, each with its own offset, but it targets modest fan-out per Workflow, not a broker-scale event bus.
+To fan an event out to several independent processes, start one Workflow per process, or keep Kafka as the fan-out layer.
+
+Before adopting any of these options, look at the business process the topic supports and ask whether the whole process could run as a Temporal Workflow.
+Topics and queues are often an implementation detail of a process that Temporal can model directly, and once you do, the consumption problem described here no longer applies.
+
+## Benefits and trade-offs
+
+All three options absorb redelivery, because the deterministic Workflow ID deduplicates Workflow starts. Activities that cause side effects, such as sending an email, can still run more than once if a completion isn't recorded, so [make them idempotent](/best-practices/error-handling#idempotence).
+All three decouple consumption from downstream latency, because the consumer starts a Workflow instead of waiting for the work to finish.
+All three leave retries, backoff, and recovery to Temporal instead of consumer code.
+
+The external application is the least expensive and the most familiar to operate, and it gives you nothing inside Temporal between the poll and the Workflow start.
+The Consumer Workflow gives you a durable record of every step and pays for it in Actions and in a deployment model of one unit per consumer instance.
+The long-running Activity sits between the two. It gives you liveness and progress through Heartbeat details at roughly the external application's cost, in exchange for permanently occupied Worker slots.
+
+## Comparison with alternatives
+
+| | Long-running Activity | Consumer Workflow | External application |
+| :--- | :--- | :--- | :--- |
+| Visibility into execution | Liveness and progress | Every message | None, or custom |
+| Bounded by Event History limits | No | Yes | Not applicable |
+| Requires Activity Heartbeating | Yes | No | No |
+| Dedicated Task Queue per instance | No | Yes | Not applicable |
+| How to scale | Run several Activities in parallel | Run several Workflow instances | Run several application instances |
+| Actions per message | 1, plus throttled Heartbeats | 1 + 3/N for a batch of N messages | 1 |
+
+Count the Workflow start when you compare Action costs.
+Every option pays one Action per message to start a Workflow, so a per-message figure that leaves it out isn't comparable across options.
+The sample repository includes load-test scripts and results that compare the three options under identical conditions.
+
+## Best practices
+
+- **Apply all three delivery steps.** Derive the Workflow ID from the message, set the reuse policy, and commit offsets last, as described in [Make at-least-once delivery safe](#make-at-least-once-delivery-safe).
+- **Count your deduplications.** Treating the already-started exception as success is correct, but record it as a metric so duplicate handling stays measurable.
+- **Dead-letter undecodable records.** Route poison records to a dead-letter topic so a single malformed message can't block its partition indefinitely.
+- **Monitor for rate limiting.** Watch `temporal_cloud_v0_resource_exhausted_error_count` in Temporal Cloud, or `temporal_request_failure` and `temporal_long_request_failure` with `status_code="RESOURCE_EXHAUSTED"` from SDK metrics.
+- **Load test before committing.** Tune Actions per second, Task Queue Activity rates, Worker poller and executor counts, cached Workflows, and replica counts against your own volumes.
+
+## Common pitfalls
+
+- **Committing the offset before the Workflow start returns.** This creates a window in which a crash loses the message permanently.
+- **Adding consumers past the partition count.** The extra consumers sit idle. See [Scale and the partition ceiling](#scale-and-the-partition-ceiling).
+
+## Related
+
+### Patterns
+
+- **[External Application](/design-patterns/kafka-consumption-external-application)**: A conventional consumer that starts a Workflow per message.
+- **[Consumer Workflow](/design-patterns/kafka-consumption-consumer-workflow)**: A Workflow that polls, starts, and commits through Activities.
+- **[Long-Running Activity (Kafka)](/design-patterns/kafka-consumption-long-running-activity)**: A single heartbeating Activity that owns the consumer.
+- **[Long-Running Activity](/design-patterns/long-running-activity)**: Heartbeating and lifecycle management for Activities that run indefinitely.
+- **[Polling External Services](/design-patterns/polling)**: Choosing where a polling loop lives, for sources that aren't message topics.
+- **[Downstream Rate Limiting](/design-patterns/downstream-rate-limiting)**: Protecting downstream systems when consumption outpaces them.
+
+### Sample code
+
+A reference implementation of all three options, in Java and Spring Boot, along with the load tests that compare them:
+
+- [External application](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/consumer-external): A consumer application that starts a Workflow per message.
+- [Consumer Workflow](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/consumer-workflow): A Workflow that polls, starts, and commits through Activities.
+- [Long-running Activity](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/consumer-activity): A single heartbeating Activity that owns the consumer.
+- [Load test and partition ceiling scripts](https://github.com/temporal-sa/kafka-consumption-patterns/tree/main/scripts): The harness behind the throughput, latency, and scaling comparisons.
+
+Every module that holds a Temporal connection ships `cloud` and `cloud-mtls` Spring profiles, so you can run the same comparison against Temporal Cloud with one set of environment variables.
+The consumers are clients as well as Workers, so they need those credentials too, not only the Worker that runs the target Workflow.
