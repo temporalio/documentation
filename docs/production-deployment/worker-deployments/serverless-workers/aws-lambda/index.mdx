@@ -209,8 +209,8 @@ public final class Handler implements RequestHandler<Object, Void> {
 ```
 
 Each Workflow must have a [versioning behavior](/worker-versioning#versioning-behaviors), either `AutoUpgrade` or
-`Pinned`. Set it per-Workflow at registration time, or set a Worker-level default with `DefaultVersioningBehavior` in
-`DeploymentOptions`.
+`Pinned`. Set it per-Workflow with the `@WorkflowVersioningBehavior` annotation on the Workflow method, or set a
+Worker-level default with `DefaultVersioningBehavior` in `DeploymentOptions`.
 
 For details on configuration options, Lambda-tuned defaults, and the invocation lifecycle, see
 [Serverless Workers - Java SDK](/develop/java/workers/serverless-workers/aws-lambda).

@@ -39,7 +39,7 @@ To learn more about implementing Worker Versioning, see our [Worker Versioning i
 
 ### Pinned Workflows {/* #pinned */}
 
-A **Pinned** Workflow is guaranteed to complete on a single Worker Deployment Version. You can mark a Workflow Type as pinned when you register it by adding an additional Pinned parameter. If you need to move a pinned Workflow to a new version, use [`temporal workflow update-options`](/cli/command-reference/workflow#update-options).
+A **Pinned** Workflow is guaranteed to complete on a single Worker Deployment Version. Depending on the SDK, you mark a Workflow Type as Pinned when you register it or in the Workflow Definition. See [Marking a Workflow Type as Pinned](/production-deployment/worker-deployments/worker-versioning/roll-out-and-pin#marking-a-workflow-type-as-pinned). If you need to move a pinned Workflow to a new version, use [`temporal workflow update-options`](/cli/command-reference/workflow#update-options).
 
 ### Auto-Upgrade Workflows {/* #auto-upgrade */}
 
