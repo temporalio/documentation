@@ -180,6 +180,8 @@ For example, `TEMPORAL_GRPC_META_SOME_KEY` sets the `some-key` header.
 
 ## Codec Server variables
 
+The PHP SDK doesn't support these settings. If either one is set, as an environment variable or a TOML key, the PHP SDK throws `CodecNotSupportedException` when it loads the configuration.
+
 ### `TEMPORAL_CODEC_ENDPOINT`
 
 Endpoint of a remote [Codec Server](/codec-server).

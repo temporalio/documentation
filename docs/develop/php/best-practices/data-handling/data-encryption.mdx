@@ -1,0 +1,216 @@
+---
+id: data-encryption
+title: Payload encryption
+sidebar_label: Payload encryption
+toc_max_heading_level: 3
+tags:
+  - Security
+  - Encryption
+  - Codec Server
+  - PHP SDK
+  - Temporal SDKs
+description:
+  Encrypt PHP SDK Payloads with a Data Converter that wraps the default, and keep Search Attributes and RoadRunner's
+  handshake readable.
+---
+
+The Temporal Service stores Payloads as it receives them, so anyone who can read the Namespace, including through the
+Web UI and the CLI, can read them.
+Encrypt Payloads in your Workers and Clients so the Temporal Service stores only ciphertext.
+For what encryption covers, see [Data encryption](/evaluate/features/data-encryption).
+
+## Encrypt Payloads with a Data Converter {/* #custom-data-converter */}
+
+The PHP SDK has no Payload Codec, and its `DataConverter` class is final.
+To encrypt Payloads, implement `DataConverterInterface` with a class that wraps the default Data Converter:
+
+- `toPayload()` passes the value to the default Data Converter, then encrypts the Payload it returns.
+- `fromPayload()` decrypts the Payload, then passes it to the default Data Converter.
+
+The following Data Converter encrypts each Payload with AES-256-GCM.
+It records the key ID on the encrypted Payload, so after you rotate to a new active key, Workers can still decrypt
+Payloads encrypted with an older key.
+It passes Payloads that it didn't encrypt to the default Data Converter unchanged.
+
+<!--SNIPSTART php-data-encryption-converter-->
+[php-sandbox/best-practices/data-handling/data-encryption/EncryptingDataConverter.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-encryption/EncryptingDataConverter.php)
+```php
+/**
+ * Data Converter that encrypts each Payload with AES-256-GCM after the inner
+ * Data Converter serializes it, and decrypts it before the inner one reads it.
+ */
+final class EncryptingDataConverter implements DataConverterInterface
+{
+    private const ENCODING = 'binary/encrypted';
+    private const METADATA_KEY_ID = 'encryption-key-id';
+    private const CIPHER = 'aes-256-gcm';
+    private const KEY_LENGTH = 32;
+    private const NONCE_LENGTH = 12;
+    private const TAG_LENGTH = 16;
+
+    /**
+     * Load the keys from a KMS or other secure storage. The converter records
+     * the key ID on each Payload, so after you rotate to a new active key, it
+     * can still decrypt Payloads encrypted with an older key.
+     *
+     * @param array<string, string> $keys 32-byte keys by key ID
+     */
+    public function __construct(
+        private readonly DataConverterInterface $inner,
+        private readonly array $keys,
+        private readonly string $activeKeyId,
+    ) {
+        if (!isset($keys[$activeKeyId])) {
+            throw new \InvalidArgumentException("No key with ID $activeKeyId");
+        }
+        // OpenSSL pads or truncates a key of the wrong length without an error.
+        foreach ($keys as $id => $key) {
+            if (\strlen($key) !== self::KEY_LENGTH) {
+                throw new \InvalidArgumentException("Key $id must be " . self::KEY_LENGTH . ' bytes');
+            }
+        }
+    }
+
+    public function toPayload(mixed $value): Payload
+    {
+        $payload = $this->inner->toPayload($value);
+
+        // RoadRunner decodes RawValue Payloads, such as the Worker's startup
+        // handshake, without your Data Converter. Leave them unencrypted.
+        if ($value instanceof RawValue) {
+            return $payload;
+        }
+
+        // Encrypt the whole Payload, including its metadata, with a new random
+        // nonce for every Payload.
+        $nonce = \random_bytes(self::NONCE_LENGTH);
+        $tag = '';
+        $ciphertext = \openssl_encrypt(
+            $payload->serializeToString(),
+            self::CIPHER,
+            $this->keys[$this->activeKeyId],
+            \OPENSSL_RAW_DATA,
+            $nonce,
+            $tag,
+            '',
+            self::TAG_LENGTH,
+        );
+        if ($ciphertext === false) {
+            throw new DataConverterException('Unable to encrypt the Payload');
+        }
+
+        $encrypted = new Payload();
+        $encrypted->setMetadata([
+            EncodingKeys::METADATA_ENCODING_KEY => self::ENCODING,
+            self::METADATA_KEY_ID => $this->activeKeyId,
+        ]);
+        $encrypted->setData($nonce . $tag . $ciphertext);
+        return $encrypted;
+    }
+
+    public function fromPayload(Payload $payload, mixed $type)
+    {
+        $metadata = \iterator_to_array($payload->getMetadata());
+
+        // Pass Payloads this converter didn't encrypt to the inner converter.
+        if (($metadata[EncodingKeys::METADATA_ENCODING_KEY] ?? null) !== self::ENCODING) {
+            return $this->inner->fromPayload($payload, $type);
+        }
+
+        $keyId = $metadata[self::METADATA_KEY_ID] ?? '';
+        $key = $this->keys[$keyId] ?? throw new DataConverterException("No key with ID $keyId");
+
+        $data = $payload->getData();
+        $plaintext = \openssl_decrypt(
+            \substr($data, self::NONCE_LENGTH + self::TAG_LENGTH),
+            self::CIPHER,
+            $key,
+            \OPENSSL_RAW_DATA,
+            \substr($data, 0, self::NONCE_LENGTH),
+            \substr($data, self::NONCE_LENGTH, self::TAG_LENGTH),
+        );
+        if ($plaintext === false) {
+            throw new DataConverterException('Unable to decrypt the Payload');
+        }
+
+        $decrypted = new Payload();
+        $decrypted->mergeFromString($plaintext);
+        return $this->inner->fromPayload($decrypted, $type);
+    }
+}
+```
+<!--SNIPEND-->
+
+Leave `RawValue` Payloads unencrypted, as the example does.
+When a Worker starts, the PHP SDK sends RoadRunner a description of the Worker as `RawValue` Payloads, and RoadRunner
+reads them without your Data Converter.
+If your converter encrypts them, RoadRunner stops with the error
+`workflow_fetch_wf_info: encoding binary/encrypted: payload encoding is not supported`.
+
+Wrap the default Data Converter:
+
+<!--SNIPSTART php-data-encryption-create-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-encryption/Keys.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-encryption/Keys.php)
+```php
+$converter = new EncryptingDataConverter(DataConverter::createDefault(), $keys, $activeKeyId);
+```
+<!--SNIPEND-->
+
+Pass it to the `WorkerFactory` that runs your Workers:
+
+<!--SNIPSTART php-data-encryption-set-worker-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-encryption/worker.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-encryption/worker.php)
+```php
+$factory = WorkerFactory::create(converter: $converter);
+```
+<!--SNIPEND-->
+
+Pass it to every Client that starts Workflow Executions or reads their results:
+
+<!--SNIPSTART php-data-encryption-set-client-converter {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-encryption/Clients.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-encryption/Clients.php)
+```php
+$client = WorkflowClient::create(
+    serviceClient: ServiceClient::create($address),
+    converter: $converter,
+);
+```
+<!--SNIPEND-->
+
+The Data Converter encrypts Payloads only.
+Failure messages and stack traces aren't Payloads, so they stay in plain text in Event History.
+See [What a codec doesn't cover](/evaluate/features/data-encryption#what-a-codec-doesnt-cover).
+
+## Set Search Attributes from Workflow code {/* #search-attributes */}
+
+The Temporal Service reads Search Attribute values to index them, so they can't be encrypted.
+
+A Client encodes the Search Attributes in `WorkflowOptions` with its Data Converter.
+With an encrypting Data Converter, the Temporal Service can't decode them and rejects the start with
+`invalid value for search attribute`.
+Set them from Workflow code instead.
+Search Attributes that a Workflow upserts don't pass through your Data Converter:
+
+<!--SNIPSTART php-data-encryption-upsert-search-attribute {"enable_code_dedenting": true}-->
+[php-sandbox/best-practices/data-handling/data-encryption/GreetingWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/best-practices/data-handling/data-encryption/GreetingWorkflow.php)
+```php
+// Search Attributes set from Workflow code don't pass through your
+// Data Converter, so they stay readable to the Temporal Service.
+Workflow::upsertTypedSearchAttributes(
+    SearchAttributeKey::forKeyword('CustomerId')->valueSet($customerId),
+);
+```
+<!--SNIPEND-->
+
+## Read encrypted Payloads in the Web UI and CLI {/* #codec-server */}
+
+The Web UI and the Temporal CLI show encrypted Payloads as unreadable bytes.
+To read them, run a [Codec Server](/codec-server): an HTTP server that decrypts Payloads with the same cipher and keys
+as your Data Converter.
+The PHP SDK doesn't include one.
+Adapt one of the [SDK Codec Server samples](/codec-server#sdk-codec-server-samples) to use the same cipher and keys,
+then [set its endpoint](/production-deployment/data-encryption#set-your-codec-server-endpoints-with-web-ui-and-cli) in
+the Web UI and the CLI.
+
+The PHP SDK doesn't support the `codec` setting in [environment configuration](/develop/environment-configuration).
+If the profile that a PHP Client loads sets one, the SDK throws `CodecNotSupportedException`.

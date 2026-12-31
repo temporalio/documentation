@@ -165,6 +165,10 @@ $workflow = $workflowClient->newWorkflowStub(
 ```
 <!--SNIPEND-->
 
+The Client encodes these values with its Data Converter.
+If that converter encrypts Payloads, the Temporal Service can't read the values and rejects the Workflow start.
+In that case, [set Search Attributes from Workflow code](/develop/php/best-practices/data-handling/data-encryption#search-attributes) instead.
+
 ### How to upsert Search Attributes {/* #upsert-search-attributes */}
 
 Within the Workflow code, you can dynamically add or update Search Attributes using [`upsertTypedSearchAttributes`](https://php.temporal.io/classes/Temporal-Workflow.html#method_upsertTypedSearchAttributes).

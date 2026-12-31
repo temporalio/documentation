@@ -49,4 +49,5 @@ A custom PayloadConverter must implement the functions:
 - `ToPayloads` (for a list of values) to convert values to a Payload.
 
 Defining a new Composite Data Converter is not always necessary to implement custom data handling.
-Each SDK allows you to override or configure the default Converter with a custom Payload Codec.
+Every SDK except PHP lets you add a custom Payload Codec to the default Converter.
+In PHP, [wrap the Data Converter](/develop/php/best-practices/data-handling/data-encryption) instead.

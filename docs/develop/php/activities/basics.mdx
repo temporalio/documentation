@@ -68,7 +68,7 @@ This is so that you can change what data is passed to the Activity without break
 Each method defines a single Activity type.
 A single Workflow can use more than one Activity interface and call more than one Activity method from the same interface.
 
-The only requirement is that Activity method arguments and return values are serializable to a byte array using the provided [DataConverter](https://github.com/temporalio/sdk-php/blob/master/src/DataConverter/DataConverterInterface.php) interface.
+The only requirement is that Activity method arguments and return values are serializable to a byte array using the provided [DataConverter](/develop/php/best-practices/data-handling/data-conversion) interface.
 The default implementation uses a JSON serializer, but an alternative implementation can be easily configured.
 
 ### Define Activity return values {/* #activity-return-values */}
@@ -77,7 +77,7 @@ All data returned from an Activity must be serializable.
 
 Activity return values are subject to payload size limits in Temporal. The default payload size limit is 2MB, and there is a hard limit of 4MB for any gRPC message size in the Event History transaction ([see Cloud limits here](/evaluate/cloud/limits#per-message-grpc-limit)). Keep in mind that all return values are recorded in a [Workflow Execution Event History](/workflow-execution/event#event-history).
 
-Return values must be serializable to a byte array using the provided [DataConverter](https://github.com/temporalio/sdk-php/blob/master/src/DataConverter/DataConverterInterface.php) interface.
+Return values must be serializable to a byte array using the provided [DataConverter](/develop/php/best-practices/data-handling/data-conversion) interface.
 The default implementation uses a JSON serializer, but an alternative implementation can be easily configured.
 Thus, you can return both primitive types:
 

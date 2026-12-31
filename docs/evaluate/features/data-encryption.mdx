@@ -16,6 +16,7 @@ The Temporal Service persists what your Workflows send it.
 Workflow inputs and results, Activity results, Signal and Query payloads, and memos are all recorded in the [Event History](/workflow-execution/event#event-history) and stay there for the length of the Namespace [Retention Period](/temporal-service/temporal-server#retention-period).
 
 A [Payload Codec](/payload-codec) encrypts those Payloads before they leave your process.
+The PHP SDK has no Payload Codec; in PHP, a Data Converter that wraps the default one does this.
 The Service stores ciphertext, and the data exists unencrypted only on the Clients and Workers you run, on hosts you control.
 Temporal ships no default codec: the default [Data Converter](/dataconversion) serializes to JSON without encrypting, so encryption is something you add.
 
@@ -102,6 +103,12 @@ Or jump straight to the SDK feature guide for implementation details:
     title: "Java SDK",
     description: "Implement a Payload Codec and attach it to the Client's Data Converter in Java and other JVM languages.",
     icon: "/img/sdks/svgs/java.svg",
+  },
+  {
+    href: "/develop/php/best-practices/data-handling/data-encryption",
+    title: "PHP SDK",
+    description: "Wrap the default Data Converter in one that encrypts every Payload in PHP.",
+    icon: "/img/sdks/svgs/php.svg",
   },
   {
     href: "/develop/python/data-handling/data-encryption",

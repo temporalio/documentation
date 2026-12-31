@@ -48,7 +48,7 @@ A method annotated with `#[WorkflowMethod]` can have any number of parameters.
 
 We recommend passing a single parameter that contains all the input fields to allow for adding fields in a backward-compatible manner.
 
-Note that all inputs should be serializable to a byte array using the provided [DataConverter](https://github.com/temporalio/sdk-php/blob/master/src/DataConverter/DataConverterInterface.php) interface.
+Note that all inputs should be serializable to a byte array using the provided [DataConverter](/develop/php/best-practices/data-handling/data-conversion) interface.
 The default implementation uses a JSON serializer, but an alternative implementation can be easily configured.
 You can create a custom object, such as the following `Argument` class, and pass it to the Workflow method:
 
@@ -211,7 +211,7 @@ Always do the following in the Workflow implementation code:
 - Don't access configuration APIs directly from a Workflow because changes in the configuration might affect a Workflow Execution path.
   Pass it as an argument to a Workflow function or use an Activity to load it.
 
-Workflow method arguments and return values are serializable to a byte array using the provided [DataConverter](https://github.com/temporalio/sdk-php/blob/master/src/DataConverter/DataConverterInterface.php) interface.
+Workflow method arguments and return values are serializable to a byte array using the provided [DataConverter](/develop/php/best-practices/data-handling/data-conversion) interface.
 The default implementation uses JSON serializer, but you can use any alternative serialization mechanism.
 
 Make sure to annotate your `WorkflowMethod` using `ReturnType` to specify concrete return type.

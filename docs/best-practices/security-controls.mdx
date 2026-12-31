@@ -145,7 +145,7 @@ Temporal's data encryption capabilities ensure the security and confidentiality 
 
 ### Enable client-side encryption for Workflow data
 
-Temporal provides an optional [data conversion framework](/dataconversion) (Data Converter) and Payload Codec interface that you can use to encrypt data before it reaches Temporal Cloud. You implement, deploy, and operate the codec and manage encryption keys. Because encryption keys stay under your control, you are responsible for key generation, secure storage, rotation, and versioning. Implementing this involves developing a custom Payload Codec in your Temporal SDK and optionally (if you need to inspect decrypted payloads in the Web UI or CLI) deploying a dedicated Codec Server.
+Temporal provides an optional [data conversion framework](/dataconversion) (Data Converter) and Payload Codec interface that you can use to encrypt data before it reaches Temporal Cloud. You implement, deploy, and operate the codec and manage encryption keys. Because encryption keys stay under your control, you are responsible for key generation, secure storage, rotation, and versioning. Implementing this involves developing a custom Payload Codec in your Temporal SDK (in PHP, which has no Payload Codec, [a wrapper around the Data Converter](/develop/php/best-practices/data-handling/data-encryption)) and optionally (if you need to inspect decrypted payloads in the Web UI or CLI) deploying a dedicated Codec Server.
 
 Alternatively, [Temporal Proxy](/production-deployment/temporal-proxy) encrypts payloads in your environment before
 forwarding them to Temporal Cloud, without changing Worker or Client code. See
