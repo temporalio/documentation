@@ -47,7 +47,7 @@ Set this limit with the [MaxCallbacksPerWorkflow](https://github.com/temporalio/
 There is a limit to the maximum number of Nexus Operations in a Workflow before Continue-As-New is required.
 Each in-progress Nexus Operation generates a metadata entry in the Workflow Execution's mutable state.
 Too many entries in a single Workflow Execution's mutable state causes unstable persistence.
-To protect the system, Temporal enforces a maximum number of incomplete Nexus Operation requests per Workflow Execution (by default, 30 Nexus Operations).
+To protect the system, Temporal enforces a maximum number of incomplete Nexus Operation requests per Workflow Execution. A Workflow Execution on Temporal Cloud can have 2,000 in-flight Nexus Operations. A self-hosted Temporal Service defaults to 30 through Temporal Server v1.33.x and 2,000 on v1.34.0 and later.
 Once the limit is reached for a type of operation, if the Workflow Execution attempts to start another Nexus operation (by producing a ScheduleNexusOperation), it will be unable to do so (the Workflow Task Execution will fail and get retried).
 
 These limits are set with the following [dynamic configuration keys](https://github.com/temporalio/temporal/blob/48dc5a95949ea0e555ce0f48e0031b54633fc703/components/nexusoperations/config.go#L36):
