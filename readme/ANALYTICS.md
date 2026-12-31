@@ -49,6 +49,7 @@ two don't mix in charts that don't filter by domain.
 | `Docs Search More SDK Results Clicked` | `src/theme/SearchBar/SearchAnalytics.tsx` | Search properties, `sdk_language`, `action` |
 | `Search No Results` | `src/theme/SearchBar/trackSearchEvent.ts` | `query` |
 | `Sidebar Collapsed`, `Sidebar Expanded` | `src/theme/DocSidebar/Desktop/CollapseButton`, `src/theme/DocRoot/Layout/Sidebar/ExpandButton` | none |
+| `Docs Tab Selected` | `src/theme/Tabs/index.tsx` | `group`: the tab set's `groupId`, such as `python-tool` or `build-tool`, missing when the set has none. `value`, `previous_value`, `url`. Sent only when a reader switches tabs by mouse or keyboard |
 | `Docs Page Not Found` | `src/theme/NotFound/Content/index.tsx` | `url`, `referrer`. See [NOT-FOUND-SUGGESTIONS.md](./NOT-FOUND-SUGGESTIONS.md) |
 | `Docs 404 Suggestion Followed` | `src/theme/Root.tsx` | `url`, `rank`, `referrer` |
 | `Docs Page Feedback`, `Docs Page Feedback Reason` | `src/components/PageFeedback/PageFeedback.tsx` | `rating`, `reason`, `url`. See [FEEDBACK.md](./FEEDBACK.md) |
