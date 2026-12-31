@@ -157,6 +157,8 @@ derive a typed
 from it with `newNexusServiceClient()`, bound to a specific Nexus Endpoint and Service. The endpoint must be
 pre-created on the server. Then call `start()` or `execute()` from application code (for example, a starter program),
 not from inside a Workflow Definition.
+In a Spring Boot application, inject the auto-configured `NexusClient` bean instead of creating one. See
+[Inject a Nexus client](/develop/java/integrations/spring-boot-integration#nexus-client).
 
 <!--SNIPSTART java-nexus-standalone-operations-client-->
 [java-sandbox/nexus/standalone-operations/src/main/java/io/temporal/docs/nexus/standaloneoperations/StandaloneClientStarter.java](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/java-sandbox/nexus/standalone-operations/src/main/java/io/temporal/docs/nexus/standaloneoperations/StandaloneClientStarter.java)
