@@ -5,7 +5,7 @@ sidebar_label: Namespaces
 toc_max_heading_level: 4
 tags:
   - Namespaces
-description: Register, update, deprecate, and delete Namespaces using Temporal CLI or SDK APIs. Manage Workflow Executions with isolated Namespaces to match your needs.
+description: Register, update, and delete Namespaces using Temporal CLI or SDK APIs. Manage Workflow Executions with isolated Namespaces to match your needs.
 ---
 
 This page shows how to do the following:
@@ -13,7 +13,7 @@ This page shows how to do the following:
 - [Register a Namespace](#register-namespace)
 - [Manage Namespaces](#manage-namespaces)
 
-You can create, update, deprecate or delete your [Namespaces](/namespaces) using either the Temporal CLI or SDK APIs.
+You can create, update, or delete your [Namespaces](/namespaces) using either the Temporal CLI or SDK APIs.
 
 Use Namespaces to isolate your Workflow Executions according to your needs.
 For example, you can use Namespaces to match the development lifecycle by having separate `dev` and `prod` Namespaces.
@@ -24,7 +24,7 @@ On Temporal Cloud, use the [Temporal Cloud UI](/cloud/namespaces#create-a-namesp
 On self-hosted Temporal Service, you can register and manage your Namespaces using the Temporal CLI (recommended) or programmatically using APIs.
 Note that these APIs and `temporal operator namespace` commands will not work with Temporal Cloud. To manage Namespaces from the command line on Temporal Cloud, use the [Temporal Cloud extension](/cli/cloud).
 
-Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or deprecate Namespaces.
+Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or delete Namespaces.
 
 You must register a Namespace with the Temporal Service before setting it in the Temporal Client.
 
@@ -37,7 +37,7 @@ On Temporal Cloud, use the [Temporal Cloud UI](/cloud/namespaces#create-a-namesp
 On self-hosted Temporal Service, you can register your Namespaces using the Temporal CLI (recommended) or programmatically using APIs.
 Note that these APIs and `temporal operator namespace` commands will not work with Temporal Cloud. To manage Namespaces from the command line on Temporal Cloud, use the [Temporal Cloud extension](/cli/cloud).
 
-Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or deprecate Namespaces.
+Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or delete Namespaces.
 
 Use the [`RegisterNamespace` API](https://github.com/temporalio/api/blob/main/temporal/api/workflowservice/v1/service.proto) to register a [Namespace](/namespaces) and set the [Retention Period](/temporal-service/temporal-server#retention-period) for closed Executions in the Namespace.
 
@@ -70,14 +70,14 @@ To update your Namespace, use the [`UpdateNamespace` API](#manage-namespaces) on
 
 ## Manage Namespaces {/* #manage-namespaces */}
 
-You can get details for your Namespaces, update Namespace configuration, and deprecate or delete your Namespaces.
+You can get details for your Namespaces, update Namespace configuration, and delete your Namespaces.
 
 On Temporal Cloud, use the [Temporal Cloud UI](/cloud/namespaces#create-a-namespace) or [`temporal cloud namespace` commands](/cli/command-reference/cloud/namespace/) to manage Namespaces.
 
 On self-hosted Temporal Service, you can manage your registered Namespaces using the Temporal CLI (recommended) or programmatically using APIs.
 Note that these APIs and `temporal operator namespace` commands will not work with Temporal Cloud. To manage Namespaces from the command line on Temporal Cloud, use the [Temporal Cloud extension](/cli/cloud).
 
-Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or deprecate Namespaces.
+Use a custom [Authorizer](/self-hosted-guide/security#authorizer-plugin) on your Frontend Service in the Temporal Service to set restrictions on who can create, update, or delete Namespaces.
 
 Update information and configuration for a registered Namespace on your Temporal Service with the Temporal CLI
 command [`temporal operator namespace update`](/cli/command-reference/operator#update), or with the
@@ -141,6 +141,13 @@ ListNamespacesResponse listNamespacesResponse =
     service.blockingStub().listNamespaces(listNamespaces);
 ```
 <!--SNIPEND-->
+
+:::caution
+
+Don't use the `DeprecateNamespace` API in new code. It is deprecated, and deprecating a Namespace is irreversible. To
+pause or retire a Namespace, see [Deprecate vs Delete](/self-hosted-guide/namespaces#deprecate-vs-delete).
+
+:::
 
 The [`DeprecateNamespace` API](https://github.com/temporalio/api/blob/main/temporal/api/workflowservice/v1/service.proto)
 updates the state of a registered Namespace to "DEPRECATED". Once a Namespace is deprecated, you cannot start new
