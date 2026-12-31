@@ -18,6 +18,15 @@
     "href": "/develop/python/integrations/arize"
   },
   {
+    "name": "As-Agreed",
+    "description": "Check each activity of a Temporal workflow against what was agreed, and stop the activity that takes effect if a must term changed.",
+    "tags": [
+      "Governance"
+    ],
+    "sdk": "Python",
+    "href": "https://github.com/as-agreed/as-agreed/blob/main/docs/TEMPORAL.md"
+  },
+  {
     "name": "Braintrust",
     "description": "Monitor and evaluate AI application performance with Braintrust observability.",
     "tags": [
