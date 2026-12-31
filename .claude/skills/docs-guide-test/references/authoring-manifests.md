@@ -40,6 +40,7 @@ skip manifest when the guide needs a non-default extraction mode:
 | `extract.lang` | no | Fenced-block tag to extract when it differs from `language` (for example `ts`). |
 | `extract.mode` | no | `"concat-header"` (default): a `# name.ext` header starts a file and following header-less blocks append to it (Code Sandwich guides). `"comment-header"`: a block whose first line is `# name.ext` is one complete file, header-less blocks ignored (guides not yet converted). `"prose-filename"`: the filename comes from the prose just above the block. See [Extraction notes](#extraction-notes). |
 | `extract.exclude` | no | Filenames to leave out of the run even though they carry a header (e.g. a determinism-replay helper that needs a saved history). |
+| `server` | no | A step (see [Steps](#steps)), usually `{"guide": "<text>"}`, that starts the dev server with the guide's own command, so its `--namespace` and `--search-attribute` flags are what the run gets. Without it, the harness runs a plain `temporal server start-dev`. See [Setup steps](#setup-steps). |
 | `setup` | no | Steps (see [Steps](#steps)) run once after the server is ready and before the worker, for state the guide expects to exist but a fresh `temporal server start-dev` does not create: custom Search Attributes, extra Namespaces. A failing step fails the run (see [Setup steps](#setup-steps)). |
 | `worker` | yes | Step that starts the worker (a command string, or `{"guide": ...}` to run the guide's own block), relative to the reconstructed source dir. `python <file>` runs under the provisioned venv; for TypeScript, CLIs in `node_modules/.bin` (such as `ts-node`) are on PATH. |
 | `driver` | yes | Step that drives the scenario (the guide's "starter"), or a list of steps run in order. Output of the foreground steps is concatenated, and the first non-zero exit stops the list. Its captured output is what assertions check. A step can run one of the guide's shell blocks, or start a background service; see [Steps](#steps). |
@@ -147,22 +148,31 @@ missing install command or package); fix the manifest when it has drifted from t
 
 ## Setup steps
 
-Some guides depend on server state they tell the reader to create by hand before running the Worker: custom Search
-Attributes (`durable-gaming-sessions` registers `PlayerStatus`/`CurrentRoom`/`PlayerLevel`), or a non-default Namespace
-(`reliable-document-approvals` connects to a `document-approval` Namespace). A fresh `temporal server start-dev` has
-none of these, so `start_workflow`, `upsert_search_attributes`, or the Worker's connect would fail. List those commands
-in `setup`; the harness runs each one after the server is ready and before the worker:
+Some guides depend on server state a fresh `temporal server start-dev` doesn't have: custom Search Attributes or a
+non-default Namespace. Without it, `start_workflow`, `upsert_search_attributes`, or the Worker's connection fails.
+
+Create that state the way the guide tells the reader to, so a guide that leaves out a step fails the test. When the
+guide starts the dev server with flags, point `server` at that block. The harness then starts its server with the
+guide's command instead of a plain `start-dev`:
+
+```json
+"server": {"guide": "--search-attribute DocumentId=Keyword"}
+```
+
+When the guide runs separate commands against a running server, such as `temporal operator search-attribute create`,
+list them in `setup`. The harness runs each one after the server is ready and before the worker:
 
 ```json
 "setup": [
-  "temporal operator namespace create document-approval",
-  "temporal operator search-attribute create --namespace document-approval --name ApprovalStatus --type Keyword"
+  {"guide": "--name PlayerStatus --type Keyword"}
 ]
 ```
 
-Each entry is a step (see [Steps](#steps)) run from the project directory with a 120-second cap. When the guide shows
-the command in a shell block, prefer `{"guide": "search-attribute create"}` so the test runs the guide's text. A non-zero exit fails the whole run, because the guide's
-code depends on the step. Keep steps to real setup the guide documents — don't use them to patch around a guide bug.
+Each `setup` entry is a step (see [Steps](#steps)) run from the project directory with a 120-second cap. A non-zero
+exit fails the whole run, because the guide's code depends on the step. Don't create anything in `server` or `setup`
+that the guide doesn't tell the reader to create: that hides the gap a reader would hit. `reliable-document-approvals`
+once created its Namespace and Search Attributes in `setup` while the guide never mentioned them, and the test passed
+setup while readers got "Namespace not found."
 
 ## Steps
 
