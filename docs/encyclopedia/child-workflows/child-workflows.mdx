@@ -27,11 +27,21 @@ A Workflow Execution can be both a Parent and a Child Workflow Execution because
 <CaptionedImage
     src="/diagrams/parent-child-workflow-execution-relationship.svg"
     title="Parent and Child Workflow Execution entity relationship"
+    alt="A Parent Workflow Execution and its Child. Required: the Parent initiates the Child (StartChildWorkflowExecutionInitiated) and waits for it to start (ChildWorkflowExecutionStarted). Optional: the Parent propagates a Termination or Cancellation Request to the Child, and waits for the Child's result."
     />
 
 A Parent Workflow Execution must await on the Child Workflow Execution to spawn.
 The Parent can optionally await on the result of the Child Workflow Execution.
 Consider the Child's [Parent Close Policy](/parent-close-policy) if the Parent does not await on the result of the Child, which includes any use of Continue-As-New by the Parent.
+
+Each step between a Parent and a Child Workflow Execution records these Events:
+
+| Step | Event in the Parent's Event History | Event in the Child's Event History |
+| --- | --- | --- |
+| The Parent initiates the Child. | [StartChildWorkflowExecutionInitiated](/references/events#startchildworkflowexecutioninitiated) | None |
+| The Parent waits for the Child to start. | [ChildWorkflowExecutionStarted](/references/events#childworkflowexecutionstarted) | [WorkflowExecutionStarted](/references/events#workflowexecutionstarted) |
+| The Parent waits for the Child's result. | [ChildWorkflowExecutionCompleted](/references/events#childworkflowexecutioncompleted), or Failed, Canceled, TimedOut, or Terminated | [WorkflowExecutionCompleted](/references/events#workflowexecutioncompleted), in the last Run if the Child uses Continue-As-New |
+| The Parent closes, and the Temporal Service applies the Child's [Parent Close Policy](/parent-close-policy). | None, because the Parent is already closed | [WorkflowExecutionTerminated](/references/events#workflowexecutionterminated) or [WorkflowExecutionCancelRequested](/references/events#workflowexecutioncancelrequested), unless the policy is Abandon |
 
 :::note
 
@@ -47,7 +57,9 @@ If a Child Workflow Execution uses Continue-As-New, from the Parent Workflow Exe
 <CaptionedImage
     src="/diagrams/parent-child-workflow-execution-with-continue-as-new.svg"
     title="Parent and Child Workflow Execution entity relationship with Continue As New"
+    alt="A Parent Workflow Execution whose Child continues as new from Run 1 to Run 2. The Parent initiates the Child and waits for Run 1 to start. The Parent treats both Runs as one Child Workflow Execution: it can propagate a Termination to the Child and can wait for the result of the Child's last Run."
     />
+
 
 ## When to use Child Workflows
 

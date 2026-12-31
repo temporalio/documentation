@@ -83,7 +83,16 @@ Events are created by the Temporal Service in response to either Commands or act
 
 <CaptionedImage
     src="/diagrams/workflow-execution-swim-lane-01.svg"
-    title="Workflow Execution" />
+    title="Workflow Execution"
+    alt="Sequence diagram of the Event loop between a Worker and the Temporal Service, from WorkflowExecutionStarted to WorkflowExecutionCompleted. The following list describes the steps." />
+
+As a Workflow Execution runs, the Temporal Service adds Events to its Event History in this order:
+
+1. A request to start the Workflow Execution reaches the Temporal Service, which records [WorkflowExecutionStarted](/references/events#workflowexecutionstarted).
+1. The Temporal Service schedules a Workflow Task ([WorkflowTaskScheduled](/references/events#workflowtaskscheduled)), and a Worker picks it up ([WorkflowTaskStarted](/references/events#workflowtaskstarted)).
+1. The Workflow function progresses until it issues Commands, and the Worker completes the Workflow Task ([WorkflowTaskCompleted](/references/events#workflowtaskcompleted)).
+1. The Workflow function is suspended until the Temporal Service schedules the next Workflow Task, and steps 2 and 3 repeat.
+1. When the last Workflow Task completes with a Command to complete the Workflow, the Temporal Service records [WorkflowExecutionCompleted](/references/events#workflowexecutioncompleted).
 
 ## Time constraints {/* #time-constraints */}
 
