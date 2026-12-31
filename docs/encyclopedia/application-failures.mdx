@@ -61,8 +61,8 @@ These are the SDK's typed error classes for failures that surface to application
 Platform failures like Worker crashes and network interruptions do not produce Temporal failure objects. The platform handles those transparently through retries.
 
 The SDK uses whether an error is a Temporal failure to determine how to handle it.
-By default, in Workflow code, throwing a Temporal failure fails the Workflow Execution, while throwing any other error fails the Workflow Task and is retried automatically.
-Most SDKs let you list other exception types that fail the Workflow Execution. See [Errors in Workflows](/references/failures#errors-in-workflows).
+In most SDKs, throwing a Temporal failure in Workflow code fails the Workflow Execution by default, while throwing any other error fails the Workflow Task and is retried automatically.
+Most SDKs let you list other exception types that fail the Workflow Execution. Go and PHP handle errors differently. See [Errors in Workflows](/references/failures#errors-in-workflows).
 
 The Temporal failure types are:
 
@@ -114,6 +114,9 @@ Understanding the difference is important because they have very different impli
 | **Retried?** | Yes, automatically | No |
 | **Workflow state** | Preserved. You can fix the bug and redeploy without losing progress. | "Failed" state permanently. No more attempts are made. |
 | **Typical cause** | A bug in the Workflow code | A permanent business logic failure where retrying with the same input will not help |
+
+PHP draws the line differently: any uncaught `\Exception` fails the Workflow Execution, and only a `\Error` fails the Workflow Task.
+See [Errors in Workflows](/references/failures#errors-in-workflows).
 
 When a Workflow Task failure is retried:
 

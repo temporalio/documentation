@@ -9,6 +9,12 @@ import styles from './ZoomableImage.module.css';
 type ZoomableImageProps = React.ComponentProps<'img'> & {
   /** Optional dark-mode source; used in place of `src` when the dark theme is active. */
   srcDark?: string;
+  /**
+   * Accessible name for the expand button when the image is zoomable. Defaults
+   * to "Expand image: {alt}". Pass it when alt is empty because a caption
+   * describes the image.
+   */
+  zoomLabel?: string;
 };
 
 /**
@@ -21,9 +27,11 @@ export default function ZoomableImage({
   src,
   srcDark,
   alt,
+  zoomLabel,
   className,
   style,
   onClick,
+  onKeyDown,
   onLoad,
   ...rest
 }: ZoomableImageProps): JSX.Element {
@@ -78,6 +86,9 @@ export default function ZoomableImage({
 
   return (
     <>
+      {/* A zoomable image acts as its own button. Wrapping it in a <button>
+          would remount the img whenever zoomability changes, which happens
+          right after hydration and makes the image flash. */}
       <img
         ref={imgRef}
         src={resolvedSrc}
@@ -96,6 +107,19 @@ export default function ZoomableImage({
           }
           onClick?.(event);
         }}
+        onKeyDown={(event) => {
+          if (isZoomable && (event.key === 'Enter' || event.key === ' ')) {
+            // Space would otherwise scroll the page.
+            event.preventDefault();
+            setIsOpen(true);
+          }
+          onKeyDown?.(event);
+        }}
+        {...(isZoomable && {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': zoomLabel ?? (alt ? `Expand image: ${alt}` : 'Expand image'),
+        })}
         {...rest}
       />
       <ZoomModal

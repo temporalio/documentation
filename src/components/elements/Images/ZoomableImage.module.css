@@ -9,18 +9,68 @@
   cursor: zoom-in;
 }
 
+img.zoomable:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.diagramContainer {
+  position: relative;
+}
+
+/* Hidden until a keyboard user reaches it; mouse users click the diagram. */
+.expandDiagram {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  font: inherit;
+  font-size: 14px;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.expandDiagram:focus-visible {
+  clip-path: none;
+  opacity: 1;
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+/* A native modal <dialog>. Reset the user-agent box so it fills the viewport. */
 .overlay {
-  position: fixed;
-  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 4vh 4vw;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+  /* Keep scroll gestures from reaching the page behind the dialog. */
+  overscroll-behavior: contain;
+}
+
+.overlay[open] {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4vh 4vw;
+  animation: zoomableFadeIn 0.15s ease-out;
+}
+
+.overlay::backdrop {
   background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(4px);
-  z-index: calc(var(--ifm-z-index-fixed) + 10);
-  cursor: zoom-out;
-  animation: zoomableFadeIn 0.15s ease-out;
+  /* ::backdrop needs to be a scroll container for overscroll-behavior to apply. */
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* Sized by the image's own aspect ratio (auto width/height plus both max
@@ -52,16 +102,25 @@
    falling back to the default 300x150 replaced-element size, ignoring our
    intended sizing entirely. */
 .modalSvgWrapper {
+  box-sizing: border-box;
   display: flex;
   width: 100%;
   max-height: 90vh;
+  padding: 16px;
+  /* Diagrams have a transparent background and theme-colored text, so without
+     an opaque backing the dark backdrop shows through and light-theme labels
+     become unreadable. Same treatment as .modalImage. */
+  background-color: var(--ifm-background-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   cursor: zoom-out;
 }
 
 .modalSvgWrapper svg {
   width: 100%;
   height: auto;
-  max-height: 90vh;
+  /* The wrapper's padding comes out of its 90vh cap. */
+  max-height: calc(90vh - 32px);
   object-fit: contain;
 }
 
@@ -86,6 +145,11 @@
 
 .close:hover {
   background: rgba(0, 0, 0, 0.7);
+}
+
+.close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 @keyframes zoomableFadeIn {

@@ -47,5 +47,8 @@ export default async function middleware(request) {
 export const config = {
   // The Amplitude Experiment SDK needs Node.js APIs.
   runtime: 'nodejs',
-  matcher: ['/((?!_next/static|_next/image|api/|\\.well-known/|assets|img|scripts|favicon\\.ico|llms|.*\\.md$).*)'],
+  // The last alternative skips every path whose last segment has a file
+  // extension, such as /develop/go/llms.txt or /sitemap.xml. Files have no `.md`
+  // version, so rewriting them would return a 404. No page URL contains a dot.
+  matcher: ['/((?!_next/static|_next/image|api/|\\.well-known/|assets|img|scripts|.*\\.[^/]+$).*)'],
 };

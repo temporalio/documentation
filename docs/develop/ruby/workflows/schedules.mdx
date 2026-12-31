@@ -195,6 +195,19 @@ end
 ```
 <!--SNIPEND-->
 
+When a [time zone's rules change](/schedule#time-zones), call `update` and return the Schedule unchanged from the block to apply the new rules right away.
+
+<!--SNIPSTART ruby-schedules-refresh-time-zone {"enable_code_dedenting": true}-->
+[ruby-sandbox/workflows/schedules/schedules.rb](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/ruby-sandbox/workflows/schedules/schedules.rb)
+```rb
+handle = my_client.schedule_handle('my-schedule-id')
+handle.update do |input|
+  # Return the schedule unchanged to apply the current time zone rules
+  Temporalio::Client::Schedule::Update.new(schedule: input.description.schedule)
+end
+```
+<!--SNIPEND-->
+
 ## Use Start Delay {/* #start-delay */}
 
 Use the `start_delay` to schedule a Workflow Execution at a specific one-time future point rather than on a recurring schedule.

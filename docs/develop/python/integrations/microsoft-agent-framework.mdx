@@ -51,15 +51,22 @@ Install the plugin, then run one agent inside a Workflow.
 Install the `temporalio-microsoft-agent-framework` package together with the Agent Framework provider package you use.
 The samples use OpenAI:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add temporalio-microsoft-agent-framework agent-framework-openai
 ```
 
-or with pip:
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 pip install temporalio-microsoft-agent-framework agent-framework-openai
 ```
+
+</TabItem>
+</Tabs>
 
 The package depends on `agent-framework-core` (1.23.0 or newer, below 2), not the `agent-framework` meta package, so it
 does not install every provider. The tested range, 1.23.0 through 1.24.0, runs from the floor the plugin was first
@@ -348,12 +355,25 @@ final answer.
 ### Connect to MCP servers
 
 MCP support runs on [`temporalio-mcp`](/develop/python/integrations/mcp) and MCP Python SDK 2. Install the `mcp`
-extra, which adds `temporalio-mcp` 0.4, `mcp` 2.2 or later and `mcp-types`. A project that still pins MCP SDK 1 cannot
-install it:
+extra, which adds `temporalio-mcp` 0.4, `mcp` 2.2 or later and `mcp-types`. You can't install it in
+a project that pins MCP SDK 1. Add the extra to your project:
+
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
 
 ```bash
 uv add "temporalio-microsoft-agent-framework[mcp]"
 ```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install "temporalio-microsoft-agent-framework[mcp]"
+```
+
+</TabItem>
+</Tabs>
 
 `MicrosoftAgentFrameworkPlugin(mcp_clients=...)` maps a server name to a factory that returns an `mcp.Client`, the same
 shape as `chat_clients`. A factory that raises an error fails the attempt with a retryable `ApplicationError` of type

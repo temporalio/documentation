@@ -51,22 +51,42 @@ samples for the complete code.
 
 Install the `temporalio-nemo-relay` package:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add temporalio-nemo-relay
 ```
 
-or with pip:
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 pip install temporalio-nemo-relay
 ```
 
+</TabItem>
+</Tabs>
+
 The base package is enough to record traces. `governed_activity_as_tool` and `relay_openai_client` also need the
 [OpenAI Agents SDK integration](/develop/python/integrations/openai-agents), which the `openai-agents` extra installs:
+
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
 
 ```bash
 uv add "temporalio-nemo-relay[openai-agents]"
 ```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install "temporalio-nemo-relay[openai-agents]"
+```
+
+</TabItem>
+</Tabs>
 
 Refer to the
 [package requirements](https://github.com/temporalio/ai-integrations/blob/main/python/nemo_relay/pyproject.toml) for
@@ -205,9 +225,22 @@ don't change graph state or node code.
 
 Install both packages:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add temporalio-nemo-relay temporalio-langgraph
 ```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install temporalio-nemo-relay temporalio-langgraph
+```
+
+</TabItem>
+</Tabs>
 
 In the sample, three nodes record their work with Relay:
 
@@ -315,9 +348,9 @@ Workflow Run ID: 01a23d36-5f7c-75c0-9115-ebc16700f1dc
 
 Inside a node, Relay's LangGraph integration works as
 [Relay's LangGraph guide](https://docs.nvidia.com/nemo/relay/supported-integrations/langgraph) shows:
-`NemoRelayCallbackHandler`, `create_tool_node`, and `NemoRelayMiddleware` record under the Activity's scope. Install it
-with `uv add "nemo-relay[langgraph]"`. Nodes with `execute_in="workflow"` and routing functions aren't traced, because
-Relay never runs in Workflow code.
+`NemoRelayCallbackHandler`, `create_tool_node`, and `NemoRelayMiddleware` record under the Activity's scope. Relay's
+LangGraph integration needs the `langgraph` extra of NVIDIA's `nemo-relay` package, `nemo-relay[langgraph]`. Nodes with
+`execute_in="workflow"` and routing functions aren't traced, because Relay never runs in Workflow code.
 
 ## Run model calls through Relay
 
