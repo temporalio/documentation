@@ -39,7 +39,7 @@ Before you start, it helps to know which Temporal building block replaces each C
 Before you begin, you will need the following:
 
 - Python 3.10 or higher installed on your machine.
-- Temporal Server v1.32.0 or higher (for Standalone Activities)
+- A Temporal Service that supports Standalone Activities: the [Temporal CLI](/cli) development server (started in Step 3), a self-hosted Temporal Service running Temporal Server v1.32.0 or higher, or [Temporal Cloud](https://temporal.io/cloud).
 - The Temporal Python SDK, version 1.33.0 or higher (installed in Step 2).
 - The Temporal CLI, version 1.9.1 or higher (installed in Step 2).
 - An existing Celery task you want to migrate, or the sample task shown in Step 4 if you are following along from scratch.
@@ -96,7 +96,7 @@ Confirm the printed version is at least 1.9.1. With the tools installed, you can
 
 ## Step 3: Start the Temporal Development Server
 
-In Celery, work flows through a broker such as Redis. In Temporal, work flows through the Temporal Service, which also stores each Activity's durable state. In this step, you will start a local development server that stands in for that service.
+In Celery, work flows through a broker such as Redis. In Temporal, work flows through the Temporal Service, which also stores each Activity's durable state. In this step, you will start a local development server that stands in for that service. If you're using a self-hosted Temporal Service or Temporal Cloud, skip to Step 4.
 
 Start the development server:
 
@@ -111,7 +111,7 @@ Server:  localhost:7233
 UI:      http://localhost:8233
 ```
 
-Your application code will connect to `localhost:7233`. The Web UI at `http://localhost:8233` lets you inspect Activities and their results; Standalone Activities appear under their own item in the UI's navigation. Leave this process running and open a new terminal for the remaining steps.
+Your application code connects to `localhost:7233` by default; Step 5 shows how to point it elsewhere. The Web UI at `http://localhost:8233` lets you inspect Activities and their results; Standalone Activities appear under their own item in the UI's navigation. Leave this process running and open a new terminal for the remaining steps.
 
 ## Step 4: Convert a Celery task into an Activity
 
@@ -193,13 +193,16 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
 from my_activity import send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     worker = Worker(
         client,
@@ -215,6 +218,11 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 <!--SNIPEND-->
+
+The Worker reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
+The scripts in the following steps connect the same way.
+To connect to a self-hosted Temporal Service or Temporal Cloud instead, set the address, Namespace, and credentials in the profile or environment variables, as shown in [Run Standalone Activities with Temporal Cloud](/develop/python/activities/standalone-activities#run-standalone-activities-temporal-cloud).
 
 The `task_queue` name is the routing key that ties your Worker and your invocation scripts together, similar to a Celery queue name. Because your Activity is a synchronous function, you pass a `ThreadPoolExecutor` as the `activity_executor`; `max_workers` controls how many Activities run concurrently, much like Celery's `--concurrency` flag.
 
@@ -239,12 +247,15 @@ import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     result = await client.execute_activity(
         send_welcome_email,
@@ -291,12 +302,15 @@ import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     handle = await client.start_activity(
         send_welcome_email,
@@ -348,12 +362,15 @@ from datetime import timedelta
 
 from temporalio.client import Client
 from temporalio.common import RetryPolicy
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     result = await client.execute_activity(
         send_welcome_email,
@@ -410,10 +427,13 @@ Create `inspect_activities.py`:
 import asyncio
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     query = "TaskQueue = 'email-tasks'"
 
