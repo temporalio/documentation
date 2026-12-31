@@ -1,7 +1,7 @@
 ---
 id: execution
 title: Activity Execution
-description: Call an Activity from a PHP Workflow through a stub created with newActivityStub, set the required Timeout, and get the Activity result.
+description: Call an Activity or a Local Activity from a PHP Workflow through a stub created with newActivityStub, set the required Timeout, and get the result.
 sidebar_label: Activity Execution
 toc_max_heading_level: 3
 tags:
@@ -148,5 +148,45 @@ $slowGreetingActivity = Workflow::newActivityStub(
     GreetingActivityInterface::class,
     ActivityOptions::new()->withStartToCloseTimeout(\DateInterval::createFromDateString('30 minutes'))
 );
+```
+<!--SNIPEND-->
+
+## Start a Local Activity {/* #local-activity */}
+
+A [Local Activity](/local-activity) runs in the Worker that runs the Workflow, without an Activity Task from the
+Temporal Service.
+Use one only for short operations that meet the criteria on that page.
+
+Declare the Local Activity's interface with `#[LocalActivityInterface]` instead of `#[ActivityInterface]`:
+
+<!--SNIPSTART php-activity-execution-local-activity-interface-->
+[php-sandbox/activities/execution/GreetingLocalActivityInterface.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/activities/execution/GreetingLocalActivityInterface.php)
+```php
+#[LocalActivityInterface]
+interface GreetingLocalActivityInterface
+{
+    #[ActivityMethod]
+    public function formatGreeting(string $greeting, string $name): string;
+}
+```
+<!--SNIPEND-->
+
+Register the implementation with `registerActivity()`, as you do for an Activity.
+Under RoadRunner, Local Activities run in the [Activity pool](/develop/php/workers/run-worker-process#roadrunner-processes),
+not in the Workflow process.
+
+In the Workflow, create the stub with `LocalActivityOptions`.
+If you pass `ActivityOptions` for a Local Activity interface, `Workflow::newActivityStub()` throws a `RuntimeException`
+and the Workflow Execution fails.
+
+<!--SNIPSTART php-activity-execution-local-activity {"enable_code_dedenting": true}-->
+[php-sandbox/activities/execution/LocalActivityWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/activities/execution/LocalActivityWorkflow.php)
+```php
+$greetingActivity = Workflow::newActivityStub(
+    GreetingLocalActivityInterface::class,
+    LocalActivityOptions::new()->withStartToCloseTimeout('5 seconds'),
+);
+
+return yield $greetingActivity->formatGreeting('Hello', $name);
 ```
 <!--SNIPEND-->

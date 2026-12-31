@@ -57,6 +57,9 @@ Local Activities follow a shorter execution path:
 
 Unlike regular Activities, scheduling and execution occur entirely within the Worker process. Only the final marker is persisted to Event history.
 
+In the PHP SDK, the Worker is a RoadRunner server, which runs Local Activities in its Activity pool, a separate set of PHP processes from the one that runs Workflows.
+See [How a PHP Worker runs under RoadRunner](/develop/php/workers/run-worker-process#roadrunner-processes).
+
 ## Workflow Task heartbeating
 
 Local Activities do **not** support Activity heartbeats. Instead, the SDK supports Workflow Task heartbeating.

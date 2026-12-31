@@ -8,7 +8,7 @@ tags:
   - Workflows
   - PHP SDK
   - Temporal SDKs
-description: Cancel a PHP Activity from a Workflow using Heartbeats and a Heartbeat Timeout, and reset a Workflow Execution from its Event History.
+description: Cancel a PHP Activity from a Workflow using Heartbeats, run cleanup Activities after a Workflow is canceled, and reset a Workflow Execution.
 ---
 
 For what happens to Child Workflows when their parent is canceled, see
@@ -112,6 +112,38 @@ Activities are handled locally, and all the information needed to handle the can
 Worker process.
 
 :::
+
+## Run cleanup after a Workflow is canceled {/* #cleanup */}
+
+When a Workflow Execution is canceled, the SDK cancels the Workflow's scope. A pending Activity call that uses the
+default cancellation type, `TryCancel`, throws a `CanceledFailure` at once. The preceding section gets an
+`ActivityFailure` instead, because it waits on an Activity that uses `WaitCancellationCompleted`.
+An Activity that you call from the canceled scope, for example to release resources, throws a `CanceledFailure` at once
+and is never scheduled.
+
+Run cleanup in `Workflow::asyncDetached()`, which starts a scope that cancellation doesn't reach.
+Then rethrow the `CanceledFailure` so that the Workflow Execution ends as canceled.
+
+<!--SNIPSTART php-cancellation-cleanup {"enable_code_dedenting": true}-->
+[php-sandbox/workflows/cancellation/CleanupWorkflow.php](https://github.com/temporalio/documentation-sdk-code-examples/blob/main/php-sandbox/workflows/cancellation/CleanupWorkflow.php)
+```php
+try {
+    return yield $activity->processItems(60);
+} catch (CanceledFailure $e) {
+    // The Workflow's scope is canceled, so an Activity started here would
+    // fail at once. Run the cleanup in a detached scope instead.
+    yield Workflow::asyncDetached(function () use ($cleanup) {
+        yield $cleanup->releaseResources();
+    });
+
+    // Rethrow so that the Workflow Execution ends as canceled.
+    throw $e;
+}
+```
+<!--SNIPEND-->
+
+If you use [`Saga`](/design-patterns/saga-pattern), `Saga::compensate()` runs compensations in a detached scope, so you
+don't need `Workflow::asyncDetached()` around it.
 
 ## Reset a Workflow Execution {/* #reset */}
 
