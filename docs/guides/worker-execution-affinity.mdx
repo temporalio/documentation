@@ -15,63 +15,47 @@ tags:
 
 **by Cecil Phillip**
 
-## Problem statement
+Many Workflows need several Activities to run on the same Worker, because each Activity builds on something the previous one left on that machine. A file-processing Workflow downloads a file, processes it, and uploads the result. An inference Workflow loads a large ML model into memory and then runs many inference calls against it. A data Workflow opens expensive database connections and reuses them. By default, Temporal hands each Activity to whichever Worker polls first, so the file downloaded in one Activity isn't on the disk of the Worker that runs the next one. That Worker has to fetch a 10 GB video again from the original storage, paying network transfer and egress costs, or load the same model a second time, and every Activity pays setup costs instead of reusing what's already there.
 
-Many Workflows require multiple Activities to execute on the same Worker to maintain data locality. Common scenarios include:
+The fix is to give every Worker its own Task Queue. Each Worker polls a shared queue and a unique queue named after itself. The Workflow asks the shared queue which Worker is available, gets back that Worker's unique queue name, and sends every remaining Activity to it. Only that Worker polls the queue, so all of the Workflow's Activities run on the same machine.
 
-- **File processing:** Download a file (Activity 1), process it (Activity 2), and upload it (Activity 3). The file exists on the Worker's local disk, and requiring another Worker to re-download multi-GB files from the original storage (or via an object store) is slow and expensive.
-- **ML model caching:** Load a large ML model into memory (Activity 1), then run multiple inference calls (Activities 2-N) using the cached model. Loading the model on each Worker wastes time and memory.
-- **Database connection pooling:** Establish expensive database connections that should be reused across multiple Activities in the same Workflow Execution.
-
-Without Worker affinity, Temporal distributes Activities across available Workers. This means:
-- Files downloaded in Activity 1 aren't available for Activity 2 (different Worker)
-- Network transfer overhead: 10GB video file must be re-fetched from the original storage or an object store (incurs large network transfer and egress costs)
-- Duplicate resource initialization: ML models loaded multiple times across Workers
-- Increased latency: Each Activity pays setup costs instead of reusing resources
-
-## Solution
-
-Use Worker-specific Task Queues to ensure all Activities in a Workflow execute on the same Worker. To achieve this:
-
-1. Each Worker polls two Activity Task Queues: a shared queue and a unique queue (generated per Worker instance)
-2. The Workflow calls an Activity on the shared queue to discover an available Worker's unique queue name
-3. The Workflow routes all subsequent Activities to that Worker's unique queue
-4. All Activities execute on the same Worker, maintaining data locality
-
-## Outcomes
+With this guide, you'll build a file-processing Workflow whose Activities all run on one Worker, with:
 
 - **Data locality:** Files downloaded in one Activity are immediately available to subsequent Activities on the same Worker
 - **Performance:** Eliminate repeated re-downloads from remote storage (multi-GB transfers)
 - **Resource efficiency:** Load expensive resources (ML models, DB connections) once per Workflow instead of per Activity
 - **Cost reduction:** Reduce network egress costs from repeated downloads from remote/object storage
 
-## Background and best practices
+## Background
 
-### Task Queue fundamentals
+This guide implements the [Worker-Specific Task Queues](/design-patterns/worker-specific-taskqueue) pattern. Task Queues in Temporal are created dynamically the first time they're referenced, so each Worker instance can create a queue that only it polls, such as `file-processing-abc123`. Generate the unique part of the name with a UUID, or with the hostname if you run Workers in containers, so names don't collide across Worker instances.
 
-Task Queues in Temporal are dynamically created when first referenced. With this pattern a unique Task Queue is created per Worker instance (for example, `file-processing-abc123`) that only that Worker polls.
+The Go SDK has a built-in [Worker Sessions API](/develop/go/workers/sessions) that handles Worker-specific routing automatically. Other SDKs, such as Python and TypeScript, implement the pattern by hand with unique Task Queue names. This pattern provides the same guarantees as Go's Sessions API for non-Go SDKs.
 
-**Recommended practice:** Generate unique queue names using UUIDs (or the hostname if running in a containerized environment) to avoid collisions across Worker instances.
+## Prerequisites
 
-### Worker-specific vs Worker sessions
+This guide requires Python, the Temporal Python SDK, a Temporal Service, and Worker hosts with disk space for the files they process.
 
-- **Go SDK** has a built-in [Worker Sessions API](/develop/go/workers/sessions) that handles Worker-specific routing automatically
-- **Other SDKs** (such as Python and TypeScript) must implement the pattern manually using unique Task Queue names
+### Required software and infrastructure
 
-This pattern provides the same guarantees as Go's Sessions API for non-Go SDKs.
+- A Temporal Service: the [Temporal CLI](/cli) development server, a self-hosted Temporal Service, or Temporal Cloud
+- Python 3.8 or later
+- Temporal Python SDK v1.0.0 or later (`pip install temporalio`)
+- File storage accessible to Workers (local disk, shared filesystem, or cloud storage)
 
-### Worker failure handling
+### Resources and access privileges
 
-If a Worker crashes while processing Activities on its unique queue:
-- Running activities will timeout after `heartbeat_timeout` (if configured) or `start_to_close_timeout`
-- Retries and pending activities will wait in the unique queue until `schedule_to_start_timeout` expires
-- To recover, the Workflow catches the timeout error and can route to a different Worker (on a new unique task queue)
+- Temporal Namespace with permissions to start Workflows and register Workers
+- File storage with appropriate read/write permissions for Workers
+- Sufficient disk space on Worker hosts for file processing
 
-**Recommended practice:** Set a short `heartbeat_timeout` (for example, 30s) to detect crashes quickly, and a short `schedule_to_start_timeout` (for example, 1m) to stop waiting on dead queues.
+### Required concepts
 
-**Recommended practice:** Set appropriate `schedule_to_start_timeout` values to detect Worker failures quickly (for example, 5 minutes for file processing).
-
-> Activity Executions in most Workflows are constrained by the Start-to-Close Timeout, which limits the maximum duration of a single attempt. Its value is set to slightly longer than the Activity should take to complete. The pattern described here also relies on the Schedule-to-Start Timeout, which limits the maximum amount of time that a Task may remain enqueued. Although otherwise seldom used, this Timeout is valuable here because it enables the system to detect a Worker crash. That is, when a Worker crashes, it will no longer dequeue Tasks and the Schedule-to-Start Timeout will be reached.
+- [Workflows](/workflows): the durable functions that orchestrate the Activities
+- [Activities](/activities): the functions that download, process, and upload the file
+- [Task Queues](/task-queue): the queues that route Activity Tasks to Workers
+- [Workers](/workers): the processes that poll Task Queues, including how they [shut down](/encyclopedia/workers/worker-shutdown)
+- Python async/await patterns and file I/O
 
 ### Operational considerations
 
@@ -83,43 +67,236 @@ Do not enable [Worker Versioning](/production-deployment/worker-deployments/work
 
 - **Queue proliferation:** Each Worker creates a unique queue. Monitor total queue count.
 - **Queue lifecycle:** Consider setting a reasonable `schedule_to_close_timeout` on Activities to bound how long work tied to a unique queue can remain active, or implement explicit cleanup job to remove stale unique queues when Workers terminate.
-- **Worker scaling:** When scaling down, ensure Workers complete in-progress Workflows before [termination](/encyclopedia/workers/worker-shutdown)
-- **Monitoring:** Track Activities stuck in unique queues (indicates Worker crash/unavailability)
+- **Worker scaling:** When scaling down, ensure Workers complete in-progress Workflows before [termination](/encyclopedia/workers/worker-shutdown).
+- **Monitoring:** Track Activities stuck in unique queues (indicates Worker crash/unavailability).
 
-## Target audience
+## Step 1: Define the shared Task Queue name
 
-- **Temporal Workflow & Activity developers:** Implementing file processing and data-local Workflows
-- **Platform operators:** Deploying and monitoring Worker-specific queue patterns
-- **Data engineers:** Building ETL pipelines with large file processing
-- **ML Engineers:** Deploying inference Workflows with model caching
+The Workflow and the Workers need to agree on the name of the shared queue, the one every Worker polls so that the Workflow can find an available Worker. The unique queues don't need a constant, because each Worker generates its own name when it starts.
 
-This implementation requires code changes to Workers and Workflows, and consideration for Worker lifecycle management.
+Create a file named `task_queues.py`:
 
-## Prerequisites
+```python
+# task_queues.py
+FILE_PROCESSING_SHARED_QUEUE = "file-processing-shared"
+```
 
-### Required software, infrastructure, and tools
+`FILE_PROCESSING_SHARED_QUEUE` is the queue for discovering available Workers. The unique per-Worker queues are generated at runtime with the pattern `f"file-processing-{uuid.uuid4()}"`.
 
-- Temporal Service (Self-hosted or Temporal Cloud)
-- Python 3.8 or later
-- Temporal Python SDK v1.0.0 or later (`pip install temporalio`)
-- File storage accessible to Workers (local disk, shared filesystem, or cloud storage)
+With the shared name in one place, you're ready to write the Worker that polls it.
 
-### Resources & access privileges
+## Step 2: Write the file-processing Activities
 
-- Temporal Namespace with permissions to start Workflows and register Workers
-- File storage with appropriate read/write permissions for Workers
-- Sufficient disk space on Worker hosts for file processing
+All of the Activities live in the Worker's own module, next to the unique queue name they depend on. One Activity tells the Workflow which queue belongs to this Worker, and the other three do the file work.
 
-### Required concepts
+Create a file named `worker_file_processing.py` and add the imports:
 
-- Temporal Workflows, Activities, and Task Queues
-- Python async/await patterns
-- File I/O operations
-- Basic understanding of Worker lifecycle
+```python
+# worker_file_processing.py
+import asyncio
+import hashlib
+import httpx
+import uuid
+import logging
+import os
+from pathlib import Path
+from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
+from temporalio.exceptions import ApplicationError
+from temporalio.worker import Worker
+from temporalio import activity
 
-## Architecture diagram(s)
+from task_queues import FILE_PROCESSING_SHARED_QUEUE
 
-### Worker-specific Task Queue pattern
+logging.basicConfig(level=logging.INFO)
+```
+
+Along with the Temporal client, Worker, and Activity modules, the Worker uses `httpx` to download the file and `hashlib` to compute a checksum that stands in for real processing.
+
+Next, generate this Worker's unique Task Queue name:
+
+```python
+UNIQUE_WORKER_TASK_QUEUE = f"file-processing-{uuid.uuid4()}"
+```
+
+The name is generated once, when the module loads, so every Activity in this process sees the same value.
+
+Add the Activity that hands that name to the Workflow:
+
+```python
+@activity.defn
+async def get_available_task_queue() -> str:
+    activity.logger.info(f"Returning unique queue: {UNIQUE_WORKER_TASK_QUEUE}")
+    return UNIQUE_WORKER_TASK_QUEUE
+```
+
+The Workflow calls `get_available_task_queue` on the shared queue to discover a Worker's unique queue, then routes all subsequent file operations to that queue.
+
+Now add `download_file`, which saves the file to this Worker's local disk:
+
+```python
+@activity.defn
+async def download_file(url: str) -> str:
+
+    local_path = f"/tmp/temporal_file_{uuid.uuid4()}"
+
+    activity.logger.info(f"Downloading {url} to {local_path}")
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(url, timeout=300.0)
+        activity.heartbeat(f"Downloading {url}")
+
+        try:
+            response.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            if 400 <= e.response.status_code < 500:
+                raise ApplicationError(f"Client error downloading file: {e}", non_retryable=True) from e
+            raise e
+
+        await asyncio.to_thread(Path(local_path).write_bytes, response.content)
+
+    activity.logger.info(
+        f"Downloaded {len(response.content)} bytes to {local_path}"
+    )
+
+    return local_path
+```
+
+`download_file` returns the local file path. Subsequent Activities on the same Worker can read the file at that path without any network transfer.
+
+`raise_for_status()` raises an exception for 4xx and 5xx responses. By default, Temporal retries all application failures, so the Activity converts a 4xx error into a non-retryable `ApplicationError`: retrying a bad request won't fix it. A 5xx error is re-raised and retried. The file is written with `asyncio.to_thread` to avoid blocking the event loop.
+
+Add `process_file`, which reads the file the previous Activity downloaded:
+
+```python
+@activity.defn
+async def process_file(local_path: str) -> str:
+    activity.logger.info(f"Processing file at {local_path}")
+
+    content = await asyncio.to_thread(Path(local_path).read_bytes)
+
+    processing_duration = 3  # seconds (simulated; real work could be minutes/hours)
+    heartbeat_interval = 1  # seconds
+
+    elapsed = 0
+    while elapsed < processing_duration:
+        await asyncio.sleep(heartbeat_interval)
+        elapsed += heartbeat_interval
+        activity.heartbeat(f"Processing file at {local_path} - {elapsed}s elapsed")
+
+    checksum = hashlib.sha256(content).hexdigest()
+
+    result_path = f"{local_path}.processed"
+    activity.heartbeat(f"Writing results to {result_path}")
+    await asyncio.to_thread(Path(result_path).write_text, f"Processed. Checksum: {checksum}")
+
+    activity.logger.info(f"Processed file, checksum: {checksum[:16]}...")
+
+    return result_path
+```
+
+Because this Activity runs on the same Worker as `download_file`, the file is already on the local disk. The loop simulates processing such as video transcoding or image transformation, and sends a Heartbeat every second so that a Worker crash is detected quickly. The SHA-256 checksum written to the result file serves as proof of processing.
+
+Finally, add `upload_file`, which uploads the result and cleans up:
+
+```python
+@activity.defn
+async def upload_file(local_path: str) -> str:
+    activity.logger.info(f"Uploading file from {local_path}")
+
+    content = await asyncio.to_thread(Path(local_path).read_text)
+    activity.heartbeat(f"File read complete: {len(content)} bytes")
+
+    upload_duration = 3  # seconds (simulated; real uploads could take minutes)
+    heartbeat_interval = 1  # seconds
+
+    elapsed = 0
+    while elapsed < upload_duration:
+        await asyncio.sleep(heartbeat_interval)
+        elapsed += heartbeat_interval
+        progress = int((elapsed / upload_duration) * 100)
+        activity.heartbeat(f"Uploading file - {progress}% complete")
+
+    upload_url = f"https://storage.example.com/results/{uuid.uuid4()}"
+    activity.logger.info(f"Uploaded to {upload_url}")
+
+    activity.heartbeat(f"Starting cleanup of {local_path}")
+    original_path = local_path.replace(".processed", "")
+    for path in [local_path, original_path]:
+        try:
+            os.remove(path)
+            activity.heartbeat(f"Cleaned up {path}")
+            activity.logger.info(f"Cleaned up {path}")
+        except FileNotFoundError:
+            pass
+
+    activity.heartbeat("Upload and cleanup complete")
+    return upload_url
+```
+
+`upload_file` reads the processed file from local disk, so there's no network transfer from the previous Activities. The loop simulates an upload to a service such as S3 or GCS; a real upload would stream the file, track progress, and handle retries. After the upload, the Activity removes both the processed file and the original download, sending a Heartbeat after each step.
+
+The Worker now has everything it needs to do the work. Next, you'll start it on both of its queues.
+
+## Step 3: Run the Worker on the shared and unique queues
+
+Each Worker process polls two queues. The shared queue answers the Workflow's question of which Worker is available, and the unique queue runs the file operations. In the Python SDK, one `Worker` object polls one Task Queue, so the process runs two `Worker` objects side by side.
+
+At the end of `worker_file_processing.py`, add the `main` function:
+
+```python
+async def main():
+    config = ClientConfig.load_client_connect_config()
+    config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**config)
+
+    shared_worker = Worker(
+        client,
+        task_queue=FILE_PROCESSING_SHARED_QUEUE,
+        activities=[get_available_task_queue],
+    )
+
+    unique_worker = Worker(
+        client,
+        task_queue=UNIQUE_WORKER_TASK_QUEUE,
+        activities=[download_file, process_file, upload_file],
+        max_concurrent_activities=5,  # Limit based on disk I/O
+    )
+
+    logging.info(
+        f"Starting file processing Worker\n"
+        f"  Shared queue: {FILE_PROCESSING_SHARED_QUEUE}\n"
+        f"  Unique queue: {UNIQUE_WORKER_TASK_QUEUE}"
+    )
+
+    await asyncio.gather(
+        shared_worker.run(),
+        unique_worker.run(),
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+The `main` function reads its connection settings from [environment configuration](/develop/environment-configuration), which the Temporal CLI also uses: a `temporal.toml` profile or `TEMPORAL_*` environment variables.
+To connect to a self-hosted Temporal Service or Temporal Cloud, set the address, Namespace, and credentials in the profile or environment variables.
+If nothing is configured, `setdefault` points the client at a development server on `localhost:7233`. With no Namespace set, the client uses `default`.
+
+`shared_worker` polls the shared queue and handles only `get_available_task_queue` requests from Workflows. `unique_worker` polls this process's unique queue and handles the file operations, with `max_concurrent_activities` limiting how many run at once to protect disk I/O. `asyncio.gather` runs both Workers concurrently.
+
+When you deploy this Worker, keep the following in mind:
+
+- Deploy multiple instances of this Worker (for example, 5-10 instances).
+- Each instance generates its own unique queue UUID.
+- Workers should have adequate disk space for file processing.
+- Consider using local SSD storage for better I/O performance.
+
+Your Workers are ready to accept file-processing work on their own queues. The last piece is a Workflow that routes its Activities to one of them.
+
+## Step 4: Route the Workflow's Activities to one Worker
+
+The Workflow first asks the shared queue for an available Worker, then sends the download, processing, and upload Activities to that Worker's unique queue. The following diagram shows the sequence for one file:
 
 ```mermaid
 sequenceDiagram
@@ -158,255 +335,40 @@ sequenceDiagram
     W1-->>WF: "https://s3.../video.mp4"
 ```
 
-## Implementation
+### Plan for Worker failure
 
-### Step 1: Define Task Queue constants
+Routing every Activity to one Worker has a cost: if that Worker crashes, the Activities scheduled to its unique queue wait for a Worker that will never poll again. If a Worker crashes while processing Activities on its unique queue:
 
-**File: `task_queues.py`**
+- Running Activities time out after `heartbeat_timeout` (if configured) or `start_to_close_timeout`.
+- Retries and pending Activities wait in the unique queue until `schedule_to_start_timeout` expires.
+- To recover, the Workflow catches the timeout error and can route to a different Worker (on a new unique Task Queue).
 
-```python
-"""Task Queue constants for worker-specific routing."""
+Activity Executions in most Workflows are constrained by the Start-To-Close Timeout, which limits the maximum duration of a single attempt. Its value is set to slightly longer than the Activity should take to complete. This pattern also relies on the Schedule-To-Start Timeout, which limits the maximum amount of time that a Task may remain enqueued. Although otherwise seldom used, this Timeout is valuable here because it enables the system to detect a Worker crash: when a Worker crashes, it no longer dequeues Tasks, and the Schedule-To-Start Timeout is reached.
 
-# Shared queue for discovering available workers
-FILE_PROCESSING_SHARED_QUEUE = "file-processing-shared"
-
-# Note: Unique per-worker queues are generated at runtime
-# Pattern: f"file-processing-{uuid.uuid4()}"
-```
-
-### Step 2: Configure Worker with shared and unique queues
-
-Each Worker polls two queues:
-1. Shared queue: Returns this Worker's unique queue name
-2. Unique queue: Handles file processing Activities
-
-**File: `worker_file_processing.py`**
-
-```python
-"""Worker with unique task queue for file processing affinity."""
-import asyncio
-import hashlib
-import httpx
-import uuid
-import logging
-import os
-from pathlib import Path
-from temporalio.client import Client
-from temporalio.exceptions import ApplicationError
-from temporalio.worker import Worker
-from temporalio import activity
-
-from task_queues import FILE_PROCESSING_SHARED_QUEUE
-
-logging.basicConfig(level=logging.INFO)
-
-# Generate a unique Task Queue name for this worker instance
-UNIQUE_WORKER_TASK_QUEUE = f"file-processing-{uuid.uuid4()}"
-
-
-@activity.defn
-async def get_available_task_queue() -> str:
-    """
-    Return this worker's unique task queue name.
-
-    The Workflow calls this on the shared queue to discover a Worker's
-    unique queue, then routes all subsequent file operations to that queue.
-    """
-    activity.logger.info(f"Returning unique queue: {UNIQUE_WORKER_TASK_QUEUE}")
-    return UNIQUE_WORKER_TASK_QUEUE
-
-
-@activity.defn
-async def download_file(url: str) -> str:
-    """
-    Download file from URL and save to local disk.
-
-    Returns the local file path. Subsequent activities on the same Worker
-    can access this file without network transfer.
-    """
-
-    local_path = f"/tmp/temporal_file_{uuid.uuid4()}"
-
-    activity.logger.info(f"Downloading {url} to {local_path}")
-
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url, timeout=300.0)
-        activity.heartbeat(f"Downloading {url}")
-        
-        # Raise exception for 4xx/5xx errors
-        # By default, Temporal retries all application failures.
-        # Treat 4xx errors as non retryable         
-        try:
-            response.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            if 400 <= e.response.status_code < 500:                
-                raise ApplicationError(f"Client error downloading file: {e}", non_retryable=True) from e
-            raise e
-
-        # Use asyncio.to_thread to avoid blocking the event loop
-        await asyncio.to_thread(Path(local_path).write_bytes, response.content)
-
-    activity.logger.info(
-        f"Downloaded {len(response.content)} bytes to {local_path}"
-    )
-
-    return local_path
-
-
-@activity.defn
-async def process_file(local_path: str) -> str:
-    """
-    Process the file that was downloaded by previous activity.
-
-    Because this runs on the same worker, the file is already present
-    on the local disk - no network transfer needed.
-    """
-    activity.logger.info(f"Processing file at {local_path}")
-
-    # Read the local file (async to avoid blocking the event loop)
-    content = await asyncio.to_thread(Path(local_path).read_bytes)
-
-    # Simulate processing (e.g., video transcoding, image transformation)
-    # Send periodic heartbeats to detect worker crashes quickly
-    processing_duration = 3  # seconds (simulated; real work could be minutes/hours)
-    heartbeat_interval = 1  # seconds
-
-    elapsed = 0
-    while elapsed < processing_duration:
-        await asyncio.sleep(heartbeat_interval)
-        elapsed += heartbeat_interval
-        # Send heartbeat periodically to prove the worker is alive
-        activity.heartbeat(f"Processing file at {local_path} - {elapsed}s elapsed")
-
-    # Compute checksum as proof of processing
-    checksum = hashlib.sha256(content).hexdigest()
-
-    result_path = f"{local_path}.processed"
-    activity.heartbeat(f"Writing results to {result_path}")
-    await asyncio.to_thread(Path(result_path).write_text, f"Processed. Checksum: {checksum}")
-
-    activity.logger.info(f"Processed file, checksum: {checksum[:16]}...")
-
-    return result_path
-
-
-@activity.defn
-async def upload_file(local_path: str) -> str:
-    """
-    Upload the processed file to destination.
-
-    Reads from local disk (no network transfer from previous Activities).
-    """
-    activity.logger.info(f"Uploading file from {local_path}")
-
-    # Use asyncio.to_thread for blocking file read
-    content = await asyncio.to_thread(Path(local_path).read_text)
-    activity.heartbeat(f"File read complete: {len(content)} bytes")
-
-    # Simulate upload to S3, GCS, etc. with periodic heartbeats
-    # In real scenarios: stream file, track upload progress, handle retries, etc.
-    upload_duration = 3  # seconds (simulated; real uploads could take minutes)
-    heartbeat_interval = 1  # seconds
-
-    elapsed = 0
-    while elapsed < upload_duration:
-        await asyncio.sleep(heartbeat_interval)
-        elapsed += heartbeat_interval
-        progress = int((elapsed / upload_duration) * 100)
-        activity.heartbeat(f"Uploading file - {progress}% complete")
-
-    upload_url = f"https://storage.example.com/results/{uuid.uuid4()}"
-    activity.logger.info(f"Uploaded to {upload_url}")
-
-    # Clean up local files with heartbeats
-    activity.heartbeat(f"Starting cleanup of {local_path}")
-    original_path = local_path.replace(".processed", "")
-    for path in [local_path, original_path]:
-        try:
-            os.remove(path)
-            activity.heartbeat(f"Cleaned up {path}")
-            activity.logger.info(f"Cleaned up {path}")
-        except FileNotFoundError:
-            pass
-
-    activity.heartbeat("Upload and cleanup complete")
-    return upload_url
-
-
-async def main():
-    config = ClientConfig.load_client_connect_config()
-    client = await Client.connect(**config)
-
-    # Worker for the shared queue
-    # Handles "get_available_task_queue" requests from workflows
-    shared_worker = Worker(
-        client,
-        task_queue=FILE_PROCESSING_SHARED_QUEUE,
-        activities=[get_available_task_queue],
-    )
-
-    # Worker for this process's unique queue
-    # Handles the actual file operations
-    unique_worker = Worker(
-        client,
-        task_queue=UNIQUE_WORKER_TASK_QUEUE,
-        activities=[download_file, process_file, upload_file],
-        max_concurrent_activities=5,  # Limit based on disk I/O
-    )
-
-    logging.info(
-        f"Starting file processing Worker\n"
-        f"  Shared queue: {FILE_PROCESSING_SHARED_QUEUE}\n"
-        f"  Unique queue: {UNIQUE_WORKER_TASK_QUEUE}"
-    )
-
-    # Run both Workers concurrently
-    await asyncio.gather(
-        shared_worker.run(),
-        unique_worker.run(),
-    )
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
-
-**Deployment guidance:**
-- Deploy multiple instances of this Worker (for example, 5-10 instances)
-- Each instance generates its own unique queue UUID
-- Workers should have adequate disk space for file processing
-- Consider using local SSD storage for better I/O performance
-
-### Step 3: Implement Workflow with Worker affinity and retries
-
-When a Worker crashes, Activities scheduled to its unique queue will wait. Implement failure detection and recovery using a multi-layered resilience strategy:
-
-**Failure Detection Mechanisms:**
+The Workflow in this step combines three mechanisms:
 
 1. **Heartbeat Timeout** (fastest): Activities periodically send heartbeats to signal they're alive. If a Worker crashes mid-execution, no Heartbeats are sent, and the Activity fails within seconds (for example, 30s) rather than waiting for the full Task duration.
+2. **Schedule-To-Start Timeout** (medium): If a Worker crashes before picking up a Task from its queue, this timeout detects it within minutes (for example, 5 min) instead of waiting for the full Start-To-Close Timeout. This is critical for identifying dead Workers early.
+3. **Workflow-level retries** (recovery): The `for` loop catches all exceptions and retries the entire Workflow sequence on a different Worker. This provides recovery after detecting a Worker failure—the Workflow doesn't retry on the failed Worker's queue, but instead requests a new unique queue from a healthy Worker.
 
-2. **Schedule-to-Start Timeout** (medium): If a Worker crashes before picking up a Task from its queue, this timeout detects it within minutes (for example, 5 min) instead of waiting for the full Start-To-Close Timeout. This is critical for identifying dead Workers early.
+**Recommended practice:** Set a short `heartbeat_timeout` (for example, 30s) to detect crashes quickly, and a short `schedule_to_start_timeout` (for example, 1m) to stop waiting on dead queues.
 
-3. **Workflow-Level Retries** (recovery): The `for` loop catches all exceptions and retries the entire Workflow sequence on a different Worker. This provides recovery after detecting a Worker failure—the Workflow doesn't retry on the failed Worker's queue, but instead requests a new unique queue from a healthy Worker.
+**Recommended practice:** Set appropriate `schedule_to_start_timeout` values to detect Worker failures quickly (for example, 5 minutes for file processing).
 
-**Failure Scenarios:**
+Each failure scenario then plays out like this:
 
 - **Worker crashes mid-Activity** → Detected by `heartbeat_timeout` (30s) → Exception caught by try/except → Workflow retries on new Worker
 - **Worker crashes before picking up Task** → Detected by `schedule_to_start_timeout` (5 min) → Exception caught → Workflow retries on new Worker
 - **All Workers fail** → Loop exhausts max attempts → Workflow fails after 3 attempts (configurable)
 
-**Enhanced Workflow with fallback:**
+### Write the Workflow
+
+Create a file named `workflows.py`. Start with the Workflow class and the beginning of its `run` method, which opens the retry loop and discovers a Worker:
 
 ```python
+# workflows.py
 @workflow.defn
 class FileProcessingWorkflowWithFallback:
-    """File processing with Worker failure handling.
-
-    Uses a combination of:
-    - Heartbeats for fast crash detection (30s)
-    - Schedule-to-start timeout for dead Worker detection (5 min)
-    - Workflow-level retries to attempt on a different Worker
-    """
 
     @workflow.run
     async def run(self, file_url: str) -> str:
@@ -418,22 +380,24 @@ class FileProcessingWorkflowWithFallback:
                     f"Attempt {attempt + 1}/{max_worker_attempts}"
                 )
 
-                # Get unique queue
                 unique_queue = await workflow.execute_activity(
                     get_available_task_queue,
                     task_queue=FILE_PROCESSING_SHARED_QUEUE,
                     start_to_close_timeout=timedelta(minutes=1),
                 )
+```
 
-                # Process file on that Worker
+`FileProcessingWorkflowWithFallback` tries the whole sequence up to `max_worker_attempts` times. Each attempt starts by running `get_available_task_queue` on the shared queue, so whichever Worker picks up that Task becomes the Worker for the rest of the attempt.
+
+Still inside the `try` block, run the three file Activities on that Worker's queue:
+
+```python
                 local_path = await workflow.execute_activity(
                     download_file,
                     file_url,
                     task_queue=unique_queue,
                     start_to_close_timeout=timedelta(minutes=10),
-                    # Key: schedule_to_start timeout detects dead workers before they pick up
                     schedule_to_start_timeout=timedelta(minutes=5),
-                    # Key: heartbeat timeout detects worker crashes during execution (faster!)
                     heartbeat_timeout=timedelta(seconds=30),
                 )
 
@@ -443,7 +407,6 @@ class FileProcessingWorkflowWithFallback:
                     task_queue=unique_queue,
                     start_to_close_timeout=timedelta(minutes=30),
                     schedule_to_start_timeout=timedelta(minutes=5),
-                    # Heartbeat detection for mid-execution worker crashes
                     heartbeat_timeout=timedelta(seconds=30),
                 )
 
@@ -453,26 +416,37 @@ class FileProcessingWorkflowWithFallback:
                     task_queue=unique_queue,
                     start_to_close_timeout=timedelta(minutes=10),
                     schedule_to_start_timeout=timedelta(minutes=5),
-                    # Heartbeat detection for mid-execution worker crashes
                     heartbeat_timeout=timedelta(seconds=30),
                 )
 
                 return upload_url
+```
 
+Every Activity sets `task_queue=unique_queue`, which keeps the file on one Worker's disk from download to upload. Each also sets the two timeouts that detect a dead Worker: `schedule_to_start_timeout` catches a Worker that died before picking up the Task, and `heartbeat_timeout` catches one that crashed during execution, which is the faster of the two.
+
+Close the loop with the error handling:
+
+```python
             except Exception as e:
                 workflow.logger.warning(
                     f"Worker attempt {attempt + 1} failed: {e}"
                 )
                 if attempt == max_worker_attempts - 1:
                     raise
-                # Try a different Worker
                 await workflow.sleep(timedelta(seconds=10))
 
         raise RuntimeError("Failed to process file after all attempts")
 ```
 
+When an attempt fails, the Workflow logs the error and, unless it was the last attempt, waits 10 seconds before trying a different Worker. On the last attempt it re-raises the error, which fails the Workflow.
 
-## Conclusion
+:::note
+TODO: Link to the complete, commented source for this guide.
+:::
+
+The Workflow now finds an available Worker, keeps every file operation on it, and moves to another Worker when one fails. That completes the pattern.
+
+## Outcomes
 
 By implementing Worker-specific Task Queues for file processing, you have achieved:
 
@@ -484,7 +458,7 @@ By implementing Worker-specific Task Queues for file processing, you have achiev
 
 4. **Cost reduction:** Eliminated network egress costs from transferring large files between Workers, potentially saving thousands of dollars per month
 
-Your file processing Workflows now guarantee that all Activities execute on the same Worker, maintaining data locality and maximizing performance.
+Your file processing Workflows now guarantee that all Activities execute on the same Worker, maintaining data locality and maximizing performance. The techniques that got you there are a shared queue for discovering a Worker, a unique queue per Worker for routing, and Heartbeat and Schedule-To-Start Timeouts with a Workflow-level retry loop for recovering when that Worker fails. The same approach fits other work that builds up local state, such as ML inference against a model loaded into memory or a batch job that reuses expensive database connections.
 
 ## Related resources
 
