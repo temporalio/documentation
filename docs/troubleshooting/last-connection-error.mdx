@@ -69,7 +69,7 @@ openssl s_client -connect <namespace_grpc_endpoint> -showcerts -cert ~/certs/pat
 If you are using a self-signed certificate, run the following Temporal CLI command:
 
 ```command
-temporal namespace describe \
+temporal operator namespace describe \
     --namespace <namespace_id>.<account_id> \
     --address <namespace_grpc_endpoint> \
     --tls-cert-path <path-to-mTLS-pem-file> \

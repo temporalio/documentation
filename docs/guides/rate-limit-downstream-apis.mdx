@@ -716,7 +716,7 @@ When a backlog does form, consider these mitigation strategies in order:
 Operators can change a Task Queue's rate limit without redeploying Workers. To set the limit for the SendGrid queue:
 
 ```bash
-temporal task-queue config set --queue-rps-limit 99 --task-queue sendgrid-api
+temporal task-queue config set --queue-rps-limit 99 --task-queue sendgrid-api --task-queue-type activity
 ```
 
 When a downstream API recovers from an outage, some Activities may still be waiting at their maximum retry interval, which is 10 minutes with the Retry Policy in this guide. To reset an Activity so it retries immediately:
