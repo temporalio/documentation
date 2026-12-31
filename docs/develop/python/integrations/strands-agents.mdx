@@ -37,23 +37,43 @@ Install the plugin, then run a minimal Strands agent inside a Temporal Workflow.
 
 Install the standalone `temporalio-strands-agents` package:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add temporalio-strands-agents
 ```
 
-or with pip:
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 pip install temporalio-strands-agents
 ```
 
+</TabItem>
+</Tabs>
+
 To use MCP tools, install the `mcp` extra, which adds the MCP Python SDK v2:
+
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
 
 ```bash
 uv add "temporalio-strands-agents[mcp]"
 ```
 
-The package installs the Temporal Python SDK and Strands Agents dependencies. Refer to the
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install "temporalio-strands-agents[mcp]"
+```
+
+</TabItem>
+</Tabs>
+
+`temporalio-strands-agents` installs the Temporal Python SDK and Strands Agents dependencies. Refer to the
 [package requirements](https://github.com/temporalio/ai-integrations/blob/main/python/strands_agents/pyproject.toml)
 for supported Python and dependency versions.
 

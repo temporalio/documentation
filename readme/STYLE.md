@@ -94,3 +94,37 @@ Sentence casing means that only proper nouns and the first letter of the first w
 
 - Correct: "How to get started with Temporal"
 - Incorrect: "How To Get Started With Temporal"
+
+### Python package managers
+
+Show uv and pip commands in synced tabs, with uv first. The site remembers the reader's choice across pages.
+
+````mdx
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
+```bash
+uv add temporalio
+```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install temporalio
+```
+
+</TabItem>
+</Tabs>
+````
+
+- Use the tabs when the reader installs a package, including an extra such as `"temporalio[opentelemetry]"`, or runs code
+  they wrote. Quote package names that contain brackets.
+- Use `uv run worker.py` or `uv run python -m package.module` in the uv tab. In the pip tab, activate the virtual
+  environment first if the reader is in a new terminal.
+- Show only uv when the reader runs code from a clone of `samples-python`, because that repository is a uv project.
+- Don't add tabs to Dockerfiles or packaging commands, such as building an AWS Lambda archive.
+- In prose next to the tabs, name the package, not the command. Write "install the `mcp` extra," not "run
+  `uv add "temporalio-google-adk[mcp]"`."
+- Use `python-tool` as the `groupId`. Don't reuse `build-tool`, which Java pages use for Maven and Gradle. A shared
+  `groupId` would overwrite the reader's saved Java choice.
