@@ -48,9 +48,22 @@ TypeScript.
 The samples call OpenRouter with the `openai` package pointed at OpenRouter's base URL, which is the setup OpenRouter
 documents for OpenAI-compatible clients:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
+```bash
+uv add temporalio openai
+```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
 ```bash
 pip install temporalio openai
 ```
+
+</TabItem>
+</Tabs>
 
 OpenRouter's official [`openrouter`](https://pypi.org/project/openrouter/) package works the same way. If you use it,
 construct the client with `retry_config=RetryConfig("none", ...)`. By default it retries 5xx and connection errors for

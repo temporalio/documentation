@@ -302,17 +302,43 @@ The full request flows from the caller Workflow, through the Nexus Endpoint, to 
 
 1. From the project root, start the handler Worker in one terminal:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
+```bash
+uv run python -m nexus_quickstart.worker
+```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
 ```bash
 source env/bin/activate
 python3 -m nexus_quickstart.worker
 ```
 
+</TabItem>
+</Tabs>
+
 2. From the project root, run the caller in another terminal:
+
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
+```bash
+uv run python -m nexus_quickstart.caller_starter
+```
+
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 source env/bin/activate
 python3 -m nexus_quickstart.caller_starter
 ```
+
+</TabItem>
+</Tabs>
 
 You should see:
 

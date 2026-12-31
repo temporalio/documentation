@@ -36,15 +36,22 @@ replay. You add the plugin to your Client, and the rest of your agent code stays
 
 Install the standalone `temporalio-google-adk` package:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add temporalio-google-adk
 ```
 
-If you use pip:
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 pip install temporalio-google-adk
 ```
+
+</TabItem>
+</Tabs>
 
 The package installs the Temporal Python SDK and Google ADK dependencies. Refer to the
 [package requirements](https://github.com/temporalio/ai-integrations/blob/main/python/google_adk/pyproject.toml)
@@ -124,12 +131,27 @@ await worker.run()
 {/* SNIPEND */}
 
 Model calls run as Activities on the Worker, so the Worker process is the one that needs your model provider
-credentials. The samples use Gemini, which reads its key from the `GOOGLE_API_KEY` environment variable.
+credentials. The samples use Gemini, which reads its key from the `GOOGLE_API_KEY` environment variable. Set the
+key, then start your Worker. If your Worker file is named `run_worker.py`, run:
+
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
+```bash
+export GOOGLE_API_KEY="your-api-key"
+uv run run_worker.py
+```
+
+</TabItem>
+<TabItem value="pip" label="pip">
 
 ```bash
 export GOOGLE_API_KEY="your-api-key"
 python run_worker.py
 ```
+
+</TabItem>
+</Tabs>
 
 The ADK supports other model providers as well, for example non-Gemini models through LiteLLM. Change the model name you
 pass to `TemporalModel` to use one.
@@ -264,9 +286,22 @@ see which agent ran and when. The Activity type stays `invoke_model`.
 
 Install the package's `mcp` extra:
 
+<Tabs groupId="python-tool" queryString>
+<TabItem value="uv" label="uv" default>
+
 ```bash
 uv add "temporalio-google-adk[mcp]"
 ```
+
+</TabItem>
+<TabItem value="pip" label="pip">
+
+```bash
+pip install "temporalio-google-adk[mcp]"
+```
+
+</TabItem>
+</Tabs>
 
 To give an agent tools from an [MCP](https://modelcontextprotocol.io/) server, use `TemporalMcpToolSet`. It runs the
 server's list-tools and call-tool operations as Activities because connecting to an MCP server is external I/O. You define a factory function for the toolset and register it with the plugin

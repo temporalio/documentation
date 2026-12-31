@@ -47,9 +47,22 @@ Follow the steps below to configure your Worker.
    Refer to the [package requirements](https://github.com/temporalio/ai-integrations/blob/main/python/langsmith/pyproject.toml)
    for supported Python and dependency versions.
 
+   <Tabs groupId="python-tool" queryString>
+   <TabItem value="uv" label="uv" default>
+
    ```bash
    uv add temporalio-langsmith
    ```
+
+   </TabItem>
+   <TabItem value="pip" label="pip">
+
+   ```bash
+   pip install temporalio-langsmith
+   ```
+
+   </TabItem>
+   </Tabs>
 
 2. Add the `LangSmithPlugin` to your Worker. Set `project_name` to the LangSmith project for traces that start
    without a parent. Runs under a parent go to the parent's project.
@@ -70,11 +83,26 @@ Follow the steps below to configure your Worker.
 3. Run the Worker. Ensure the Worker process has access to your LangSmith API key via the `LANGSMITH_API_KEY`
    environment variable, and enable tracing with `LANGCHAIN_TRACING_V2`.
 
+   <Tabs groupId="python-tool" queryString>
+   <TabItem value="uv" label="uv" default>
+
+   ```bash
+   export LANGSMITH_API_KEY="your-api-key"
+   export LANGCHAIN_TRACING_V2=true
+   uv run worker.py
+   ```
+
+   </TabItem>
+   <TabItem value="pip" label="pip">
+
    ```bash
    export LANGSMITH_API_KEY="your-api-key"
    export LANGCHAIN_TRACING_V2=true
    python worker.py
    ```
+
+   </TabItem>
+   </Tabs>
 
 ## Configure Clients to use LangSmith
 
