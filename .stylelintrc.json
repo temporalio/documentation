@@ -1,0 +1,11 @@
+{
+  "extends": ["stylelint-config-recommended"],
+  "rules": {
+    "block-no-empty": null,
+    "declaration-property-value-no-unknown": true,
+    "no-descending-specificity": null,
+    "no-duplicate-selectors": null,
+    "property-no-deprecated": [true, { "ignoreProperties": ["clip"] }],
+    "selector-pseudo-class-no-unknown": [true, { "ignorePseudoClasses": ["global", "local"] }]
+  }
+}

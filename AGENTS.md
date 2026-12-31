@@ -242,6 +242,7 @@ yarn check:index-slugs   # docs pages whose URL ends in a slash; runs in CI on P
 yarn check:snipsync-markers  # SNIPSTART/SNIPEND markers Snipsync would skip; runs in CI on PRs
 yarn check:cloud-links   # links into cloud.temporal.io that return 404; runs weekly and on checker PRs, not docs-only PRs
 yarn check:redirects     # vercel.json redirect rules that can't work as written; runs in CI on PRs
+yarn lint:css            # Stylelint on src/**/*.css: invalid values, unknown properties and selectors; runs in CI on PRs that change CSS
 yarn check:py-samples    # hand-written Python samples against the published SDK package; advisory
 yarn check:ts-samples    # hand-written TypeScript samples against the published SDK packages; advisory
 yarn check:retrieve-links # /api/retrieve results whose docs links don't return 200; advisory, see AGENT-RETRIEVE.md
@@ -273,6 +274,11 @@ served at, so it needs no redirect.
 (`<!--SNIPSTART id-->` with `{/* SNIPEND */}`, or the reverse). Snipsync warns, skips the snippet, and exits 0, so the
 code block stops refreshing. Open and close each snippet in the same style. Use the `<!--` style unless the page already
 uses `{/* */}`.
+
+`yarn lint:css` runs Stylelint over `src/**/*.css` with `.stylelintrc.json`, which keeps only error rules such as
+invalid values (`width: 1/3`), unknown properties, and unknown type selectors, not formatting or naming. Findings that
+existed when the check was added are recorded in `stylelint-suppressions.json`. Fix new findings instead of adding to
+that file. After fixing a suppressed finding, run `yarn lint:css --suppress` to shrink the file.
 
 `yarn check:redirects` reports `vercel.json` redirects that can't work as written, such as a source ending in `/` or
 containing `#`, a `:param` with no `/` before it, a rule shadowed by an earlier one, or a destination the site doesn't
