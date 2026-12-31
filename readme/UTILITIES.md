@@ -146,6 +146,54 @@ The unlisted page at `/internal/callouts` (`docs/internal/callouts.mdx`) renders
 `tests/playwright/callouts.spec.ts` screenshots it in both color modes at desktop and phone widths. See
 [visual-comparison](#visual-comparison).
 
+## docs-outputs
+
+`bin/report-docs-outputs.js` (run via `yarn report:docs-outputs`) counts the docs team's outputs for one fiscal year, by
+quarter, for DevRel's planning spreadsheet, which tracks each team's outputs by quarter. It prints a quarter-by-output
+table and an itemized ledger with the pull request, author, and merge date of each counted item. The ledger also lists
+what it left out and why.
+
+Temporal's fiscal year starts on February 1. FY27 runs from 2026-02-01 to 2027-01-31, and its quarters are Feb–Apr,
+May–Jul, Aug–Oct, and Nov–Jan. The counts come from the first-parent history of `origin/main`, so a pull request counts in
+the quarter it merged. Run `git fetch origin main` first, or pass `--branch <ref>` to count another branch.
+
+| Output                                | What counts                                                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opinionated Guides & Patterns         | New pages under `docs/guides` and `docs/design-patterns`.                                                                                                                                   |
+| Best Practices & Troubleshooting      | New pages under `docs/best-practices` and `docs/troubleshooting`.                                                                                                                           |
+| Agent Surfaces & Tools                | The items in `agentSurfaces` in `bin/docs-outputs.json`, each counted when its first pull request merged.                                                                                   |
+| Automated Checks & Content Generation | New workflow files in `.github/workflows`, except reusable workflows that run only when another workflow calls them (`on: workflow_call`) and the support workflows in `excludedWorkflows`. |
+
+A new page is an added `.md` or `.mdx` file. Section index pages (`index.mdx`) and partials don't count. A page moved
+within an output's sections doesn't count again: `serverless-workers.mdx` became `serverless-workers/aws-lambda.mdx` in
+#4628 and counts once, for #4445, which added it. A page moved in from another section counts, because it's new to that
+output. A move is a rename that git detects, or a page added under the same name as a page the same commit deleted.
+
+Pages added by the pull requests in `pageWeights` count at the weight set there. #4723 and #4746 imported existing pages
+when they created the Guides and Design Patterns sections, so those pages count at 0.2 each. The table rounds each cell,
+and each total is the rounded raw sum, so a total can differ from the sum of its rounded cells.
+
+The script can't find agent surfaces from file paths, so you list them by hand. When one merges, add an entry to
+`agentSurfaces` with a short name and its pull request numbers. Something built across several pull requests is one entry. An entry whose pull requests haven't
+merged yet is listed as not counted.
+
+```bash
+yarn report:docs-outputs FY27                         # table and ledger, through today
+yarn report:docs-outputs FY27 --through 2026-12-14    # stop counting after a date
+yarn -s report:docs-outputs FY28 --tsv | pbcopy       # the table, for the sheet
+yarn report:docs-outputs FY27 --json
+```
+
+`--tsv` writes the Q1–Q4 and Total rows to stdout, one column per output in the sheet's order, and writes the row and
+column labels to stderr, so `pbcopy` gets only the numbers. `yarn -s` leaves out yarn's own output. Paste the numbers at
+the Q1 cell under Opinionated Guides & Patterns. A quarter that hasn't started is blank.
+
+The FY27 numbers were first counted by hand, and `yarn report:docs-outputs FY27 --through 2026-12-14` matches that count:
+Opinionated Guides & Patterns 13 (12.8 raw), Best Practices & Troubleshooting 14, Agent Surfaces & Tools 10, and
+Automated Checks & Content Generation 21.
+
+It's a report, not a check: it always exits 0 unless it can't run, and nothing is stored.
+
 ## validate-redirects
 
 `bin/validate-redirects.js` (run via `yarn check:redirects`) checks the `redirects` in `vercel.json` for rules that

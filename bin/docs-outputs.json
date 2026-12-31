@@ -1,0 +1,66 @@
+{
+  "comment": "Settings for yarn report:docs-outputs (bin/report-docs-outputs.js). The script can't find agent surfaces from file paths, so add an entry to agentSurfaces when one merges. See readme/UTILITIES.md#docs-outputs.",
+  "pageWeights": [
+    {
+      "prs": [4723, 4746],
+      "weight": 0.2,
+      "note": "Both pull requests imported existing pages when they created their section (#4746 copied the Design Patterns pages from the temporal-design-patterns.fly.dev site), so each page counts as a fifth of a new page."
+    }
+  ],
+  "excludedWorkflows": [
+    {
+      "file": "warm-build-cache.yml",
+      "note": "It keeps the build cache warm for Docs Build Check (build-check.yml), which is counted; it doesn't check or generate content itself."
+    },
+    {
+      "file": "notify-automation-failures.yml",
+      "note": "It posts to Slack when another scheduled workflow fails; it doesn't check or generate content."
+    },
+    {
+      "file": "perf-weekly.yml",
+      "note": "It measures site performance with yarn perf:run every week; it doesn't check or generate content."
+    }
+  ],
+  "agentSurfaces": [
+    {
+      "name": "Raw Markdown at .md URLs",
+      "prs": [4572]
+    },
+    {
+      "name": "Generated Markdown for docs pages, with the LLM page actions pointing at it",
+      "prs": [4722]
+    },
+    {
+      "name": "Developer skill and docs MCP server linked from llms.txt",
+      "prs": [5120]
+    },
+    {
+      "name": "Agent search endpoint at /api/retrieve",
+      "prs": [5560]
+    },
+    {
+      "name": "Feedback endpoint at /api/feedback for agent reports and page ratings",
+      "prs": [5584]
+    },
+    {
+      "name": "Suggested pages on 404 responses",
+      "prs": [5650]
+    },
+    {
+      "name": "Recommendations endpoint at /api/recommend for the Cloud \"Recommended for you\" panel",
+      "prs": [5699]
+    },
+    {
+      "name": "Significant-change lastmod and YAML frontmatter in generated .md pages",
+      "prs": [5780, 5878]
+    },
+    {
+      "name": "WebMCP tools on docs pages",
+      "prs": [5857, 5858, 5860]
+    },
+    {
+      "name": "No-auth docs MCP server at /api/mcp",
+      "prs": [5861, 5936]
+    }
+  ]
+}
