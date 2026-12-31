@@ -23,17 +23,18 @@ Configure your local development environment to get started developing with Temp
     go version
     </CodeSnippet>
     <CodeSnippet language="bash">
-    go version go1.18.1 darwin/amd64
+    go version go1.26.12 darwin/arm64
     </CodeSnippet>
   </>
 }>
 
 ## Install Go
 
-Make sure you have Go installed. These tutorials were produced using Go 1.18. Check your version of Go with the
-following command:
+[Install Go](https://go.dev/doc/install) 1.26 or later, which Go SDK v1.49.0 and later require. Check your installed
+version with `go version`.
 
-This will return your installed Go version.
+If you must stay on an older Go version, pin an earlier SDK release. To find a release's minimum Go version, open its tag
+from the [SDK releases page](https://github.com/temporalio/sdk-go/releases) and check the `go` line in `go.mod`.
 
 </SetupStep>
 
@@ -49,10 +50,7 @@ cd goproject
 go mod init my-org/quickstart
 </CodeSnippet>
 <CodeSnippet language="bash">
-go get go.temporal.io/sdk
-</CodeSnippet>
-<CodeSnippet language="bash">
-go get go.temporal.io/sdk/client
+go get go.temporal.io/sdk@latest
 </CodeSnippet>
 </>
 }>
@@ -66,6 +64,10 @@ Next, switch to the new directory.
 Then, initialize a Go project in that directory.
 
 Finally, install the Temporal SDK with `go get`.
+
+To pin a version, use the module path: `go get go.temporal.io/sdk@v1.53.0`. You don't need to install
+`go.temporal.io/sdk/client` or `go.temporal.io/sdk/worker` separately. They are packages inside the module and don't have
+their own versions.
 
 </SetupStep>
 
@@ -266,6 +268,12 @@ func main() {
 }
 ```
 <!--SNIPEND-->
+
+Download the dependencies that your code imports:
+
+```bash
+go mod tidy
+```
 
 Run the Worker:
 
