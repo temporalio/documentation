@@ -139,6 +139,7 @@ See [Child Workflows documentation](/child-workflows) for detailed comparison of
 
 Starting a [Standalone Activity](/standalone-activity) costs 1 Action.
 Running the same single Activity in a wrapper Workflow costs 1 Action for the Activity and 1 Action for the Workflow, not including Activity heartbeats, retries, or other billable [Actions](/evaluate/cloud/actions#activity).
+Search Attributes provided at start are included in the start Action for both options and do not change this comparison.
 
 Use a Workflow when you need multi-step orchestration, human in the loop, signals, timers, updates, queries, or enhanced step-by-step visibility with event history and [replay](/workflow-execution#replay).
 
@@ -188,8 +189,8 @@ Use Regular Activities instead of Local Activities if you require any of the fol
 
 #### Search Attributes
 
-1. [Search Attributes](/search-attribute#custom-search-attribute) provided at Workflow start do not count as billable Actions.
-   If Search Attribute values are known before starting the Workflow, provide them at Workflow start to eliminate these costs entirely.
+1. [Search Attributes](/search-attribute#custom-search-attribute) provided at Workflow start or Standalone Activity start do not count as billable Actions.
+   If Search Attribute values are known up front, provide them at start to avoid extra Actions entirely.
 2. For Search Attributes that must be updated during Workflow Execution, each `UpsertSearchAttributes` call counts as 1 Action regardless of how many attributes are updated.
    Batch multiple related attribute updates into single operations to reduce Actions consumed.
 

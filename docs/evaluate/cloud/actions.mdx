@@ -106,6 +106,7 @@ its total might also differ from the total across all Action types.
   - De-duplicated Standalone Activity starts that return an already-running Activity (sharing an Activity ID) do _not_
     count as an Action, unless the start request performs an Activity options update, like attaching a callback to the running Activity — for example,
     within a Nexus handler using the `USE_EXISTING` conflict policy.
+  - Search Attributes specified when a Standalone Activity starts are included in the start Action and are excluded from Action counts.
 - **Standalone Activity pause, reset, and update options**. Each count as one Action. Unpause does _not_ count as an Action.
   See [Activity Operations](/activity-operations).
 - **Local Activity started**. All [Local Activities](/local-activity) associated with one Workflow Task count as a
