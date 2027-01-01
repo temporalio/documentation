@@ -114,11 +114,14 @@ async function launch(request, response) {
   // One run per visitor: a new launch ends the previous one.
   const previous = verifyToken(readCookie(header(request, 'cookie')), secret);
   if (previous) {
-    await Promise.all([
-      deleteRun(previous.sandbox).catch((error) => console.error(`pattern-runner: ${error.message}`)),
+    const [usage] = await Promise.all([
+      deleteRun(previous.sandbox).catch((error) => {
+        console.error(`pattern-runner: ${error.message}`);
+        return {};
+      }),
       releaseSlot(previous.run).catch(() => {}),
     ]);
-    logEvent('sandbox_stopped', { sandbox: previous.sandbox, why: 'replaced' });
+    logEvent('sandbox_stopped', { run: previous.run, sandbox: previous.sandbox, why: 'replaced', ...usage });
   }
 
   const runId = newRunId();

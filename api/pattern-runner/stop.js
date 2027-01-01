@@ -21,14 +21,15 @@ module.exports = async (request, response) => {
     sendJson(response, 204, undefined, { 'Set-Cookie': clearedCookie() });
     return;
   }
+  let usage;
   try {
-    await deleteRun(token.sandbox);
+    usage = await deleteRun(token.sandbox);
   } catch (error) {
     console.error(`pattern-runner: stop failed: ${error.message}`);
     sendJson(response, 502, { error: 'Could not stop the sandbox. It stops on its own within five minutes.' });
     return;
   }
   await releaseSlot(token.run).catch(() => {});
-  logEvent('sandbox_stopped', { run: token.run, sandbox: token.sandbox, why: 'visitor' });
+  logEvent('sandbox_stopped', { run: token.run, sandbox: token.sandbox, why: 'visitor', ...usage });
   sendJson(response, 204, undefined, { 'Set-Cookie': clearedCookie() });
 };

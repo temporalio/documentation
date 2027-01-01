@@ -95,7 +95,7 @@ find them, filter the runtime logs on `pattern_runner`.
 | `launch_denied` | `reason`: `origin`, `input`, `kill_switch`, `budget`, `config_error`, `bot`, `bot_error`, `quota`, `cap`, `no_base`, `sandbox_error`, or `internal_error` |
 | `sandbox_created` | `pattern`, `language`, `run`, `sandbox`, `base`, `commit`, `visitor`, `ms` (time to start) |
 | `run_completed` | `run`, `status`, `expected`, `ms`. Logged only while someone is streaming the run. |
-| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor` or `replaced` |
+| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor` or `replaced`, and the session's `cpuMs`, `egressBytes`, and `ingressBytes` when this call stopped it |
 
 To see the runner's sandboxes, open the project's Observability > Sandboxes page
 in the Vercel dashboard. Each run's sandbox is named `pattern-run-<run>` and

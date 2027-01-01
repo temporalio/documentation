@@ -196,20 +196,31 @@ async function runningSandbox(name) {
   }
 }
 
-// Stops and deletes a run's sandbox. Missing sandboxes are fine.
+// Stops and deletes a run's sandbox. Missing sandboxes are fine. Returns the
+// session's usage when this call stopped it, for the sandbox_stopped log.
 async function deleteRun(name) {
   let sandbox;
   try {
     sandbox = await (await sandboxApi()).get({ name });
   } catch (error) {
-    if (error?.response?.status === 404) return false;
+    if (error?.response?.status === 404) return {};
     throw error;
   }
+  let usage = {};
   if (sandbox.status === 'running' || sandbox.status === 'pending') {
-    await sandbox.stop().catch((error) => console.error(`pattern-runner: stop ${name} failed: ${error.message}`));
+    try {
+      const stopped = await sandbox.stop();
+      usage = {
+        cpuMs: stopped?.activeCpuUsageMs,
+        egressBytes: stopped?.networkTransfer?.egress,
+        ingressBytes: stopped?.networkTransfer?.ingress,
+      };
+    } catch (error) {
+      console.error(`pattern-runner: stop ${name} failed: ${error.message}`);
+    }
   }
   await sandbox.delete();
-  return true;
+  return usage;
 }
 
 const JSON_HEADERS = {
