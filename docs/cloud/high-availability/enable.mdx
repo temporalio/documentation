@@ -169,7 +169,7 @@ You will receive an email alert once your Namespace is ready for use.
 
 ## Change the forwarding behavior {/* #change-forwarding-behavior */}
 
-Requests that reach the passive replica can be [forwarded](/cloud/high-availability/#request-forwarding) to the active region, and responses sent back to the Worker or Client. The `disablePassivePollerForwarding` Namespace setting controls this behavior for Worker poll traffic only.
+Temporal Cloud can [forward requests](/cloud/high-availability#request-forwarding) from the passive replica to the active region. Set `disablePassivePollerForwarding` on the Namespace to stop forwarding Worker polls and serve certain reads from the passive replica.
 
 With `disablePassivePollerForwarding` enabled, Worker polls that reach a passive replica are not forwarded, and these Workers do not execute Workflows or Activities. Workers connected to such a passive replica receive a `NamespaceNotActive` error on poll requests. These Workers stay connected and will start executing Workflows and Activities if the replica becomes active.
 
@@ -185,21 +185,27 @@ To see which endpoints route to which replica, see [How requests reach the repli
 
 :::
 
-### Client requests are forwarded regardless of this setting {/* #client-requests-still-forwarded */}
+### Which replica handles a request? {/* #client-requests-still-forwarded */}
 
-`disablePassivePollerForwarding` stops Worker polls. It does not stop Client requests. The following APIs are forwarded from the passive replica to the active region whether or not the setting is enabled, with responses returned to the Client:
+The table shows how Temporal Cloud handles common requests that reach a passive replica in a different region or cloud.
 
-| API group | Forwarded operations |
-| --- | --- |
-| Workflow | Start Workflow, Signal-with-Start, Signal, Cancel, Terminate, Delete, Query |
-| [Standalone Activity](/standalone-activity) | Start, Cancel, Terminate, Delete, Pause, Unpause, Reset, Update Activity Options |
-| [Standalone Nexus Operation](/standalone-nexus-operation) | Start, Cancel, Terminate, Delete |
+| Request | Passive poller forwarding enabled (default) | Passive poller forwarding disabled |
+| --- | --- | --- |
+| Workflow and Activity Task polls | Forwarded to the active replica | Workers in the passive region receive no tasks |
+| Start Workflow, Signal, Signal-with-Start, Update, Update-with-Start, and Query | Forwarded to the active replica | Forwarded to the active replica |
+| Describe a Workflow Execution (`DescribeWorkflowExecution`) | Forwarded to the active replica | Served by the passive replica |
+| Read Event History (`GetWorkflowExecutionHistory`) | Forwarded to the active replica | Served by the passive replica |
+| List or count Workflow Executions (`ListWorkflowExecutions`, `CountWorkflowExecutions`) | Forwarded to the active replica | Served by the passive replica |
 
-For the current list, see [`selectedAPIsForwardingRedirectionPolicyWhitelistedAPIs`](https://github.com/temporalio/temporal/blob/main/common/rpc/interceptor/dc_redirection_policy.go#L59-L71) in the Temporal Server source.
+When passive poller forwarding is disabled, a local read can lag behind the active region. For example, a Client can
+successfully start a Workflow through the passive region's Regional Endpoint and then receive `NotFound` from a
+Describe sent to the same endpoint. The active replica handles the Start, and the passive replica answers Describe
+from the state it has received so far.
 
-A Client that reaches the passive replica, for example through the passive region's Regional Endpoint, keeps working while the setting is enabled: it can start Workflows, send Signals, and run Queries successfully. Workers in the active region process the resulting Workflow and Activity Tasks, because the passive region's Workers receive none.
-
-Plan for this if you disable forwarding to keep a region's traffic out of the active region. The setting stops that region's Workers from processing tasks. It does not stop Workflow starters, Signal senders, or other Clients in that region from reaching the Namespace.
+Other operations, such as canceling a Workflow Execution or starting a Standalone Activity or Standalone Nexus Operation,
+also continue to forward when passive poller forwarding is disabled. See the
+[Temporal Server forwarding allowlist](https://github.com/temporalio/temporal/blob/main/common/rpc/interceptor/dc_redirection_policy.go)
+for the full list of selected APIs.
 
 ### Set the forwarding behavior with the `temporal cloud` CLI {/* #set-forwarding-cli */}
 
