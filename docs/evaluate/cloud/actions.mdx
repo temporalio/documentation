@@ -72,8 +72,11 @@ its total might also differ from the total across all Action types.
 - **Search Attribute upsert requested**
   - Occurs for each invocation of `UpsertSearchAttributes` command.
   - Multiple Search Attributes updated in a single `UpsertSearchAttributes` command count as one Action.
-  - Search Attributes specified during Workflow start are _excluded_ from Action counts.
+  - Search Attributes specified when starting a Workflow or a [Standalone Activity](/standalone-activity) are _excluded_
+    from Action counts.
   - The `TemporalChangeVersion` Search Attribute, used for Workflow versioning, is also exempt from Action counting.
+- **Memo updated.** Updating a Workflow's Memo with the
+  [`ModifyWorkflowProperties`](/references/commands#modifyworkflowproperties) Command doesn't count as an Action.
 - **Workflow Execution Options updated.**
   - Occurs for every [Workflow-Execution-Options-Updated](/references/events#workflowexecutionoptionsupdated) event.
   - This includes attaching a Workflow completion callback or modifying a Workflow versioning override.
