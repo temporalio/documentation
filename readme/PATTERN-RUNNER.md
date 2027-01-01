@@ -66,10 +66,13 @@ failure. No sandbox exists until every check passes.
 | Kill switch | See [Turn it on or off](#turn-it-on-or-off) | `503` |
 | BotID | Production only; the client sends the header from `src/client/botid.ts` | `403` |
 | Daily quota | 20 launches per visitor (salted IP hash) per UTC day | `429` |
+| Daily budget | 500 launches per UTC day, across all visitors and environments | `503` |
 | Concurrency cap | 5 sandboxes at once, across all environments | `503` |
 
-The concurrency cap limits spend: at most 5 sandboxes at once, each for at most
-five minutes. Redis stores each run's slot until its sandbox is sure to have
+The daily budget and the concurrency cap limit spend. At the cost of a run nobody
+stops, 500 launches are $4.75 a day, and at most 5 sandboxes exist at once, each
+for at most five minutes. A launch refused by the quota or the budget doesn't
+count against the budget. Redis stores each run's slot until its sandbox is sure to have
 stopped. If a visitor never calls stop, the slot frees itself when that time
 passes.
 
@@ -103,6 +106,39 @@ To see a run's CPU time and transfer, list the sandbox's sessions: the
 `sandbox_stopped` log has the sandbox name. Sessions stay listed after the
 sandbox is deleted.
 
+## Monitoring
+
+`api/pattern-runner/monitor.mjs` runs on two Vercel Schedules, declared under
+`schedules` in `vercel.json`. It's a private function: only Vercel's scheduler can
+call it. Production schedules are active after the first production deployment.
+Preview schedules start inactive; turn one on for a branch with
+`vercel schedules enable <name> --git-branch <branch>`.
+
+- `pattern-runner-monitor` runs every 15 minutes. It deletes stopped run
+  sandboxes in every environment, and stops any that ran past their timeout.
+  Then it checks the current and previous hour's counters and sends an alert
+  when one crosses `ALERT_THRESHOLDS` in `api/_pattern-runner-lib.js`. While the
+  runner is on, it also alerts when a language has no `pattern-base` sandbox.
+- `pattern-runner-probe` runs at 15:00 UTC every day. While the runner is on, it
+  runs each allowlisted pattern the way a visitor would and alerts if the run
+  doesn't end with the manifest's expected status.
+
+| Alert | When |
+| --- | --- |
+| `mismatch` | A run in the hour ended with an unexpected Workflow status |
+| `errors` | 3 or more launches in the hour failed on our side |
+| `launches` | 100 or more launches in the hour |
+| `refusals` | 50 or more launches in the hour refused by the quota, budget, cap, or BotID |
+| `budget` | The daily budget is used up, once a day |
+| `no_base:<language>` | No `pattern-base` sandbox for a language |
+| `probe:<pattern>:<language>` | The daily test run failed |
+
+Each alert goes out once per hour, or once per day for `budget` and the test
+run. Alerts are logged as `alert` events and posted to Slack when
+`PATTERN_RUNNER_SLACK_WEBHOOK` is set. Every launch, refusal, result, and stop
+also adds to hourly and daily counters in Redis, kept for three days under
+`pattern-runner:<environment>:stats:*`.
+
 ## Configuration
 
 | Variable | Source |
@@ -110,6 +146,7 @@ sandbox is deleted.
 | `GLOBAL_CONFIG` | The `docs-pattern-runner` Global Config store |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | The `docs-sandbox` Upstash Redis store |
 | `PATTERN_RUNNER_SECRET` | A random secret that signs the run cookie and salts the IP hash |
+| `PATTERN_RUNNER_SLACK_WEBHOOK` | Optional. A Slack incoming webhook for alerts. Without it, alerts are only logged. |
 | `VERCEL_OIDC_TOKEN` | Set by Vercel. The Sandbox SDK uses it to create and stop sandboxes in this project. |
 
 ## Logs
@@ -119,10 +156,14 @@ find them, filter the runtime logs on `pattern_runner`.
 
 | `type` | Fields |
 | --- | --- |
-| `launch_denied` | `reason`: `origin`, `input`, `kill_switch`, `budget`, `config_error`, `bot`, `bot_error`, `quota`, `cap`, `no_base`, `sandbox_error`, or `internal_error` |
+| `launch_denied` | `reason`: `origin`, `input`, `kill_switch`, `budget`, `config_error`, `bot`, `bot_error`, `quota`, `daily_budget`, `cap`, `no_base`, `sandbox_error`, or `internal_error` |
 | `sandbox_created` | `pattern`, `language`, `run`, `sandbox`, `base`, `commit`, `visitor`, `ms` (time to start) |
 | `run_completed` | `run`, `status`, `expected`, `ms`. Logged only while someone is streaming the run. |
-| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor` or `replaced`, and the session's `egressBytes` and `ingressBytes` when this call stopped it |
+| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor`, `replaced`, or `orphan`, and the session's `egressBytes` and `ingressBytes` when this call stopped it |
+| `monitor` | `deleted`, `orphans`, `seen`, `enabled`, `alerts`, `ms` |
+| `probe` | `pattern`, `language`, `run`, `ok`, `status`, `expected`, `error`, `ms` |
+| `probe_skipped` | `reason`: the kill switch's reason, or `cap` |
+| `alert` | `kind`, `window`, `text` |
 
 To see the runner's sandboxes, open the project's Observability > Sandboxes page
 in the Vercel dashboard. Each run's sandbox is named `pattern-run-<run>` and

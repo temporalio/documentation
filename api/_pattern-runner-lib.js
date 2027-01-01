@@ -26,6 +26,25 @@ const RUN_TIMEOUT_MS = 5 * 60 * 1000;
 const CONCURRENCY_CAP = 5;
 const DAILY_RUNS_PER_VISITOR = 20;
 const VCPUS = 2;
+// Launches a day across all visitors and environments. At the measured $0.0095
+// for a run nobody stops, this caps Sandbox spend at $4.75 a day.
+const DAILY_LAUNCH_BUDGET = 500;
+
+// The scheduled monitor (api/pattern-runner/monitor.mjs) alerts when an hour
+// crosses one of these, at most once per hour for each.
+const ALERT_THRESHOLDS = {
+  // Runs that ended with a status other than the manifest's expected one.
+  mismatch: 1,
+  // Launches that failed on our side: sandbox_error, internal_error, no_base.
+  errors: 3,
+  // Successful launches, a sign of unusual traffic.
+  launches: 100,
+  // Launches refused by the quota, the cap, or BotID, a sign of abuse.
+  refusals: 50,
+};
+// A run's sandbox stops itself at RUN_TIMEOUT_MS. One still running this long
+// after it was created has escaped that timeout, and the monitor stops it.
+const ORPHAN_AFTER_MS = RUN_TIMEOUT_MS + 2 * 60 * 1000;
 
 const COOKIE_NAME = 'pattern_runner';
 const COOKIE_PATH = '/api/pattern-runner';
@@ -217,10 +236,99 @@ result "$(jq -cn --arg s "$status" --arg e "$expected" --arg w "$workflow_id" '{
 wait "$server"
 `;
 
+// Redis hash keys for the event counters: one per UTC hour and one per UTC day.
+function statsKeys(now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  return { hour: `stats:${iso.slice(0, 13)}`, day: `stats:${iso.slice(0, 10)}` };
+}
+
+// The counters an event adds one to.
+function statFields(type, fields = {}) {
+  switch (type) {
+    case 'sandbox_created':
+      return ['launch'];
+    case 'launch_denied':
+      return [`deny:${fields.reason}`];
+    case 'run_completed':
+      return fields.status === fields.expected ? ['completed'] : ['completed', 'mismatch'];
+    case 'sandbox_stopped':
+      return [`stopped:${fields.why}`];
+    case 'probe':
+      return fields.ok ? ['probe:ok'] : ['probe:failed'];
+    default:
+      return [];
+  }
+}
+
+// What the monitor does with a run sandbox: delete a stopped one, stop and
+// delete one that has run past its timeout, and leave the rest alone.
+function reapAction(sandbox, now = Date.now()) {
+  if (sandbox.status === 'running' || sandbox.status === 'pending') {
+    return now - Number(sandbox.createdAt) > ORPHAN_AFTER_MS ? 'stop' : null;
+  }
+  return sandbox.status === 'stopping' ? null : 'delete';
+}
+
+const count = (stats, field) => Number(stats?.[field] || 0);
+const sumPrefix = (stats, prefix, fields) => fields.reduce((n, f) => n + count(stats, `${prefix}${f}`), 0);
+
+// Alerts for one hour's counters. `day` holds the day's counters and
+// `missingBases` the languages with no pattern-base sandbox (checked only while
+// the runner is on). Each alert has a kind, used to send it once, and a text.
+function alertsFor({ hour, day, missingBases = [] }, thresholds = ALERT_THRESHOLDS) {
+  const alerts = [];
+  const mismatch = count(hour, 'mismatch');
+  if (mismatch >= thresholds.mismatch) {
+    alerts.push({
+      kind: 'mismatch',
+      text: `${mismatch} run(s) ended with a different Workflow status than the manifest expects. The sample or its sandbox may be broken.`,
+    });
+  }
+  const errors = sumPrefix(hour, 'deny:', ['sandbox_error', 'internal_error', 'no_base']);
+  if (errors >= thresholds.errors) {
+    alerts.push({ kind: 'errors', text: `${errors} launch(es) failed on our side this hour. Check the runtime logs.` });
+  }
+  const launches = count(hour, 'launch');
+  if (launches >= thresholds.launches) {
+    alerts.push({
+      kind: 'launches',
+      text: `${launches} launches this hour, more than the ${thresholds.launches} expected.`,
+    });
+  }
+  const refusals = sumPrefix(hour, 'deny:', ['quota', 'cap', 'bot', 'daily_budget']);
+  if (refusals >= thresholds.refusals) {
+    alerts.push({
+      kind: 'refusals',
+      text: `${refusals} launches were refused by the quota, concurrency cap, budget, or BotID this hour. This may be abuse.`,
+    });
+  }
+  if (count(day, 'deny:daily_budget') > 0) {
+    alerts.push({
+      kind: 'budget',
+      daily: true,
+      text: `The daily budget of ${DAILY_LAUNCH_BUDGET} launches is used up. Launches are refused until 00:00 UTC.`,
+    });
+  }
+  for (const language of missingBases) {
+    alerts.push({
+      kind: `no_base:${language}`,
+      text: `No \`pattern-base: ${language}\` sandbox exists, so ${language} launches fail. Check the "Build pattern sandboxes" workflow in documentation-sdk-code-examples.`,
+    });
+  }
+  return alerts;
+}
+
+function slackText(alerts, env) {
+  return [`*Design-pattern live runner (${env})*`, ...alerts.map((a) => `• ${a.text}`)].join('\n');
+}
+
 module.exports = {
+  ALERT_THRESHOLDS,
   CONCURRENCY_CAP,
   COOKIE_NAME,
+  DAILY_LAUNCH_BUDGET,
   DAILY_RUNS_PER_VISITOR,
+  ORPHAN_AFTER_MS,
   LIVE_SCRIPT,
   PATTERNS,
   REPO_DIR,
@@ -229,14 +337,19 @@ module.exports = {
   SCRIPT_PATH,
   UI_PORT,
   VCPUS,
+  alertsFor,
   availablePatterns,
   clearedCookie,
   deriveKey,
   parseLaunch,
   parseResultLine,
+  reapAction,
   readCookie,
   runCookie,
   sameOrigin,
+  slackText,
+  statFields,
+  statsKeys,
   signToken,
   splitLines,
   sseEvent,

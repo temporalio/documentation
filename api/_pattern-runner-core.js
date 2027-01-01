@@ -4,6 +4,7 @@
 // authenticates with the function's OIDC token). See readme/PATTERN-RUNNER.md.
 
 const crypto = require('crypto');
+const { waitUntil } = require('@vercel/functions');
 const { Redis } = require('@upstash/redis');
 const globalConfig = require('@vercel/global-config');
 const { ipHash } = require('./_log');
@@ -18,6 +19,13 @@ const {
   VCPUS,
   deriveKey,
   switchState,
+  DAILY_LAUNCH_BUDGET,
+  reapAction,
+  slackText,
+  statFields,
+  statsKeys,
+  splitLines,
+  parseResultLine,
 } = require('./_pattern-runner-lib');
 
 const KEY_PREFIX = 'pattern-runner:';
@@ -27,11 +35,21 @@ const ACTIVE_KEY = `${KEY_PREFIX}active`;
 // the sandbox could still be running.
 const SLOT_MARGIN_MS = 30 * 1000;
 
-// Counts today's launches for one visitor. Returns the new count.
+// Counts a launch against the visitor's daily quota (KEYS[1], limit ARGV[1])
+// and then the daily budget for all visitors (KEYS[2], limit ARGV[2]). A
+// launch over the budget isn't counted in either. Returns { visitor count,
+// total }, with total -1 when the visitor is over their quota.
 const QUOTA_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then redis.call('EXPIRE', KEYS[1], 172800) end
-return count`;
+if count > tonumber(ARGV[1]) then return {count, -1} end
+local total = redis.call('INCR', KEYS[2])
+if total == 1 then redis.call('EXPIRE', KEYS[2], 172800) end
+if total > tonumber(ARGV[2]) then
+  redis.call('DECR', KEYS[2])
+  redis.call('DECR', KEYS[1])
+end
+return {count, total}`;
 
 // Takes a concurrency slot unless the cap is reached. The active set holds one
 // member per run, scored by when its sandbox is sure to be gone, so a run that
@@ -79,18 +97,24 @@ function quotaKey(hash, now) {
   return `${KEY_PREFIX}quota:${new Date(now).toISOString().slice(0, 10)}:${hash}`;
 }
 
-// Counts this launch against the visitor's daily quota. Returns
-// { allowed, count, refund }, where refund() takes the launch back.
+function budgetKey(now) {
+  return `${KEY_PREFIX}launches:${new Date(now).toISOString().slice(0, 10)}`;
+}
+
+// Counts this launch against the visitor's daily quota and the daily budget.
+// Returns { allowed, reason, count, refund }: reason is 'quota' or 'budget'
+// when the launch is refused, and refund() takes an allowed launch back.
 async function takeQuota(hash, now = Date.now()) {
-  const key = quotaKey(hash || 'unknown', now);
-  const count = Number(await redis().eval(QUOTA_SCRIPT, [key], []));
+  const keys = [quotaKey(hash || 'unknown', now), budgetKey(now)];
+  const [count, total] = (
+    await redis().eval(QUOTA_SCRIPT, keys, [String(DAILY_RUNS_PER_VISITOR), String(DAILY_LAUNCH_BUDGET)])
+  ).map(Number);
+  const reason = total === -1 ? 'quota' : total > DAILY_LAUNCH_BUDGET ? 'budget' : null;
   return {
-    allowed: count <= DAILY_RUNS_PER_VISITOR,
+    allowed: !reason,
+    reason,
     count,
-    refund: () =>
-      redis()
-        .decr(key)
-        .catch(() => {}),
+    refund: () => Promise.all(keys.map((key) => redis().decr(key))).catch(() => {}),
   };
 }
 
@@ -235,24 +259,139 @@ function sendJson(response, status, body, headers = {}) {
   response.status(status).send(body === undefined ? undefined : JSON.stringify(body));
 }
 
-// One JSON line per event in the runtime logs.
-function logEvent(type, fields) {
+// One JSON line per event in the runtime logs. Production events also add to
+// the hourly and daily counters the monitor reads; the update finishes after
+// the response with waitUntil.
+function logEvent(type, fields = {}) {
   console.log(
     JSON.stringify({ event: 'pattern_runner', type, env: vercelEnv(), ts: new Date().toISOString(), ...fields })
   );
+  const counters = statFields(type, fields);
+  if (counters.length) waitUntil(countEvent(counters).catch(() => {}));
+}
+
+// Counters are per environment, so preview testing doesn't trip production
+// alerts.
+function statsKey(key) {
+  return `${KEY_PREFIX}${vercelEnv()}:${key}`;
+}
+
+async function countEvent(counters, now = Date.now()) {
+  const keys = Object.values(statsKeys(now)).map(statsKey);
+  const pipeline = redis().pipeline();
+  for (const key of keys) {
+    for (const field of counters) pipeline.hincrby(key, field, 1);
+    pipeline.expire(key, 3 * 24 * 60 * 60);
+  }
+  await pipeline.exec();
+}
+
+// The counters for the current and previous UTC hours, and today.
+async function readStats(now = Date.now()) {
+  const current = statsKeys(now);
+  const previous = statsKeys(now - 60 * 60 * 1000);
+  const [hour, lastHour, day] = await Promise.all(
+    [current.hour, previous.hour, current.day].map((key) => redis().hgetall(statsKey(key)))
+  );
+  return {
+    hours: [
+      { key: current.hour, stats: hour || {} },
+      { key: previous.hour, stats: lastHour || {} },
+    ],
+    day: { key: current.day, stats: day || {} },
+  };
+}
+
+// Deletes stopped run sandboxes and stops any that ran past their timeout, in
+// every environment: Preview schedules are off by default, so production
+// cleans up after previews too. Returns how many of each.
+async function reap(now = Date.now(), limit = 100) {
+  const result = await (await sandboxApi()).list({ tags: { app: 'pattern-runner' }, limit: 50 });
+  const done = { deleted: 0, orphans: 0, seen: 0 };
+  for await (const sandbox of result) {
+    if (++done.seen > limit) break;
+    const action = reapAction(sandbox, now);
+    if (!action) continue;
+    try {
+      await deleteRun(sandbox.name);
+      if (action === 'stop') {
+        done.orphans += 1;
+        logEvent('sandbox_stopped', { sandbox: sandbox.name, why: 'orphan' });
+      } else {
+        done.deleted += 1;
+      }
+    } catch (error) {
+      console.error(`pattern-runner: reap ${sandbox.name} failed: ${error.message}`);
+    }
+  }
+  return done;
+}
+
+// Sends each alert at most once per key (an hour or a day), to Slack when
+// PATTERN_RUNNER_SLACK_WEBHOOK is set and to the runtime logs always.
+async function sendAlerts(alerts) {
+  const fresh = [];
+  for (const alert of alerts) {
+    const first = await redis().set(statsKey(`alerted:${alert.window}:${alert.kind}`), '1', {
+      nx: true,
+      ex: 2 * 24 * 60 * 60,
+    });
+    if (first) fresh.push(alert);
+  }
+  if (!fresh.length) return [];
+  for (const alert of fresh) logEvent('alert', { kind: alert.kind, window: alert.window, text: alert.text });
+  const webhook = process.env.PATTERN_RUNNER_SLACK_WEBHOOK;
+  if (webhook) {
+    const posted = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: slackText(fresh, vercelEnv()) }),
+      signal: AbortSignal.timeout(10000),
+    }).catch((error) => ({ ok: false, status: error.message }));
+    if (!posted.ok) console.error(`pattern-runner: Slack alert failed: ${posted.status}`);
+  }
+  return fresh;
+}
+
+// Reads a run's output until its result line. Returns the result, or null if
+// the command ends or the time runs out first.
+async function waitForResult(sandbox, cmdId, timeoutMs) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const buffers = { stdout: '', stderr: '' };
+  try {
+    const command = await sandbox.getCommand(cmdId, { signal });
+    for await (const log of command.logs({ signal })) {
+      const stream = log.stream === 'stderr' ? 'stderr' : 'stdout';
+      const { lines, rest } = splitLines(buffers[stream], log.data);
+      buffers[stream] = rest;
+      for (const line of lines) {
+        const result = parseResultLine(line);
+        if (result) return result;
+      }
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  }
+  return null;
 }
 
 module.exports = {
+  countEvent,
   deleteRun,
   findBase,
   logEvent,
   newRunId,
+  readStats,
   readSwitch,
+  reap,
   releaseSlot,
   runningSandbox,
+  sendAlerts,
   sendJson,
   startRun,
   takeQuota,
   takeSlot,
+  vercelEnv,
   visitorHash,
+  waitForResult,
 };
