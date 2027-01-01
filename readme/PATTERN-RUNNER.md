@@ -104,8 +104,8 @@ tagged `app: pattern-runner`.
 ## Test on a preview
 
 1. Set `preview` to `true` in the Global Config item.
-2. Run the following commands, replacing `$PREVIEW` with the preview URL. BotID
-   is bypassed outside production.
+2. Run the following commands, replacing `$PREVIEW` with the preview URL. The launch
+   endpoint runs BotID only in production.
 
    ```bash
    curl -s "$PREVIEW/api/pattern-runner/status"

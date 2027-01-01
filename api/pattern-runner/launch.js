@@ -86,18 +86,22 @@ async function launch(request, response) {
     return;
   }
 
-  // Outside production, BotID reports the check as bypassed.
-  let bot;
-  try {
-    bot = await checkBotId();
-  } catch (error) {
-    console.error(`pattern-runner: BotID check failed: ${error.message}`);
-    deny(503, 'bot_error', 'Could not verify this request. Try again.', run);
-    return;
-  }
-  if (bot.isBot) {
-    deny(403, 'bot', 'This request looks automated.', run);
-    return;
+  // BotID runs in production only. Preview builds set NODE_ENV=production, so
+  // checkBotId() would run there too and refuse every request that doesn't
+  // come from a page with the BotID client, such as curl tests.
+  if (process.env.VERCEL_ENV === 'production') {
+    let bot;
+    try {
+      bot = await checkBotId();
+    } catch (error) {
+      console.error(`pattern-runner: BotID check failed: ${error.message}`);
+      deny(503, 'bot_error', 'Could not verify this request. Try again.', run);
+      return;
+    }
+    if (bot.isBot) {
+      deny(403, 'bot', 'This request looks automated.', run);
+      return;
+    }
   }
 
   const visitor = visitorHash(request, secret);
