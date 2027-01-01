@@ -197,7 +197,9 @@ async function runningSandbox(name) {
 }
 
 // Stops and deletes a run's sandbox. Missing sandboxes are fine. Returns the
-// session's usage when this call stopped it, for the sandbox_stopped log.
+// session's network transfer when this call stopped it, for the
+// sandbox_stopped log. stop() doesn't report CPU time: Vercel adds it to the
+// session record a moment later.
 async function deleteRun(name) {
   let sandbox;
   try {
@@ -211,7 +213,6 @@ async function deleteRun(name) {
     try {
       const stopped = await sandbox.stop();
       usage = {
-        cpuMs: stopped?.activeCpuUsageMs,
         egressBytes: stopped?.networkTransfer?.egress,
         ingressBytes: stopped?.networkTransfer?.ingress,
       };

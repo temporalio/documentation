@@ -76,6 +76,33 @@ passes.
 Rate limits in the Vercel Firewall belong in front of the launch endpoint too.
 They're set in the dashboard, not in code.
 
+## Cost
+
+Measured on a preview on 2027-01-01 with the saga sample in TypeScript, priced
+at Vercel's list prices for iad1: Sandbox Active CPU $0.128 an hour, Sandbox
+Provisioned Memory $0.0212 a GB-hour in one-minute increments, and Sandbox
+Creations $0.60 a million. A run's sandbox has 2 vCPUs and 4 GB of memory.
+
+| Run | Sandbox up | Active CPU | Cost |
+| --- | --- | --- | --- |
+| Visitor stops it when the result arrives | 11 to 13 s | 19 to 20 s | $0.0021 |
+| Visitor spends a minute in the Temporal UI, then stops it | 72 s | 21 s | $0.0036 |
+| Visitor leaves; the sandbox times out | 300 s | 28 s | $0.0095 |
+
+Memory is most of the cost, because it's billed for every minute the sandbox is
+up, including the time the Temporal UI sits idle. Network transfer is under
+25 KB a run. The four Vercel Functions add under $0.0002 a run, and Redis adds
+less than that. If the project uses BotID Deep Analysis, each production
+launch adds one check.
+
+Each visitor can spend at most 20 times the last row a day, $0.19. A client
+that launches and stops in a loop from many addresses costs $0.0016 a launch,
+and the concurrency cap alone doesn't limit that rate.
+
+To see a run's CPU time and transfer, list the sandbox's sessions: the
+`sandbox_stopped` log has the sandbox name. Sessions stay listed after the
+sandbox is deleted.
+
 ## Configuration
 
 | Variable | Source |
@@ -95,7 +122,7 @@ find them, filter the runtime logs on `pattern_runner`.
 | `launch_denied` | `reason`: `origin`, `input`, `kill_switch`, `budget`, `config_error`, `bot`, `bot_error`, `quota`, `cap`, `no_base`, `sandbox_error`, or `internal_error` |
 | `sandbox_created` | `pattern`, `language`, `run`, `sandbox`, `base`, `commit`, `visitor`, `ms` (time to start) |
 | `run_completed` | `run`, `status`, `expected`, `ms`. Logged only while someone is streaming the run. |
-| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor` or `replaced`, and the session's `cpuMs`, `egressBytes`, and `ingressBytes` when this call stopped it |
+| `sandbox_stopped` | `run`, `sandbox`, `why`: `visitor` or `replaced`, and the session's `egressBytes` and `ingressBytes` when this call stopped it |
 
 To see the runner's sandboxes, open the project's Observability > Sandboxes page
 in the Vercel dashboard. Each run's sandbox is named `pattern-run-<run>` and
