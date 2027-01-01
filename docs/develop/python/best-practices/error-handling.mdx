@@ -134,6 +134,10 @@ The `ActivityError` provides context including:
 - Number of retry attempts
 - Original cause (the [`ApplicationError`](https://python.temporal.io/temporalio.exceptions.ApplicationError.html) you raised, or `TimeoutError`, [`CancelledError`](https://python.temporal.io/temporalio.exceptions.CancelledError.html), etc.)
 
+An exception that a [Local Activity](/local-activity) raises reaches the Workflow without an `ActivityError` around it, so catch `ApplicationError` around `workflow.execute_local_activity()`.
+Only a Local Activity timeout or cancellation arrives wrapped in an `ActivityError`.
+See [Local Activity failures](/references/failures#local-activity-failures).
+
 ## Raise exceptions from Workflows {/* #raise-exceptions-from-workflows */}
 
 The behavior depends on what exception you raise:
@@ -558,7 +562,7 @@ Use the provided exception types to ensure:
 This is the only Temporal exception you should raise manually.
 When you raise an `ApplicationError`, you can optionally provide a `type` string and mark it as `non_retryable`.
 
-**`ActivityError`**: Wraps exceptions raised from Activities.
+**`ActivityError`**: Wraps exceptions raised from Activities, except exceptions a Local Activity raises.
 The `cause` field contains the original error (`ApplicationError`, `TimeoutError`, `CancelledError`, etc.).
 Catch this in Workflows to handle Activity failures.
 
