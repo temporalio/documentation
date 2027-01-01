@@ -169,7 +169,8 @@ function parseResultLine(line) {
 const LIVE_SCRIPT = `#!/usr/bin/env bash
 set -uo pipefail
 
-manifest="$1"
+# Absolute, because the script changes into the sample's workdir below.
+manifest="$(realpath "$1")"
 field() { jq -r "$1" "$manifest"; }
 result() { printf '${RESULT_PREFIX}%s\\n' "$1"; }
 

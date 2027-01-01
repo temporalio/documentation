@@ -1,6 +1,9 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const {
   LIVE_SCRIPT,
@@ -177,5 +180,55 @@ describe('endpoint modules', () => {
       .map((name) => `require(${JSON.stringify(`${__dirname}/pattern-runner/${name}.js`)});`)
       .join('');
     execFileSync(process.execPath, ['--no-experimental-require-module', '-e', script], { stdio: 'pipe' });
+  });
+});
+
+describe('LIVE_SCRIPT run', () => {
+  // Runs the whole script against a stub temporal CLI, from the repository
+  // root with a relative manifest path, the way startRun() calls it.
+  it('runs the Worker and starter from the workdir and reports the status', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pattern-runner-'));
+    const bin = path.join(root, 'bin');
+    const sample = path.join(root, 'sample', 'saga');
+    fs.mkdirSync(bin);
+    fs.mkdirSync(sample, { recursive: true });
+    fs.mkdirSync(path.join(root, 'app'));
+    const stub = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    stub(
+      'temporal',
+      [
+        'case "$1 $2" in',
+        '  "server start-dev") exec sleep 1 ;;',
+        '  "operator cluster") exit 0 ;;',
+        `  "workflow list") echo '[{"execution":{"workflowId":"saga-1"}}]' ;;`,
+        `  "workflow describe") echo '{"workflowExecutionInfo":{"status":"WORKFLOW_EXECUTION_STATUS_FAILED"}}' ;;`,
+        'esac',
+      ].join('\n')
+    );
+    // macOS has no timeout(1); the script only needs it to run the command.
+    stub('timeout', 'shift\nexec "$@"');
+    fs.writeFileSync(
+      path.join(sample, 'runner.json'),
+      JSON.stringify({
+        workdir: 'app',
+        worker: 'echo "worker in $(basename "$PWD")"',
+        starter: 'echo starter ran',
+        expect: { status: 'FAILED' },
+      })
+    );
+    fs.writeFileSync(path.join(root, 'live.sh'), LIVE_SCRIPT);
+
+    const output = execFileSync('bash', [path.join(root, 'live.sh'), 'sample/saga/runner.json'], {
+      cwd: root,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    fs.rmSync(root, { recursive: true, force: true });
+
+    assert.match(output, /\[worker\] worker in app/);
+    assert.match(output, /\[starter\] starter ran/);
+    const line = output.split('\n').find((l) => l.startsWith(RESULT_PREFIX));
+    assert.deepStrictEqual(parseResultLine(line), { status: 'FAILED', expected: 'FAILED', workflowId: 'saga-1' });
   });
 });
