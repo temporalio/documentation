@@ -28,6 +28,18 @@
     },
     "api/feedback-digest.js": {
       "maxDuration": 60
+    },
+    "api/pattern-runner/status.js": {
+      "maxDuration": 10
+    },
+    "api/pattern-runner/launch.js": {
+      "maxDuration": 60
+    },
+    "api/pattern-runner/stream.js": {
+      "maxDuration": 300
+    },
+    "api/pattern-runner/stop.js": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
