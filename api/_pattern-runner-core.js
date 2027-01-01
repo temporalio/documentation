@@ -4,7 +4,6 @@
 // authenticates with the function's OIDC token). See readme/PATTERN-RUNNER.md.
 
 const crypto = require('crypto');
-const { Sandbox } = require('@vercel/sandbox');
 const { Redis } = require('@upstash/redis');
 const globalConfig = require('@vercel/global-config');
 const { ipHash } = require('./_log');
@@ -112,13 +111,27 @@ async function releaseSlot(runId) {
 // The newest sandbox tagged `pattern-base: <language>`. The sample repo's
 // workflow tags one after its manifests pass inside it, and keeps the last two.
 // Cached briefly per function instance, since Fluid compute reuses instances.
+// @vercel/sandbox is loaded with import() because its CommonJS build requires
+// ESM-only packages, which the Vercel Node runtime can't require(). Loading it
+// lazily also keeps it out of the status endpoint's cold start.
+let sandboxModule;
+async function sandboxApi() {
+  sandboxModule ??= import('@vercel/sandbox').catch((error) => {
+    sandboxModule = undefined;
+    throw error;
+  });
+  return (await sandboxModule).Sandbox;
+}
+
 const baseCache = new Map();
 const BASE_CACHE_MS = 60 * 1000;
 
 async function findBase(language, now = Date.now()) {
   const cached = baseCache.get(language);
   if (cached && cached.until > now) return cached.base;
-  const result = await Sandbox.list({
+  const result = await (
+    await sandboxApi()
+  ).list({
     tags: { 'pattern-base': language },
     sortBy: 'createdAt',
     sortOrder: 'desc',
@@ -144,7 +157,9 @@ function newRunId() {
 // matters for cost or safety: it isn't persistent (no snapshot on stop), has
 // no network, exposes only the Temporal UI, and stops after RUN_TIMEOUT_MS.
 async function startRun({ runId, base, pattern, language, manifest }) {
-  const sandbox = await Sandbox.fork({
+  const sandbox = await (
+    await sandboxApi()
+  ).fork({
     sourceSandbox: base.name,
     name: `pattern-run-${runId}`,
     persistent: false,
@@ -173,7 +188,7 @@ async function startRun({ runId, base, pattern, language, manifest }) {
 // a later SDK call must not start a new session for it.
 async function runningSandbox(name) {
   try {
-    const sandbox = await Sandbox.get({ name });
+    const sandbox = await (await sandboxApi()).get({ name });
     return sandbox.status === 'running' || sandbox.status === 'pending' ? sandbox : null;
   } catch (error) {
     if (error?.response?.status === 404) return null;
@@ -185,7 +200,7 @@ async function runningSandbox(name) {
 async function deleteRun(name) {
   let sandbox;
   try {
-    sandbox = await Sandbox.get({ name });
+    sandbox = await (await sandboxApi()).get({ name });
   } catch (error) {
     if (error?.response?.status === 404) return false;
     throw error;

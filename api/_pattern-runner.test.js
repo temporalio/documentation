@@ -168,3 +168,14 @@ describe('LIVE_SCRIPT', () => {
     assert.ok(LIVE_SCRIPT.includes(`printf '${RESULT_PREFIX}%s\\n'`));
   });
 });
+
+describe('endpoint modules', () => {
+  // The Vercel Node runtime can't require() ES modules, so an ESM-only
+  // dependency loaded with require() crashes every endpoint at startup.
+  it('load without require(esm)', () => {
+    const script = ['status', 'launch', 'stream', 'stop']
+      .map((name) => `require(${JSON.stringify(`${__dirname}/pattern-runner/${name}.js`)});`)
+      .join('');
+    execFileSync(process.execPath, ['--no-experimental-require-module', '-e', script], { stdio: 'pipe' });
+  });
+});
