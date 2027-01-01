@@ -78,6 +78,8 @@ In most cases, we recommend monitoring the `temporal_activity_schedule_to_start_
 **What is a Start-To-Close Timeout in Temporal?**
 
 A Start-To-Close Timeout is the maximum time allowed for a single [Activity Task Execution](/tasks#activity-task-execution).
+The timeout starts when the Temporal Service marks the Activity Task attempt as started, just before it sends the Task to the polling Worker.
+Time spent delivering the Task, such as network latency or a proxy between the Temporal Service and the Worker, uses part of the timeout.
 
 <RelatedReadContainer>
   <RelatedReadItem path="/develop/dotnet/activities/timeouts" text="Set a Start-To-Close Timeout using the .NET SDK" archetype="feature-guide" />
