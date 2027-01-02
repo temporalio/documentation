@@ -106,8 +106,12 @@ async function launch(request, response) {
 
   const visitor = visitorHash(request, secret);
   const quota = await takeQuota(visitor);
-  if (!quota.allowed) {
+  if (quota.reason === 'quota') {
     deny(429, 'quota', 'You have reached the daily limit for live runs. Try again tomorrow.', { ...run, visitor });
+    return;
+  }
+  if (quota.reason === 'budget') {
+    deny(503, 'daily_budget', 'The live runner has reached its limit for today. Try again tomorrow.', run);
     return;
   }
 

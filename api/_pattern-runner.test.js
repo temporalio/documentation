@@ -6,16 +6,24 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+  ALERT_THRESHOLDS,
+  DAILY_LAUNCH_BUDGET,
   LIVE_SCRIPT,
+  ORPHAN_AFTER_MS,
   RESULT_PREFIX,
+  alertsFor,
   availablePatterns,
   clearedCookie,
   parseLaunch,
   parseResultLine,
   readCookie,
+  reapAction,
   runCookie,
   sameOrigin,
   signToken,
+  slackText,
+  statFields,
+  statsKeys,
   splitLines,
   sseEvent,
   switchState,
@@ -181,6 +189,12 @@ describe('endpoint modules', () => {
       .join('');
     execFileSync(process.execPath, ['--no-experimental-require-module', '-e', script], { stdio: 'pipe' });
   });
+
+  it('loads the scheduled monitor', () => {
+    const url = JSON.stringify(`file://${__dirname}/pattern-runner/monitor.mjs`);
+    const script = `import(${url}).then((m) => { if (typeof m.POST !== 'function') process.exit(1); });`;
+    execFileSync(process.execPath, ['--no-experimental-require-module', '-e', script], { stdio: 'pipe' });
+  });
 });
 
 describe('LIVE_SCRIPT run', () => {
@@ -230,5 +244,70 @@ describe('LIVE_SCRIPT run', () => {
     assert.match(output, /\[starter\] starter ran/);
     const line = output.split('\n').find((l) => l.startsWith(RESULT_PREFIX));
     assert.deepStrictEqual(parseResultLine(line), { status: 'FAILED', expected: 'FAILED', workflowId: 'saga-1' });
+  });
+});
+
+describe('monitor counters', () => {
+  it('keys counters by UTC hour and day', () => {
+    assert.deepStrictEqual(statsKeys(Date.UTC(2027, 0, 1, 5, 59)), {
+      hour: 'stats:2027-01-01T05',
+      day: 'stats:2027-01-01',
+    });
+  });
+
+  it('counts launches, refusals, mismatched results, and stops', () => {
+    assert.deepStrictEqual(statFields('sandbox_created'), ['launch']);
+    assert.deepStrictEqual(statFields('launch_denied', { reason: 'quota' }), ['deny:quota']);
+    assert.deepStrictEqual(statFields('run_completed', { status: 'FAILED', expected: 'FAILED' }), ['completed']);
+    assert.deepStrictEqual(statFields('run_completed', { status: 'COMPLETED', expected: 'FAILED' }), [
+      'completed',
+      'mismatch',
+    ]);
+    assert.deepStrictEqual(statFields('sandbox_stopped', { why: 'orphan' }), ['stopped:orphan']);
+    assert.deepStrictEqual(statFields('monitor'), []);
+  });
+});
+
+describe('reapAction', () => {
+  const now = Date.UTC(2027, 0, 1, 12);
+  it('deletes stopped sandboxes', () => {
+    assert.strictEqual(reapAction({ status: 'stopped', createdAt: now }, now), 'delete');
+    assert.strictEqual(reapAction({ status: 'failed', createdAt: now }, now), 'delete');
+  });
+  it('leaves running and stopping sandboxes inside their timeout', () => {
+    assert.strictEqual(reapAction({ status: 'running', createdAt: now - 60000 }, now), null);
+    assert.strictEqual(reapAction({ status: 'stopping', createdAt: now - 10 * ORPHAN_AFTER_MS }, now), null);
+  });
+  it('stops a sandbox that ran past its timeout', () => {
+    assert.strictEqual(reapAction({ status: 'running', createdAt: now - ORPHAN_AFTER_MS - 1 }, now), 'stop');
+  });
+});
+
+describe('alertsFor', () => {
+  const kinds = (input) => alertsFor(input).map((a) => a.kind);
+  it('is quiet below every threshold', () => {
+    assert.deepStrictEqual(kinds({ hour: { launch: '10', completed: '9', 'deny:quota': '2' }, day: {} }), []);
+  });
+  it('alerts on each threshold', () => {
+    const t = ALERT_THRESHOLDS;
+    assert.deepStrictEqual(kinds({ hour: { mismatch: String(t.mismatch) }, day: {} }), ['mismatch']);
+    assert.deepStrictEqual(kinds({ hour: { 'deny:sandbox_error': '1', 'deny:no_base': '2' }, day: {} }), ['errors']);
+    assert.deepStrictEqual(kinds({ hour: { launch: String(t.launches) }, day: {} }), ['launches']);
+    assert.deepStrictEqual(kinds({ hour: { 'deny:cap': '20', 'deny:bot': '30' }, day: {} }), ['refusals']);
+  });
+  it('alerts once a day when the budget is used up', () => {
+    const [alert] = alertsFor({ hour: {}, day: { 'deny:daily_budget': '1' } });
+    assert.strictEqual(alert.kind, 'budget');
+    assert.strictEqual(alert.daily, true);
+    assert.match(alert.text, new RegExp(String(DAILY_LAUNCH_BUDGET)));
+  });
+  it('alerts for each language with no base sandbox', () => {
+    assert.deepStrictEqual(kinds({ hour: {}, day: {}, missingBases: ['typescript'] }), ['no_base:typescript']);
+  });
+  it('formats a Slack message', () => {
+    assert.strictEqual(
+      slackText([{ text: 'a' }, { text: 'b' }], 'production'),
+      '*Design-pattern live runner (production)*\n• a\n• b'
+    );
   });
 });

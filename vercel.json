@@ -40,6 +40,24 @@
     },
     "api/pattern-runner/stop.js": {
       "maxDuration": 30
+    },
+    "api/pattern-runner/monitor.mjs": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "pattern-runner-monitor": {
+      "schedule": "*/15 * * * *",
+      "function": "api/pattern-runner/monitor"
+    },
+    "pattern-runner-probe": {
+      "schedule": "0 15 * * *",
+      "function": "api/pattern-runner/monitor"
     }
   },
   "rewrites": [
