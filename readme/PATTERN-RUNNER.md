@@ -76,8 +76,13 @@ count against the budget. Redis stores each run's slot until its sandbox is sure
 stopped. If a visitor never calls stop, the slot frees itself when that time
 passes.
 
-Rate limits in the Vercel Firewall belong in front of the launch endpoint too.
-They're set in the dashboard, not in code.
+The Vercel Firewall rule "Rate limit /api/pattern-runner/launch" runs before
+all of these. It counts `POST` requests to the launch endpoint per IP address
+and TLS fingerprint (JA4) and allows 3 in a fixed 10-minute window. It's in Log
+mode: it records requests over the limit in the Firewall dashboard without
+blocking them. After reviewing real traffic, change its rate-limit action to
+`rate_limit` to return `429`. The rule is Firewall configuration, not code, so
+edit it in the dashboard under the project's Firewall settings.
 
 ## Cost
 
