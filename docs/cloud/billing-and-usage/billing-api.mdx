@@ -41,13 +41,17 @@ Reports can be generated with hourly, daily and monthly granularities, each of w
 - Daily: Current billing month and previous two billing months
 - Monthly: Current billing month and previous eleven billing months
 
-Data from the current billing month is subject to change and only finalized once the billing month is closed.
+Data from the current billing month can change until the month closes. After that, only rare billing adjustments change it.
+To find adjustments, generate a new report for the closed month and compare it with a report you saved earlier for the same month.
+
+Reports don't include credits.
 
 ## Allowed date ranges
 
 Date ranges must use billing-month boundaries (MM/YYYY). 
 Requests may include the current billing month. 
 The data in finalized reports includes usage up to `current_time` \- 24 hours (rounded down to the granularity level).
+To find where a report's data ends, use the latest `ChargePeriodEnd` value in the CSV.
 
 ## Rate limits and concurrency
 
@@ -71,7 +75,7 @@ Provide an idempotency key (`async_operation_id`) when retrying requests.
 
 Poll `GetBillingReport` using exponential backoff.
 
-Download reports immediately after generation (URLs expire).
+Download each report as soon as it's generated, because [the download URL expires](#generate-a-report).
 
 Avoid frequent generation of large overlapping ranges in the current billing period.
 
@@ -119,6 +123,11 @@ To generate a report, follow these steps:
 1. Poll `GetBillingReport` using the `billing_report_id`  
 1. When the report state becomes `BILLING_REPORT_STATE_GENERATED`, retrieve the download URL  
 1. Download the report before the URL expires
+
+By default, the download URL expires after 5 minutes.
+To allow more time, set `download_url_expiration_duration` when you create the report. The maximum is 1 hour.
+Calling `GetBillingReport` again returns the same URL and doesn't extend its expiration.
+If the URL expires before you download the report, create a new report.
 
 ### Key identifiers
 

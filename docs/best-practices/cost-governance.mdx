@@ -114,7 +114,7 @@ current-month data is provisional until the billing month closes:
 
 | Source | Accuracy | Latency | Role in burn-rate tracking |
 | :--- | :--- | :--- | :--- |
-| [Billing API](/cloud/billing-api) (daily grain) | Invoice-aligned | Usage up to current time minus 24 hours; final at month close | Month-to-date actual spend per Namespace, financial source of truth |
+| [Billing API](/cloud/billing-api) (daily grain) | Invoice-aligned | Usage up to current time minus 24 hours; final at month close, except for rare billing adjustments | Month-to-date actual spend per Namespace, financial source of truth |
 | [Action metric](/cloud/metrics/openmetrics/metrics-reference#temporal_cloud_v1_billable_action_count) | Directional usage estimate | Available within about 3 minutes | Early-warning proxy for spend trajectory between billing pulls |
 
 ### Burn-rate methodology
